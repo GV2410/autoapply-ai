@@ -491,7 +491,7 @@ function renderJobs(jobs) {
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +
-      '<button class="primary-mini" onclick="quickPrepJob(' + job.id + ')" data-quick-prep-job="' + job.id + '">Quick Prep ⚡</button>' +
+      '<button class="primary-mini quick-prep-mini" onclick="quickPrepJob(' + job.id + ')" data-quick-prep-job="' + job.id + '">Quick Prep ⚡</button>' +
       '<button class="soft-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
       '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Open Prep Studio ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +

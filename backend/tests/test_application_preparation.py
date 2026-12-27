@@ -91,6 +91,25 @@ def test_story_bank_example_is_used_instead_of_generic_role_fillers():
     assert "dynamic environment" not in cover
 
 
+def test_unrelated_story_bank_example_is_not_inserted_into_role_answers():
+    story = {
+        "id": 12,
+        "category": "leadership",
+        "title": "College cultural festival",
+        "situation": "I helped coordinate volunteers for a campus cultural event.",
+        "actions": "I managed the volunteer schedule and communicated event updates.",
+        "result": "The event activities ran according to the published schedule.",
+        "learning": "How to coordinate a team.",
+        "skills": ["event coordination", "volunteer management"],
+    }
+
+    materials = build_application_materials(_candidate(), _job(), [story])
+
+    assert "College cultural festival" not in materials["application_answers"][0]["answer"]
+    assert "College cultural festival" not in materials["cover_letter_draft"]
+    assert materials["selected_story_id"] is None
+
+
 def test_resume_sentence_without_job_skill_does_not_become_a_suggestion():
     candidate = _candidate(resume_text="Organised a college festival with 150 volunteers.")
     suggestions, not_found = build_resume_evidence(candidate, _job())

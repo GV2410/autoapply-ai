@@ -448,6 +448,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
                 query=query,
                 country_code=payload.country_code,
                 city=city,
+                category=payload.category,
                 seniority=payload.seniority,
                 employment_type=payload.employment_type,
                 work_mode=payload.work_mode,

@@ -8,5 +8,25 @@
 <button onclick="saveProfile()">Save profile</button><hr><label>Upload resume (PDF)<input id="resume" type="file" accept=".pdf"></label><button class="secondary" onclick="uploadResume()">Parse resume</button><p id="resumeMsg" class="muted"></p></article>
 <article class="panel"><h2>02 · Discover opportunities</h2><div class="search"><input id="q" placeholder="Search title, company or skills"><input id="locFilter" placeholder="Location"><button onclick="loadJobs()">Search</button></div>
 <div class="addjob"><h3>Add a listing</h3><label>Job title<input id="jobTitle" placeholder="Data Analyst Intern"></label><label>Company<input id="company" placeholder="Company name"></label><label>Location<input id="jobLocation" placeholder="Mumbai"></label><label>Job URL<input id="jobUrl" placeholder="https://company.com/careers/role"></label><label>Description<textarea id="description" placeholder="Paste the job description"></textarea></label><button class="secondary" onclick="addJob()">Add opportunity</button>
-<h3>Import jobs from CSV</h3><p class="muted">Required columns: title, company. Optional: location, description, url, source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="muted"></p></div><div id="jobs"></div></article>
+<h3>Import jobs from CSV</h3><p class="muted">Required columns: title, company. Optional: location, description, url, source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="muted"></p></div><div class="source-search">
+<h3>Search job sources (optional)</h3>
+<p class="muted">JobSpy must be installed separately, and each selected source must be enabled in JOBSPY_ALLOWED_SITES after reviewing its terms.</p>
+<label>Search keywords<input id="discoverQuery" placeholder="Business Analyst fresher"></label>
+<label>Location<input id="discoverLocation" value="India"></label>
+<label>Enabled sources<input id="discoverSites" placeholder="naukri, indeed"></label>
+<label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label>
+<button class="secondary" onclick="discoverJobSources()">Search selected sources</button>
+<p id="discoverMsg" class="muted"></p>
+</div>
+<div class="source-search">
+<h3>Search Freehire catalogue</h3>
+<p class="muted">Local personal/non-commercial use only unless you have an API plan for product use. Configure FREEHIRE_PERSONAL_MODE=true in .env to enable guest access.</p>
+<label>Search keywords<input id="freehireQuery" placeholder="Business analyst, data analyst, finance analyst"></label>
+<label>Country code<input id="freehireCountry" value="IN" maxlength="2"></label>
+<label>Category (optional)<input id="freehireCategory" placeholder="business_analysis, data_analytics, finance"></label>
+<label>Seniority (optional)<input id="freehireSeniority" placeholder="intern, junior"></label>
+<button class="secondary" onclick="discoverFreehire()">Search Freehire</button>
+<p id="freehireMsg" class="muted"></p>
+</div>
+<div id="jobs"></div></article>
 <article class="panel wide"><h2>03 · Application tracker</h2><button class="secondary" onclick="loadApplications()">Refresh applications</button><div id="apps"></div></article></section><footer>AutoApply AI · MVP 0.2 · Review generated content before use.</footer></main><script src="/static/app.js"></script></body></html>

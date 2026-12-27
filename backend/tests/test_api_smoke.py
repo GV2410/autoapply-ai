@@ -1,0 +1,12 @@
+import os
+
+def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
+    # Use an in-memory SQLite database for the module import smoke test.
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    from app.main import app
+
+    paths = {route.path for route in app.routes}
+    assert "/api/jobs/discover" in paths
+    assert "/api/jobs/discover/freehire" in paths
+    assert "/api/jobs/import-csv" in paths
+    assert "/api/health" in paths

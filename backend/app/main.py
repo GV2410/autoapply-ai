@@ -4,6 +4,7 @@ import csv
 import io
 import fitz
 from fastapi import FastAPI, Depends, UploadFile, File, HTTPException
+from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -15,6 +16,21 @@ from .matching import score_job
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="AutoApply AI", version="0.2.0")
+
+class FreehireDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    country_code: str = Field(default="IN", min_length=2, max_length=2)
+    category: str = Field(default="", max_length=50)
+    seniority: str = Field(default="", max_length=50)
+    employment_type: str = Field(default="", max_length=50)
+    limit: int = Field(default=20, ge=1, le=50)
+
+class JobDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    location: str = Field(default="India", max_length=120)
+    sites: list[str] = Field(min_length=1, max_length=5)
+    results_wanted: int = Field(default=10, ge=1, le=25)
+    hours_old: int = Field(default=72, ge=1, le=720)
 STATIC = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -125,6 +141,66 @@ async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(ge
     db.commit()
     return {"added": added, "skipped": skipped, "message": "CSV import completed."}
 
+@app.post("/api/jobs/discover/freehire")
+def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depends(get_db)):
+    from .job_sources.freehire_provider import FreehireConfigurationError, search_freehire
+    try:
+        found, meta = search_freehire(
+            query=payload.query, country_code=payload.country_code,
+            category=payload.category, seniority=payload.seniority,
+            employment_type=payload.employment_type, limit=payload.limit,
+        )
+    except FreehireConfigurationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+    db.commit()
+    return {"found": len(found), "added": added, "skipped": skipped, "meta": meta}
+
+@app.post("/api/jobs/discover")
+def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)):
+    from .job_sources.jobspy_provider import JobSourceConfigurationError, discover_jobs
+    try:
+        found = discover_jobs(
+            query=payload.query, location=payload.location, sites=payload.sites,
+            results_wanted=payload.results_wanted, hours_old=payload.hours_old,
+        )
+    except JobSourceConfigurationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        # Keep third-party scraper details out of API responses; report them in server logs.
+        raise HTTPException(502, "A selected job source failed. Try again later or use CSV/manual import.") from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+    db.commit()
+    return {"found": len(found), "added": added, "skipped": skipped}
+
 @app.get("/api/jobs")
 def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
     query = db.query(Job)
@@ -143,8 +219,16 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Job not found")
     if not candidate or not candidate.resume_text:
         raise HTTPException(400, "Upload a resume first")
-    result = score_job(candidate.resume_text, " ".join([job.title, job.description, job.location]))
-    result["notice"] = "Explainable keyword heuristic; not a hiring probability or eligibility guarantee."
+    result = score_job(
+        candidate.resume_text,
+        job.description,
+        candidate_skills=candidate.skills,
+        candidate_roles=candidate.target_roles,
+        candidate_education=candidate.education,
+        candidate_location=candidate.location,
+        job_title=job.title,
+        job_location=job.location,
+    )
     return result
 
 @app.post("/api/applications")

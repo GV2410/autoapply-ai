@@ -850,3 +850,35 @@ def test_india_search_passes_role_family_to_freehire_provider(client, monkeypatc
     )
     assert response.status_code == 200
     assert captured["category"] == "business_analysis"
+
+
+
+def test_application_notes_and_status_are_saved_through_pipeline_api(client):
+    job = client.post(
+        "/api/jobs",
+        json={"title": "Business Analyst", "company": "Example India"},
+    ).json()
+    application = client.post(
+        "/api/applications",
+        json={"job_id": job["id"], "status": "Saved"},
+    ).json()
+
+    note_text = "Recruiter screen: confirm interview availability next Tuesday."
+    note_response = client.patch(
+        f"/api/applications/{application['id']}",
+        json={"notes": note_text},
+    )
+    assert note_response.status_code == 200
+    assert note_response.json()["notes"] == note_text
+
+    status_response = client.patch(
+        f"/api/applications/{application['id']}",
+        json={"status": "Applied"},
+    )
+    assert status_response.status_code == 200
+    assert status_response.json()["status"] == "Applied"
+    assert status_response.json()["notes"] == note_text
+
+    reloaded = client.get("/api/applications").json()[0]
+    assert reloaded["notes"] == note_text
+    assert reloaded["status"] == "Applied"

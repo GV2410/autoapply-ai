@@ -191,6 +191,45 @@ class IndiaAggregatedDiscoveryIn(BaseModel):
     offset: int = Field(default=0, ge=0, le=500)
 
 
+class ResumeSectionUpdate(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    heading: str = Field(min_length=1, max_length=100)
+    paragraphs: list[str] = Field(default_factory=list, max_length=100)
+    included: bool = True
+
+    @field_validator("heading")
+    @classmethod
+    def clean_resume_heading(cls, value):
+        return value.strip()
+
+
+class ResumeVersionUpdate(BaseModel):
+    header: dict[str, str] | None = None
+    summary: str | None = Field(default=None, max_length=4000)
+    sections: list[ResumeSectionUpdate] | None = Field(default=None, max_length=30)
+
+    @field_validator("header")
+    @classmethod
+    def validate_resume_header(cls, value):
+        if value is None:
+            return value
+        allowed = {"full_name", "email", "phone", "location", "linkedin_url", "github_url", "portfolio_url"}
+        if set(value) - allowed:
+            raise ValueError("Unsupported resume header field.")
+        if any(len(str(item)) > 300 for item in value.values()):
+            raise ValueError("Resume header fields must be 300 characters or fewer.")
+        return {key: str(item).strip() for key, item in value.items()}
+
+    @field_validator("summary")
+    @classmethod
+    def strip_resume_summary(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class ResumeVersionGenerateIn(BaseModel):
+    pass
+
+
 class DemoSubmissionIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)

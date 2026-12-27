@@ -830,7 +830,7 @@ def update_application_preparation(
         preparation.cover_letter_draft = payload.cover_letter_draft
 
     if payload.answer_updates is not None:
-        answers = list(preparation.application_answers or [])
+        answers = [dict(item) for item in (preparation.application_answers or [])]
         by_id = {item.get("id"): item for item in answers}
         for update in payload.answer_updates:
             if update.id in by_id:
@@ -838,7 +838,7 @@ def update_application_preparation(
         preparation.application_answers = answers
 
     if payload.resume_suggestion_decisions is not None:
-        suggestions = list(preparation.resume_suggestions or [])
+        suggestions = [dict(item) for item in (preparation.resume_suggestions or [])]
         for suggestion in suggestions:
             decision = payload.resume_suggestion_decisions.get(suggestion.get("id"))
             if decision:

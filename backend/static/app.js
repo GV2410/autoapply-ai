@@ -52,6 +52,7 @@ async function searchIndiaJobs(offset=0){
     employment_type:val('indiaSearchEmployment'),
     work_mode:val('indiaSearchWorkMode'),
     posted_within_days:Number(val('indiaSearchPosted')||30),
+    open_within_days:Number(val('indiaSearchPosted')||30),
     experience_years_max:Number(val('indiaSearchExperience')||1),
     include_unspecified_seniority:true,
     include_unspecified_experience:true,

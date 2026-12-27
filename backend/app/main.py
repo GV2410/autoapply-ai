@@ -781,9 +781,6 @@ def generate_application_preparation(
     candidate = db.query(Candidate).first()
     if not candidate:
         raise HTTPException(400, "Save your candidate profile before preparing this application.")
-    if not candidate.resume_text or not candidate.resume_text.strip():
-        raise HTTPException(400, "Upload a text-based PDF resume before generating evidence-backed CV suggestions.")
-
     preparation = _get_or_create_preparation(application, db)
     if preparation.cover_letter_draft and not payload.regenerate:
         result = _preparation_response(application, preparation, candidate)

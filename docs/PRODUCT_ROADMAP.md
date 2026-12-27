@@ -270,3 +270,17 @@ Recommended next build: let a user add a company careers URL, detect whether it 
 - Treat scraped/public job data as subject to source terms and each platform's restrictions.
 - Keep Freehire's personal-use API mode disabled in any public multi-user deployment unless the correct plan and permission are in place.
 - Keep local-first operation available so a student can test the product without paying for hosting or AI APIs.
+
+## v0.15 — Matching trust and lower-friction preparation
+
+Implemented on the follow-on quality branch:
+- Shared local skill catalogue for job analysis and matching.
+- Clear missing-skill reporting across data engineering, cloud, BI, ML/AI and developer tooling.
+- Unparsed requirement review prompt in the UI.
+- N/A for empty/title-like JDs rather than a synthetic match percentage.
+- Indian CGPA parser support without assuming an unspecified grading scale.
+- Natural Story Bank prose that never pastes internal titles into cover letters.
+- One-click, idempotent Quick Prep from a Discover job card.
+- Honest free-vs-optional-paid integration status table.
+
+Research reference: SkillNER (https://github.com/AnasAito/SkillNER) demonstrates rule-based extraction and skill normalization, while ESCO (https://esco.ec.europa.eu/en/about-esco/what-esco) provides a structured occupation/skill taxonomy. AutoApply stays local-first and lightweight rather than shipping a large NLP model. The design rationale and limitations are in BATCH_AUTOMATION_PIPELINE_V0_14.md.

@@ -135,38 +135,47 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
             action_sentence = "I " + action_sentence[0].lower() + action_sentence[1:]
         if action_sentence and action_sentence[-1] not in ".!?":
             action_sentence += "."
-        story_context = f"{story_title}: {situation} {action_sentence}".strip()
-        if outcome:
-            outcome_sentence = outcome.strip()
-            story_context += " " + (
-                outcome_sentence if outcome_sentence.lower().startswith(("the result", "this", "we ", "i "))
-                else "The result was " + outcome_sentence[0].lower() + outcome_sentence[1:]
-            )
-        if learning:
-            learning_sentence = learning.strip()
-            story_context += " " + (
-                learning_sentence if learning_sentence.lower().startswith(("i learned", "this taught", "i developed"))
-                else "It taught me " + learning_sentence[0].lower() + learning_sentence[1:]
-            )
-        story_context = story_context.rstrip(". ") + "."
+        situation_sentence = situation.strip()
+        if situation_sentence and situation_sentence[-1] not in ".!?":
+            situation_sentence += "."
+        outcome_sentence = outcome.strip()
+        if outcome_sentence:
+            if outcome_sentence[-1] not in ".!?":
+                outcome_sentence += "."
+            outcome_sentence = outcome_sentence[0].upper() + outcome_sentence[1:]
+        learning_sentence = learning.strip()
+        if learning_sentence:
+            lowered = learning_sentence[0].lower() + learning_sentence[1:]
+            if learning_sentence.lower().startswith(("i learned", "i developed", "this taught", "i realised", "i realized")):
+                learning_sentence = learning_sentence[0].upper() + learning_sentence[1:]
+            elif lowered.startswith(("how ", "that ", "why ", "when ", "what ", "where ")):
+                learning_sentence = "I learned " + lowered
+            else:
+                learning_sentence = "One thing I took from it was " + lowered
+            if learning_sentence[-1] not in ".!?":
+                learning_sentence += "."
+        story_context = " ".join(
+            part for part in (situation_sentence, action_sentence, outcome_sentence, learning_sentence) if part
+        )
         about_answer = (
-            f"I'm completing {education_phrase}. One experience that shaped how I work was {story_title.lower()}. "
+            f"I'm completing {education_phrase}. One useful example from my experience is {story_title.lower()}. "
             f"{story_context} I have also been building my skills in {skill_phrase}. "
-            f"I'm now looking for an early-career opportunity where I can use that experience in a role like {job.title}."
+            f"I'm now looking for an early-career role where I can use that experience in a practical setting."
         )
         why_answer = (
-            f"What interests me about the {job.title} role at {job.company} is the chance to work on problems "
-            f"where {aligned_phrase} matter. In {story_title.lower()}, {action_sentence or situation}. "
-            f"{('The result was ' + outcome[0].lower() + outcome[1:] + '. ') if outcome else ''}"
-            f"That is the kind of practical work I would like to build on in this role."
+            f"The {job.title} role at {job.company} interests me because it involves work related to {aligned_phrase}. "
+            f"In {story_title.lower()}, {action_sentence or situation_sentence} "
+            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
+            f"That example gives me something concrete to build on in this role."
         )
         skill_answer = (
-            f"A relevant example is {story_title.lower()}. {situation} {action_sentence}. "
-            f"{('The result was ' + outcome[0].lower() + outcome[1:] + '. ') if outcome else ''}"
-            f"The skills I used included {story_skill_phrase}. "
-            f"I would bring that same approach to the {job.title} role."
-        )
-        story_letter = story_context
+            f"A relevant example is {story_title.lower()}. {situation_sentence} {action_sentence} "
+            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
+            f"I used {story_skill_phrase} in that work, and {learning_sentence.lower() if learning_sentence else 'can explain the steps I took'}"
+        ).strip()
+        if skill_answer and skill_answer[-1] not in ".!?":
+            skill_answer += "."
+        story_letter = f"{story_title}: {story_context}".strip()
         story_evidence = [story_title, situation, actions, outcome, learning, story_skill_phrase]
     else:
         about_answer = (

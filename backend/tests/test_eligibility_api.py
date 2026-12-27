@@ -703,3 +703,71 @@ def test_expired_himalayas_listing_is_hidden_from_discovery_but_remains_in_pipel
     assert [item["title"] for item in discovered] == ["Open Remote Analyst"]
     pipeline = client.get("/api/applications").json()
     assert pipeline[0]["job_title"] == "Expired Remote Analyst"
+
+
+
+def test_india_search_paginates_himalayas_even_when_page_is_short(client, monkeypatch):
+    from app.job_sources import adzuna_provider, freehire_provider, google_jobs_provider, himalayas_provider
+
+    monkeypatch.setattr(freehire_provider, "freehire_enabled", lambda: False)
+    monkeypatch.setattr(google_jobs_provider, "google_jobs_enabled", lambda: False)
+    monkeypatch.setattr(adzuna_provider, "adzuna_enabled", lambda: False)
+    job = {
+        "title": "Remote Analyst Intern",
+        "company": "Remote Example",
+        "location": "Remote · India eligible",
+        "description": "Support analysis and reporting.",
+        "url": "https://employer.example/remote-analyst",
+        "source": "Himalayas",
+        "source_type": "remote_api",
+        "source_url": "https://himalayas.app",
+        "external_id": "him-short-page",
+        "posted_at": "2026-12-26T00:00:00+00:00",
+        "application_deadline": "2099-01-01T00:00:00+00:00",
+        "work_mode": "remote",
+        "employment_type": "internship",
+        "seniority": "Entry-level",
+        "skills": ["SQL"],
+        "salary_min": None,
+        "salary_max": None,
+        "salary_currency": "",
+        "salary_period": "",
+    }
+    monkeypatch.setattr(
+        himalayas_provider,
+        "search_himalayas",
+        lambda **kwargs: ([job], {"provider": "Himalayas", "count": 1, "page": kwargs["page"], "page_has_results": True}),
+    )
+
+    response = client.post(
+        "/api/jobs/discover/india",
+        json={"query": "Data Analyst", "city": "Ahmedabad", "limit": 20, "offset": 0},
+    )
+    assert response.status_code == 200
+    assert response.json()["found"] == 1
+    assert response.json()["page"]["has_more"] is True
+
+
+def test_india_search_uses_provider_page_sizes_consistently(client, monkeypatch):
+    from app.job_sources import adzuna_provider, freehire_provider, google_jobs_provider, himalayas_provider
+
+    monkeypatch.setattr(freehire_provider, "freehire_enabled", lambda: False)
+    monkeypatch.setattr(google_jobs_provider, "google_jobs_enabled", lambda: False)
+    monkeypatch.setattr(adzuna_provider, "adzuna_enabled", lambda: True)
+    captured = {}
+
+    def fake_adzuna(**kwargs):
+        captured.update(kwargs)
+        return [], {"provider": "Adzuna", "count": 100, "page": kwargs["page"], "results_per_page": kwargs["limit"]}
+
+    monkeypatch.setattr(adzuna_provider, "search_adzuna", fake_adzuna)
+    monkeypatch.setattr(himalayas_provider, "search_himalayas", lambda **kwargs: ([], {"provider": "Himalayas", "count": 0, "page": kwargs["page"], "page_has_results": False}))
+
+    response = client.post(
+        "/api/jobs/discover/india",
+        json={"query": "Analyst", "limit": 20, "offset": 20},
+    )
+    assert response.status_code == 200
+    assert captured["limit"] == 20
+    assert captured["page"] == 2
+    assert response.json()["page"]["has_more"] is True

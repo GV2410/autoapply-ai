@@ -305,7 +305,7 @@ async function searchIndiaJobs(offset = 0) {
       ". Sources are checked independently; open the original employer listing before applying.";
     $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 20) + 1);
     $("indiaPrev").disabled = indiaSearchOffset === 0;
-    $("indiaNext").disabled = result.page?.has_more === false || result.found === 0;
+    $("indiaNext").disabled = result.page?.has_more === false;
     await loadJobs();
     await refreshStats();
     toast(result.added ? result.added + " new opportunities added from " + successes + " sources." : "Source search complete. No new unique listings were added.");

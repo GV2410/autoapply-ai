@@ -63,6 +63,19 @@ Use **Check eligibility** on a saved job to receive an explainable result:
 
 CGPA is compared only when candidate and job grading scales match. No automatic grade conversion is applied. Missing facts are never inferred, and this assessment is not a guarantee of employer eligibility. Existing SQLite candidate and job tables receive additive migrations on startup.
 
+## India-first job discovery
+
+AutoApply's personal local mode has two structured discovery options:
+
+- **Freehire India search:** set `FREEHIRE_PERSONAL_MODE=true` in `backend/.env` for personal/non-commercial use. Search by keyword, country (India by default), one city, category (Business Analysis, Data Analytics, Data Science, Finance, Operations), junior/intern seniority, employment type, work mode, posting date and experience ceiling. Results are de-duplicated and imported with source/apply metadata. Freehire's public API treats country and city as one OR geography group; choose either All India or one city for a narrower query.
+- **Google Jobs via SerpApi (optional):** add `SERPAPI_API_KEY` to `backend/.env`. SerpApi advertises 250 searches/month on its free tier. Search Google Jobs by role and Indian location; AutoApply stores the returned apply link, Google source link, posting date (when supplied) and source attribution. The key is never returned from the source-status endpoint.
+
+The default Freehire query is fresher-oriented: intern/junior seniority, full-time/internship employment, up to one year of stated experience, include jobs where seniority/experience is not stated, and the last 30 days. Change filters when you want broader results. The API may report ignored filters; AutoApply shows those warnings rather than silently claiming they worked.
+
+**Direct board searches** open LinkedIn, Naukri and Indeed in your browser. Foundit, Internshala, Instahyre, Cutshort and Wellfound are offered as site-scoped Google search links. AutoApply does not scrape those platforms or automate their logins/applications.
+
+Freehire keyless use is only for personal/non-commercial use. If AutoApply is offered as a product to other users, showing/storing Freehire postings requires a Freehire API plan and compliance with its data licence.
+
 ## Job discovery sources
 
 The dashboard supports three routes:

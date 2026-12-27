@@ -575,10 +575,10 @@ async function reviewJob(jobId) {
       (fit.missing_skills?.length ? '<p><b>Not detected in your CV/profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
       '</div>' : "";
   const unparsed = (fit?.unparsed_requirements?.length ? fit.unparsed_requirements : extracted.unparsed_requirements) || [];
-  const coverageHtml = '<div class="review-coverage-warning"><strong>Check the original job description</strong><p>' +
+  const coverageHtml = '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' +
     escapeHtml(unparsed.length
-      ? "Unparsed requirements to review: " + unparsed.join(", ") + ". "
-      : "The skill dictionary is curated, not exhaustive; other requirements may not be detected. ") +
+      ? "Potentially unparsed requirements: " + unparsed.join(", ") + ". "
+      : "No unparsed term was detected, but the curated dictionary is not exhaustive. ") +
     escapeHtml(fit?.coverage_notice || extracted.coverage_notice || "Compare the employer's full technical requirements manually.") +
     '</p></div>';
   const fitHtml = fit
@@ -759,12 +759,12 @@ async function reviewFit(jobId) {
     const missingSkills = (matchResult.missing_skills || []).length
       ? '<p><strong>Not detected in your CV/profile:</strong> ' + matchResult.missing_skills.map(escapeHtml).join(" · ") + '</p>' : "";
     const unparsedSkills = (matchResult.unparsed_requirements || []).length
-      ? "Unparsed requirements identified: " + matchResult.unparsed_requirements.join(", ") + ". Check the original JD. "
-      : "Unparsed requirements? Check the original job description. The curated skill dictionary may not detect every employer requirement. ";
+      ? "Unparsed requirements identified: " + matchResult.unparsed_requirements.join(", ") + ". "
+      : "No unparsed term was detected, but the curated dictionary is not exhaustive. ";
     root.innerHTML = '<div class="match-card"><p class="score">' + escapeHtml(recommendation) + ' · ' + (score === null ? 'N/A' : score + '%') + ' profile fit</p>' +
       '<p>' + escapeHtml(explanation) + '</p><p><strong>Eligibility:</strong> ' + escapeHtml(eligibility.label) + '</p>' +
       '<p>' + escapeHtml(eligibility.summary) + '</p>' + rows + missingSkills +
-      '<div class="review-coverage-warning"><strong>Check the original job description</strong><p>' + escapeHtml(unparsedSkills + (matchResult.coverage_notice || "")) + '</p></div>' +
+      '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' + escapeHtml(unparsedSkills + (matchResult.coverage_notice || "")) + '</p></div>' +
       '<p class="muted-copy">' + escapeHtml(matchResult.notice || "Heuristic compatibility indicator, not a hiring probability.") + '</p></div>';
   } catch (error) {
     root.innerHTML = '<div class="match-card">' + escapeHtml(error.message) + '</div>';

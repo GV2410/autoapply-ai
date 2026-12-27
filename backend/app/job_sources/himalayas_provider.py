@@ -94,11 +94,12 @@ def search_himalayas(
     seniority: str = "Entry-level",
     employment_types: str = "Full Time,Intern",
     limit: int = 20,
+    page: int = 1,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if not query.strip():
         raise HimalayasProviderError("Enter a role or skill keyword.")
-    if not 1 <= limit <= 20:
-        raise HimalayasProviderError("Himalayas returns at most 20 jobs per request.")
+    if not 1 <= limit <= 20 or not 1 <= page <= 50:
+        raise HimalayasProviderError("Himalayas supports pages 1–50 and at most 20 jobs per request.")
     if city.strip():
         # The API filters by country, not city; include the requested city in keywords
         # rather than presenting worldwide results as city-specific.
@@ -109,7 +110,7 @@ def search_himalayas(
         "seniority": seniority,
         "employment_type": employment_types,
         "sort": "recent",
-        "page": 1,
+        "page": page,
     }
     request = Request(
         BASE_URL + "?" + urlencode(params),
@@ -155,5 +156,5 @@ def search_himalayas(
         "country": country_code.upper(),
         "remote_only": True,
         "count": payload.get("totalCount", len(jobs)),
-        "page": 1,
+        "page": page,
     }

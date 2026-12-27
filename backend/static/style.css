@@ -702,3 +702,8 @@ select,input,textarea{font-size:14px}
 .job-freshness{font-size:10px;color:#8c97a9;line-height:1.5;margin:6px 0 11px}
 .local-writer-consent{font-size:10px}
 .story-bank-card .inline-feedback{font-size:11px}
+
+.adzuna-attribution{display:inline-flex;align-items:center;justify-content:center;min-width:116px;min-height:23px;padding:4px 10px;border-radius:5px;background:#fff3e9;color:#9b4b14!important;border:1px solid #e6c2a4;font-size:11px!important;font-weight:850;letter-spacing:.2px;text-decoration:none}
+.adzuna-attribution:hover{background:#ffe7d7;text-decoration:none}
+.himalayas-attribution{display:inline-flex;align-items:center;min-height:23px;padding:4px 9px;border-radius:5px;background:#eef4ff;color:#315d9c!important;font-size:10px!important;font-weight:800;text-decoration:none}
+.himalayas-attribution:hover{background:#e4eeff;text-decoration:none}

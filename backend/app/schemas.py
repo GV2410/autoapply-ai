@@ -334,12 +334,14 @@ class BatchCommitIn(BaseModel):
 
 class GoogleDocImportIn(BaseModel):
     document_id_or_url: str = Field(min_length=15, max_length=500)
+    confirm_replace_existing_resume: bool = False
 
 
 class GoogleSheetsSyncIn(BaseModel):
     job_ids: list[int] = Field(min_length=1, max_length=50)
     spreadsheet_id_or_url: str = Field(default="", max_length=500)
     sheet_range: str = Field(default="Sheet1!A:M", min_length=1, max_length=120)
+    run_id: str | None = Field(default=None, min_length=12, max_length=12, pattern=r"^[a-f0-9]{12}$")
 
     @field_validator("job_ids")
     @classmethod

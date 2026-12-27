@@ -790,15 +790,18 @@ async function savePreparation(quiet = false, requestedFlags = null) {
     renderPreparationReadiness(updated.readiness || {});
     setFeedback("prepSaveFeedback", "Saved locally for this opportunity.", "success");
     if (!quiet) toast("Preparation drafts saved.");
+    return true;
   } catch (error) {
     setFeedback("prepSaveFeedback", error.message, "error");
     if (!quiet) toast(error.message, "error");
+    return false;
   }
 }
 
 async function markPrepFlag(flag, checked) {
   if (!preparationApplicationId || !preparationData) return;
-  await savePreparation(true);
+  const draftsSaved = await savePreparation(true);
+  if (!draftsSaved) return;
   const flags = { ...(preparationData.review_flags || {}), [flag]: Boolean(checked) };
   try {
     const updated = await api("/api/applications/" + preparationApplicationId + "/preparation", {

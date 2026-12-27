@@ -196,6 +196,8 @@ def append_rows_to_google_sheet(
 ) -> dict[str, Any]:
     if not rows or len(rows) > 100:
         raise GoogleWorkspaceConfigurationError("Send between 1 and 100 tracker rows per sync.")
+    if not re.fullmatch(r"[A-Za-z0-9_ ']{1,60}![A-Z]{1,3}(?::[A-Z]{1,3})?", sheet_range):
+        raise GoogleWorkspaceConfigurationError("Use a simple sheet range such as Sheet1!A:M.")
     sheet_id = extract_google_id(spreadsheet_id_or_url or os.getenv("GOOGLE_TRACKER_SHEET_ID", "").strip())
     encoded_range = quote(sheet_range, safe="!:")
     url = f"{SHEETS_API_BASE}/{sheet_id}/values/{encoded_range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"

@@ -219,7 +219,12 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
 
         story_opening = ""
         if situation_sentence:
-            story_opening = story_intro + ", " + situation_sentence[0].lower() + situation_sentence[1:]
+            lead = (
+                situation_sentence
+                if re.match(r"^(i|we|our|my|the team|the group)\b", situation_sentence, flags=re.I)
+                else situation_sentence[0].lower() + situation_sentence[1:]
+            )
+            story_opening = story_intro + ", " + lead
         story_narrative = " ".join(
             part for part in (story_opening, action_sentence, outcome_sentence, learning_sentence) if part
         )

@@ -187,7 +187,7 @@ class IndiaAggregatedDiscoveryIn(BaseModel):
     experience_years_max: int | None = Field(default=2, ge=0, le=20)
     include_unspecified_seniority: bool = True
     include_unspecified_experience: bool = True
-    limit: int = Field(default=30, ge=1, le=50)
+    limit: int = Field(default=20, ge=1, le=20)
     offset: int = Field(default=0, ge=0, le=500)
 
 

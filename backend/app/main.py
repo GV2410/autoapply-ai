@@ -133,6 +133,35 @@ async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(ge
     db.commit()
     return {"added": added, "skipped": skipped, "message": "CSV import completed."}
 
+@app.post("/api/jobs/discover/freehire")
+def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depends(get_db)):
+    from .job_sources.freehire_provider import FreehireConfigurationError, search_freehire
+    try:
+        found, meta = search_freehire(
+            query=payload.query, country_code=payload.country_code,
+            category=payload.category, seniority=payload.seniority,
+            employment_type=payload.employment_type, limit=payload.limit,
+        )
+    except FreehireConfigurationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+    db.commit()
+    return {"found": len(found), "added": added, "skipped": skipped, "meta": meta}
+
 @app.post("/api/jobs/discover")
 def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)):
     from .job_sources.jobspy_provider import JobSourceConfigurationError, discover_jobs

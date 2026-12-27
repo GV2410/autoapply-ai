@@ -191,7 +191,6 @@ def build_resume_pdf(version: Any) -> bytes:
         canvas.saveState()
         canvas.setFont(PDF_FONT, 7)
         canvas.setFillColor(colors.HexColor("#8a94a6"))
-        canvas.drawString(16 * mm, 8 * mm, f"Prepared for {version.role_title} · {version.company}")
         canvas.drawRightString(A4[0] - 16 * mm, 8 * mm, f"Page {document.page}")
         canvas.restoreState()
 

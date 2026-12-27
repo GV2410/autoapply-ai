@@ -71,7 +71,7 @@
             <span class="source-badge" id="indiaSourceBadge" aria-live="polite" title="Provider availability is checked from Sources & tools"><span class="source-dot"></span> Checking India sources…</span>
           </div>
           <div class="primary-search-row">
-            <label class="search-field role-field"><span class="field-icon">⌕</span><span class="sr-only">Job title or skill</span><input id="indiaSearchQuery" value="Business Analyst" placeholder="Job title, skill or company" autocomplete="off" onkeydown="if(event.key==='Enter')searchIndiaJobs(0)"></label>
+            <label class="search-field role-field"><span class="field-icon">⌕</span><span class="sr-only">Job title or skill</span><input id="indiaSearchQuery" value="Business Analyst" aria-label="Job title, skill or company" placeholder="Job title, skill or company" autocomplete="off" onkeydown="if(event.key==='Enter')searchIndiaJobs(0)"></label>
             <label class="search-field city-field"><span class="field-icon">⌖</span><span class="sr-only">City</span><select id="indiaSearchCity">
               <option value="">All India</option><option>Ahmedabad</option><option>Bengaluru</option><option>Chennai</option><option>Delhi</option><option>Gurugram</option><option>Hyderabad</option><option>Kolkata</option><option>Mumbai</option><option>Noida</option><option>Pune</option>
             </select></label>
@@ -96,8 +96,8 @@
         <div class="results-toolbar">
           <div><p class="section-kicker">02 / YOUR MATCHBOARD</p><h2>Opportunities <span id="resultCount" class="count-chip">0</span></h2></div>
           <div class="results-tools">
-            <label class="compact-search"><span>⌕</span><input id="q" placeholder="Filter saved results" onkeydown="if(event.key==='Enter')loadJobs()"></label>
-            <select id="locFilter" aria-label="Filter saved results by location"><option value="">All locations</option><option>Ahmedabad</option><option>Mumbai</option><option>Bengaluru</option><option>Pune</option><option>Delhi</option><option>Hyderabad</option></select>
+            <label class="compact-search"><span>⌕</span><input id="q" aria-label="Filter jobs in your workspace" placeholder="Filter workspace jobs" onkeydown="if(event.key==='Enter')loadJobs()"></label>
+            <select id="locFilter" aria-label="Filter workspace jobs by location"><option value="">All locations</option><option>Ahmedabad</option><option>Mumbai</option><option>Bengaluru</option><option>Pune</option><option>Delhi</option><option>Hyderabad</option></select>
             <button class="quiet-button" onclick="loadJobs()">Refresh</button>
           </div>
         </div>

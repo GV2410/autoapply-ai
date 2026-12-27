@@ -51,6 +51,18 @@ After starting the backend, open http://127.0.0.1:8000/test-application. This lo
 
 Local test records appear in the dashboard under **Local demo submissions**, separately from the real application tracker. The simulator API accepts loopback requests only.
 
+## Eligibility Passport
+
+The dashboard includes structured candidate fields for degree level, discipline, graduation year, and optional CGPA plus its scale. For manually added jobs, enter only employer-stated eligibility criteria: allowed degree levels, disciplines, graduation years, and minimum CGPA/scale.
+
+Use **Check eligibility** on a saved job to receive an explainable result:
+- **Eligible on known facts:** all structured criteria entered for the job match the candidate facts on record.
+- **Needs confirmation:** no known mismatch, but some required facts or grading-scale details are missing.
+- **Potentially ineligible:** at least one recorded fact does not meet a listed criterion.
+- **Not enough structured criteria:** no eligibility criteria were entered for the job.
+
+CGPA is compared only when candidate and job grading scales match. No automatic grade conversion is applied. Missing facts are never inferred, and this assessment is not a guarantee of employer eligibility. Existing SQLite candidate and job tables receive additive migrations on startup.
+
 ## Chrome extension: previewed form assistance
 
 1. Start the FastAPI backend at `http://127.0.0.1:8000`.
@@ -74,4 +86,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP in progress. Job ingestion supports CSV/manual listings plus optional, disabled-by-default JobSpy and Freehire providers. The Chrome extension provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.5 in progress. Job ingestion supports CSV/manual listings plus optional, disabled-by-default JobSpy and Freehire providers. The Chrome extension provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

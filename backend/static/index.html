@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.10.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.11.0">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
@@ -185,6 +185,13 @@
                   <span class="prep-icon">✉</span>
                 </div>
                 <textarea id="prepCoverLetter" rows="17" placeholder="Generate your draft materials to start writing…"></textarea>
+                <div class="local-writer-panel">
+                  <div class="local-writer-heading"><strong>Make this sound more like you</strong><span class="local-only-pill">LOCAL ONLY</span></div>
+                  <p id="localWriterStatus" class="local-writer-status">Checking whether your local writing model is ready…</p>
+                  <label class="local-writer-consent"><input id="prepLocalConsent" type="checkbox"> I agree to send these drafts, profile details and my saved Story Bank examples to Ollama running on this computer only.</label>
+                  <button class="secondary-button" id="humanizeButton" onclick="humanizePreparation()" disabled>Rewrite locally in my voice</button>
+                  <p class="local-writer-help">No cloud AI call is made. Install Ollama and pull the model shown in Sources & tools. The fact-based drafts remain available if you skip this.</p>
+                </div>
                 <div class="prep-card-footer cover-actions">
                   <button class="secondary-button" onclick="copyText('prepCoverLetter')">Copy draft</button>
                   <button class="secondary-button" onclick="downloadText('prepCoverLetter','cover-letter')">Download .txt</button>
@@ -238,6 +245,8 @@
               <label>LinkedIn URL<input id="linkedin_url" placeholder="https://linkedin.com/in/..."></label>
               <label>GitHub URL<input id="github_url" placeholder="https://github.com/..."></label>
               <label class="full-span">Portfolio URL<input id="portfolio_url" placeholder="https://..."></label>
+              <label>Writing style<select id="voice_preference"><option value="natural">Natural (default)</option><option value="direct">Direct and concise</option><option value="warm">Warm and approachable</option><option value="confident">Confident and specific</option></select></label>
+              <label class="full-span">A short writing sample (optional)<textarea id="voice_sample" rows="3" maxlength="2000" placeholder="Paste a short paragraph you wrote yourself. The local writer can use it to follow your phrasing and sentence style."></textarea></label>
             </div>
             <div class="form-actions"><span id="profileSaveMsg" class="inline-feedback"></span><button class="primary-button" onclick="saveProfile()">Save profile <span>↗</span></button></div>
           </section>
@@ -250,6 +259,27 @@
             <div class="profile-tip"><span>✦</span><div><strong>Accuracy over assumptions</strong><p>Only use achievements, grades and experience you can substantiate.</p></div></div>
           </aside>
         </div>
+        <section class="story-bank-card">
+          <div class="card-heading">
+            <div><span class="section-kicker">YOUR REAL EXPERIENCES</span><h2>Story Bank</h2></div>
+            <span class="secure-tag">◈ Stored locally</span>
+          </div>
+          <p class="muted-copy">Add a few genuine examples from internships, projects, college work or leadership. The preparation writer uses these details to make answers specific to you. Add only facts you can explain in an interview.</p>
+          <div class="story-form-grid">
+            <label>Story type<select id="storyCategory"><option value="internship">Internship / work</option><option value="project">Project</option><option value="leadership">Leadership / college role</option><option value="coursework">Coursework</option><option value="freelance">Freelance</option><option value="other">Other</option></select></label>
+            <label>Short title<input id="storyTitle" placeholder="e.g. Fitistan — event data analysis"></label>
+            <label class="full-span">Situation / context<textarea id="storySituation" rows="2" placeholder="What was happening? What were you trying to solve?"></textarea></label>
+            <label class="full-span">What you personally did<textarea id="storyActions" rows="3" placeholder="Describe your actions in your own words. Mention tools only if you actually used them."></textarea></label>
+            <label class="full-span">Result (optional)<textarea id="storyResult" rows="2" placeholder="What changed or was delivered? Do not invent numbers."></textarea></label>
+            <label class="full-span">What you learned (optional)<textarea id="storyLearning" rows="2" placeholder="What did this experience teach you?"></textarea></label>
+            <label class="full-span">Skills used<input id="storySkills" placeholder="SQL, stakeholder communication, Excel"></label>
+          </div>
+          <div class="form-actions">
+            <span id="storySaveMsg" class="inline-feedback" role="status"></span>
+            <button class="primary-button" onclick="saveCandidateStory()">Add to Story Bank ↗</button>
+          </div>
+          <div id="candidateStories" class="candidate-stories-list"><div class="prep-placeholder">Your saved experience stories will appear here.</div></div>
+        </section>
       </section>
 
       <section class="view" id="view-sources">
@@ -277,6 +307,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.10.0"></script>
+<script src="/static/app.js?v=0.11.0"></script>
 </body>
 </html>

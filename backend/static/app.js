@@ -318,6 +318,7 @@ async function searchIndiaJobs(offset = 0) {
     query,
     country_code: "IN",
     city: val("indiaSearchCity"),
+    category: val("indiaSearchCategory"),
     seniority: freshersMode ? "intern,junior" : "",
     employment_type: val("indiaSearchEmployment"),
     work_mode: val("indiaSearchWorkMode"),

@@ -117,3 +117,57 @@ def test_himalayas_search_uses_country_filter_and_page_without_city_rewriting(mo
     assert "q=Business+Analyst" in captured["url"]
     assert "Ahmedabad" not in captured["url"]
     assert meta["page_has_results"] is True
+
+
+
+def test_himalayas_freshness_uses_last_updated_timestamp_and_keeps_raw_page_state(monkeypatch):
+    import json
+    import time
+
+    from app.job_sources import himalayas_provider
+
+    fresh_timestamp = time.time() - 5 * 86400
+    old_timestamp = time.time() - 45 * 86400
+
+    def listing(guid, timestamp):
+        return {
+            "guid": guid,
+            "title": "Remote Analyst",
+            "companyName": "Example",
+            "description": "Work on reporting.",
+            "applicationLink": f"https://employer.example/{guid}",
+            "locationRestrictions": ["India"],
+            "timezoneRestrictions": [5.5],
+            "employmentType": "Full Time",
+            "seniority": ["Entry-level"],
+            "categories": ["Analytics"],
+            "pubDate": timestamp,
+            "expiryDate": 2099000000,
+        }
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit):
+            return json.dumps({
+                "totalCount": 2,
+                "jobs": [
+                    listing("fresh", fresh_timestamp),
+                    listing("old", old_timestamp),
+                ],
+            }).encode("utf-8")
+
+    monkeypatch.setattr(himalayas_provider, "urlopen", lambda request, timeout: FakeResponse())
+    jobs, meta = himalayas_provider.search_himalayas(
+        query="Analyst",
+        country_code="IN",
+        updated_within_days=30,
+    )
+
+    assert [job["external_id"] for job in jobs] == ["fresh"]
+    assert meta["page_has_results"] is True
+    assert meta["freshness_basis"] == "last_updated"

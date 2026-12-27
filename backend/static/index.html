@@ -5,6 +5,12 @@
 <section class="grid">
 <article class="panel"><h2>01 · Candidate profile</h2>
 <label>Full name<input id="name" placeholder="Your name"></label><label>Email<input id="email" type="email" placeholder="you@example.com"></label><label>Preferred location<input id="location" placeholder="Mumbai, Pune, Bengaluru"></label><label>Target roles<input id="roles" placeholder="Business Analyst, Data Analyst"></label><label>Skills<input id="skills" placeholder="Python, SQL, Excel, Power BI"></label><label>Education<input id="education" placeholder="BSc Data Science"></label>
+<h3>Eligibility Passport</h3>
+<p class="muted">Add only confirmed details. CGPA is optional; leave it blank when a job does not require it.</p>
+<label>Degree level<select id="degree_level"><option value="">Not provided</option><option>Diploma</option><option>Undergraduate</option><option>Postgraduate</option><option>Doctorate</option></select></label>
+<label>Discipline / major<input id="discipline" placeholder="Data Science"></label>
+<label>CGPA / GPA (optional)<input id="cgpa" type="number" min="0" step="0.01" placeholder="Leave blank if not applicable"></label>
+<label>CGPA scale (optional)<input id="cgpa_scale" type="number" min="0.1" step="0.1" placeholder="For example, 10 or 4"></label>
 <label>Graduation year<input id="graduation_year" placeholder="2027"></label>
 <label>Phone<input id="phone" placeholder="+91 98XXXXXXXX"></label>
 <label>LinkedIn URL<input id="linkedin_url" placeholder="https://linkedin.com/in/your-profile"></label>
@@ -12,7 +18,17 @@
 <label>Portfolio URL<input id="portfolio_url" placeholder="https://your-portfolio.example"></label>
 <button onclick="saveProfile()">Save profile</button><hr><label>Upload resume (PDF)<input id="resume" type="file" accept=".pdf"></label><button class="secondary" onclick="uploadResume()">Parse resume</button><p id="resumeMsg" class="muted"></p></article>
 <article class="panel"><h2>02 · Discover opportunities</h2><div class="search"><input id="q" placeholder="Search title, company or skills"><input id="locFilter" placeholder="Location"><button onclick="loadJobs()">Search</button></div>
-<div class="addjob"><h3>Add a listing</h3><label>Job title<input id="jobTitle" placeholder="Data Analyst Intern"></label><label>Company<input id="company" placeholder="Company name"></label><label>Location<input id="jobLocation" placeholder="Mumbai"></label><label>Job URL<input id="jobUrl" placeholder="https://company.com/careers/role"></label><label>Description<textarea id="description" placeholder="Paste the job description"></textarea></label><button class="secondary" onclick="addJob()">Add opportunity</button>
+<div class="addjob"><h3>Add a listing</h3><label>Job title<input id="jobTitle" placeholder="Data Analyst Intern"></label><label>Company<input id="company" placeholder="Company name"></label><label>Location<input id="jobLocation" placeholder="Mumbai"></label><label>Job URL<input id="jobUrl" placeholder="https://company.com/careers/role"></label><label>Description<textarea id="description" placeholder="Paste the job description"></textarea></label>
+<details>
+<summary>Eligibility criteria (optional)</summary>
+<p class="muted">Enter only requirements stated by the employer. Leave any unknown criterion blank.</p>
+<label>Eligible degree levels (comma-separated)<input id="eligibleDegrees" placeholder="Undergraduate, Postgraduate"></label>
+<label>Eligible disciplines (comma-separated)<input id="eligibleDisciplines" placeholder="Data Science, Statistics, Computer Science"></label>
+<label>Eligible graduation years (comma-separated)<input id="eligibleYears" placeholder="2026, 2027"></label>
+<label>Minimum CGPA (optional)<input id="minimumCgpa" type="number" min="0" step="0.01" placeholder="For example, 7"></label>
+<label>CGPA scale (optional)<input id="jobCgpaScale" type="number" min="0.1" step="0.1" placeholder="For example, 10"></label>
+</details>
+<button class="secondary" onclick="addJob()">Add opportunity</button>
 <h3>Import jobs from CSV</h3><p class="muted">Required columns: title, company. Optional: location, description, url, source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="muted"></p></div><div class="source-search">
 <h3>Search job sources (optional)</h3>
 <p class="muted">JobSpy must be installed separately, and each selected source must be enabled in JOBSPY_ALLOWED_SITES after reviewing its terms.</p>
@@ -38,4 +54,4 @@
 <p class="muted">These are mock-form test records saved on this computer. They are separate from your real application tracker.</p>
 <button class="secondary" onclick="loadDemoSubmissions()">Refresh demo history</button>
 <div id="demoSubmissions"></div></article>
-<footer>AutoApply AI · MVP 0.4 · Review generated content before use.</footer></main><script src="/static/app.js"></script></body></html>
+<footer>AutoApply AI · MVP 0.5 · Review generated content before use.</footer></main><script src="/static/app.js"></script></body></html>

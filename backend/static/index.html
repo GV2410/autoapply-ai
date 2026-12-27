@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.11.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.12.0">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
@@ -164,6 +164,45 @@
                   <button class="secondary-button" onclick="markPrepFlag('resume_suggestions_reviewed',true)">Mark CV evidence reviewed</button>
                 </div>
               </section>
+              <section class="prep-card resume-tailor-card">
+                <div class="prep-card-heading">
+                  <div><span class="section-kicker">02 / RESUME TAILORING</span><h2>Build a role-specific resume</h2><p>Create a separate, editable version for this application. AutoApply reorders existing resume sections using job relevance; it does not invent or rewrite achievements.</p></div>
+                  <span class="prep-icon">▤</span>
+                </div>
+                <div class="resume-version-toolbar">
+                  <label for="resumeVersionSelect">Saved versions for this role</label>
+                  <select id="resumeVersionSelect" onchange="loadResumeVersion(this.value)">
+                    <option value="">No tailored versions yet</option>
+                  </select>
+                  <button class="primary-button" id="generateResumeVersionButton" onclick="generateResumeVersion()">Create new tailored version</button>
+                </div>
+                <div id="resumeVersionEmpty" class="prep-placeholder">
+                  <strong>Your original resume stays untouched.</strong>
+                  <p>Upload a selectable-text PDF, then create a separate version for this job. Previous versions remain available.</p>
+                </div>
+                <div id="resumeVersionWorkspace" hidden>
+                  <div class="resume-version-summary">
+                    <div>
+                      <strong id="resumeVersionTitle">Resume version</strong>
+                      <small id="resumeVersionMeta"></small>
+                    </div>
+                    <span class="resume-version-original">Original CV preserved</span>
+                  </div>
+                  <label class="resume-edit-label" for="resumeVersionSummary">Professional summary (optional — write or edit this yourself)</label>
+                  <textarea id="resumeVersionSummary" class="resume-summary-editor" rows="3" maxlength="4000" placeholder="Optional. Add a short summary in your own words. This is not generated automatically."></textarea>
+                  <div id="resumeTailoringNotes" class="resume-tailoring-notes"></div>
+                  <div id="resumeVersionSections" class="resume-version-sections"></div>
+                  <div class="resume-version-actions">
+                    <button class="primary-button" onclick="saveResumeVersion()">Save resume edits</button>
+                    <button class="secondary-button" onclick="downloadResumeExport('docx')">Download DOCX</button>
+                    <button class="secondary-button" onclick="downloadResumeExport('pdf')">Download PDF</button>
+                    <button class="quiet-button" onclick="markPrepFlag('resume_version_reviewed',true)">Mark reviewed</button>
+                  </div>
+                  <p id="resumeVersionFeedback" class="inline-feedback" role="status"></p>
+                </div>
+                <p class="resume-version-footnote">DOCX and PDF are generated locally. Review formatting, dates, contact details and every bullet before applying. The original uploaded PDF is never replaced.</p>
+              </section>
+
               <section class="prep-card">
                 <div class="prep-card-heading">
                   <div><span class="section-kicker">02 / APPLICATION QUESTIONS</span><h2>Editable answer drafts</h2><p>Use these as starting points. Add details only when you can verify them from your experience.</p></div>
@@ -316,6 +355,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.11.0"></script>
+<script src="/static/app.js?v=0.12.0"></script>
 </body>
 </html>

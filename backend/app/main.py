@@ -14,12 +14,14 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from .database import Base, engine, get_db, init_db
 from .models import Candidate, Job, Application, DemoSubmission
-from .schemas import CandidateIn, JobIn, ApplicationIn, DemoSubmissionIn
+from .schemas import CandidateIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
+from .job_intelligence import analyse_job_description
+from .text_utils import clean_job_text
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.7.0")
+app = FastAPI(title="AutoApply AI", version="0.8.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -70,7 +72,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.7.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.8.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -410,10 +412,38 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
     query = db.query(Job)
     if q:
         like = f"%{q}%"
-        query = query.filter(or_(Job.title.ilike(like), Job.company.ilike(like), Job.description.ilike(like)))
+        query = query.filter(or_(
+            Job.title.ilike(like),
+            Job.company.ilike(like),
+            Job.description.ilike(like),
+        ))
     if location:
         query = query.filter(Job.location.ilike(f"%{location}%"))
-    return query.order_by(Job.created_at.desc()).all()
+
+    items = query.order_by(Job.created_at.desc()).limit(500).all()
+    return [
+        {
+            "id": job.id,
+            "title": job.title,
+            "company": job.company,
+            "location": job.location,
+            "description": clean_job_text(job.description),
+            "url": job.url,
+            "source": job.source,
+            "source_type": job.source_type,
+            "source_url": job.source_url,
+            "external_id": job.external_id,
+            "posted_at": job.posted_at,
+            "application_deadline": job.application_deadline,
+            "work_mode": job.work_mode,
+            "employment_type": job.employment_type,
+            "seniority": job.seniority,
+            "skills": job.skills or [],
+            "created_at": job.created_at.isoformat() if job.created_at else "",
+        }
+        for job in items
+    ]
+
 
 @app.get("/api/jobs/{job_id}/match")
 def match_job(job_id: int, db: Session = Depends(get_db)):
@@ -425,7 +455,7 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(400, "Upload a resume first")
     result = score_job(
         candidate.resume_text,
-        job.description,
+        clean_job_text(job.description),
         candidate_skills=candidate.skills,
         candidate_roles=candidate.target_roles,
         candidate_education=candidate.education,
@@ -434,6 +464,57 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         job_location=job.location,
     )
     return result
+
+@app.post("/api/jobs/{job_id}/analyse")
+def analyse_saved_job(
+    job_id: int,
+    payload: JobAnalysisIn,
+    db: Session = Depends(get_db),
+):
+    """Extract explicit job criteria and show supporting evidence before applying them."""
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found.")
+
+    extracted = analyse_job_description(job.description or "")
+    applied_fields: list[str] = []
+
+    if payload.apply_suggestions:
+        if extracted["degree_levels"] and not job.eligible_degree_levels:
+            job.eligible_degree_levels = extracted["degree_levels"]
+            applied_fields.append("degree_levels")
+        if extracted["disciplines"] and not job.eligible_disciplines:
+            job.eligible_disciplines = extracted["disciplines"]
+            applied_fields.append("disciplines")
+        if extracted["graduation_years"] and not job.graduation_years:
+            job.graduation_years = extracted["graduation_years"]
+            applied_fields.append("graduation_years")
+        if extracted["min_cgpa"] is not None and job.min_cgpa is None:
+            job.min_cgpa = extracted["min_cgpa"]
+            if extracted["cgpa_scale"] is not None and job.cgpa_scale is None:
+                job.cgpa_scale = extracted["cgpa_scale"]
+            applied_fields.append("cgpa")
+        if extracted["skills"] and not job.skills:
+            job.skills = extracted["skills"]
+            applied_fields.append("skills")
+        if extracted["work_mode"] and not job.work_mode:
+            job.work_mode = extracted["work_mode"]
+            applied_fields.append("work_mode")
+        if extracted["employment_type"] and not job.employment_type:
+            job.employment_type = extracted["employment_type"]
+            applied_fields.append("employment_type")
+        db.commit()
+        db.refresh(job)
+
+    return {
+        "job_id": job.id,
+        "title": job.title,
+        "company": job.company,
+        "extracted": extracted,
+        "applied_fields": applied_fields,
+        "eligibility": evaluate_eligibility(db.query(Candidate).first(), job) if applied_fields else None,
+    }
+
 
 @app.get("/api/jobs/{job_id}/eligibility")
 def check_job_eligibility(job_id: int, db: Session = Depends(get_db)):
@@ -447,19 +528,85 @@ def check_job_eligibility(job_id: int, db: Session = Depends(get_db)):
 
 @app.post("/api/applications")
 def create_application(payload: ApplicationIn, db: Session = Depends(get_db)):
-    if not db.query(Job).filter(Job.id == payload.job_id).first():
+    job = db.query(Job).filter(Job.id == payload.job_id).first()
+    if not job:
         raise HTTPException(404, "Job not found")
+
+    existing = db.query(Application).filter(Application.job_id == payload.job_id).first()
+    if existing:
+        return {
+            "id": existing.id,
+            "job_id": existing.job_id,
+            "status": existing.status,
+            "notes": existing.notes,
+            "duplicate": True,
+            "message": "This opportunity is already in your pipeline.",
+        }
+
     item = Application(**payload.model_dump())
     db.add(item)
     db.commit()
     db.refresh(item)
-    return {"id": item.id, "job_id": item.job_id, "status": item.status, "notes": item.notes}
+    return {
+        "id": item.id,
+        "job_id": item.job_id,
+        "status": item.status,
+        "notes": item.notes,
+        "duplicate": False,
+    }
+
 
 @app.get("/api/applications")
-def list_applications(db: Session = Depends(get_db)):
-    items = db.query(Application).order_by(Application.applied_at.desc()).all()
-    return [{"id": a.id, "job_id": a.job_id, "job_title": a.job.title,
-             "company": a.job.company, "status": a.status, "notes": a.notes} for a in items]
+def list_applications(status: str = "", db: Session = Depends(get_db)):
+    query = db.query(Application).join(Job)
+    if status:
+        query = query.filter(Application.status == status)
+    items = query.order_by(Application.applied_at.desc()).all()
+    return [
+        {
+            "id": item.id,
+            "job_id": item.job_id,
+            "job_title": item.job.title,
+            "company": item.job.company,
+            "location": item.job.location,
+            "status": item.status,
+            "notes": item.notes,
+            "job_url": item.job.url,
+            "source": item.job.source,
+            "applied_at": item.applied_at.isoformat() if item.applied_at else "",
+        }
+        for item in items
+    ]
+
+
+@app.patch("/api/applications/{application_id}")
+def update_application(
+    application_id: int,
+    payload: ApplicationUpdate,
+    db: Session = Depends(get_db),
+):
+    item = db.query(Application).filter(Application.id == application_id).first()
+    if not item:
+        raise HTTPException(404, "Pipeline entry not found.")
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(400, "Provide a status or notes update.")
+    for key, value in changes.items():
+        setattr(item, key, value)
+    db.commit()
+    db.refresh(item)
+    return {"id": item.id, "job_id": item.job_id, "status": item.status, "notes": item.notes}
+
+
+@app.delete("/api/applications/{application_id}")
+def delete_application(application_id: int, db: Session = Depends(get_db)):
+    item = db.query(Application).filter(Application.id == application_id).first()
+    if not item:
+        raise HTTPException(404, "Pipeline entry not found.")
+    db.delete(item)
+    db.commit()
+    return {"deleted": True, "id": application_id}
+
 
 @app.post("/api/jobs/{job_id}/cover-letter")
 def cover_letter(job_id: int, db: Session = Depends(get_db)):

@@ -455,6 +455,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
                 employment_types=employment_types,
                 limit=limit,
                 page=(offset // 20) + 1,
+                updated_within_days=payload.posted_within_days,
             )
         tasks["Himalayas"] = run_himalayas
     else:

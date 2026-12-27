@@ -49,7 +49,7 @@ def test_static_assets_are_versioned_together_and_use_no_remote_font_dependency(
     assert css_versions and js_versions
     assert len(set(css_versions)) == 1
     assert len(set(js_versions)) == 1
-    assert css_versions[0] == js_versions[0] == "0.13.3"
+    assert css_versions[0] == js_versions[0] == "0.13.4"
     assert "fonts.googleapis.com" not in HTML + CSS
     assert "[hidden]{display:none!important}" in CSS
     assert "@media(max-width:880px)" in CSS and ".toast{bottom:92px" in CSS
@@ -61,7 +61,6 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="indiaSearchCategory"',
         'id="indiaSourceBadge"',
         'id="apps"',
-        'pipeline-row-feedback',
         'id="application-notes-' ,
         'id="resumeVersionSelect"',
         'id="saveResumeVersionButton"',
@@ -79,6 +78,7 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
     assert "role=\"status\"" in HTML
     assert "function resetDiscoveryFilters()" in JS
     assert "async function saveApplicationNotes(" in JS
+    assert "pipeline-row-feedback" in JS
     assert "async function downloadResumeExport(" in JS
     assert "async function markResumeReviewed(" in JS
 

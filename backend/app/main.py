@@ -10,13 +10,13 @@ import io
 import fitz
 from fastapi import FastAPI, Depends, UploadFile, File, HTTPException, Request
 from pydantic import BaseModel, Field
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, DemoSubmission
-from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, DemoSubmissionIn
+from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, ResumeVersion, DemoSubmission
+from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, ResumeVersionUpdate, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
@@ -1318,6 +1318,186 @@ def update_application_preparation(
     db.refresh(preparation)
     candidate = db.query(Candidate).first()
     return _preparation_response(application, preparation, candidate)
+
+
+def _resume_version_payload(version: ResumeVersion) -> dict:
+    return {
+        "id": version.id,
+        "application_id": version.application_id,
+        "version_number": version.version_number,
+        "role_title": version.role_title,
+        "company": version.company,
+        "header": version.header or {},
+        "summary": version.summary or "",
+        "sections": version.sections or [],
+        "tailoring_notes": version.tailoring_notes or {},
+        "source_resume_hash": version.source_resume_hash,
+        "created_at": version.created_at.isoformat() if version.created_at else "",
+        "updated_at": version.updated_at.isoformat() if version.updated_at else "",
+    }
+
+
+def _get_resume_version(application_id: int, version_id: int, db: Session) -> ResumeVersion:
+    version = db.query(ResumeVersion).filter(
+        ResumeVersion.id == version_id,
+        ResumeVersion.application_id == application_id,
+    ).first()
+    if not version:
+        raise HTTPException(404, "Tailored resume version not found for this application.")
+    return version
+
+
+@app.get("/api/applications/{application_id}/resume-versions")
+def list_resume_versions(application_id: int, db: Session = Depends(get_db)):
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    versions = db.query(ResumeVersion).filter(
+        ResumeVersion.application_id == application_id
+    ).order_by(ResumeVersion.version_number.desc()).all()
+    return {
+        "application_id": application_id,
+        "versions": [
+            {
+                "id": item.id,
+                "version_number": item.version_number,
+                "role_title": item.role_title,
+                "company": item.company,
+                "created_at": item.created_at.isoformat() if item.created_at else "",
+                "updated_at": item.updated_at.isoformat() if item.updated_at else "",
+                "section_count": len(item.sections or []),
+            }
+            for item in versions
+        ],
+    }
+
+
+@app.post("/api/applications/{application_id}/resume-versions")
+def create_tailored_resume_version(
+    application_id: int,
+    db: Session = Depends(get_db),
+):
+    from .resume_tailoring import build_tailored_resume
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    candidate = db.query(Candidate).first()
+    if not candidate or not (candidate.resume_text or "").strip():
+        raise HTTPException(400, "Upload a selectable-text PDF in My profile & CV before creating a tailored resume.")
+
+    preparation = db.query(ApplicationPreparation).filter(
+        ApplicationPreparation.application_id == application_id
+    ).first()
+    decisions = []
+    if preparation:
+        decisions = preparation.resume_suggestions or []
+
+    tailored = build_tailored_resume(candidate, application.job, decisions)
+    latest = db.query(ResumeVersion).filter(
+        ResumeVersion.application_id == application_id
+    ).order_by(ResumeVersion.version_number.desc()).first()
+    version_number = (latest.version_number + 1) if latest else 1
+
+    record = ResumeVersion(
+        application_id=application_id,
+        version_number=version_number,
+        role_title=application.job.title or "",
+        company=application.job.company or "",
+        header=tailored["header"],
+        summary=tailored["summary"],
+        sections=tailored["sections"],
+        tailoring_notes=tailored["tailoring_notes"],
+        source_resume_hash=tailored["source_resume_hash"],
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    result = _resume_version_payload(record)
+    result["original_resume_modified"] = False
+    result["notice"] = (
+        "A separate tailored copy was created. The original uploaded resume is unchanged. "
+        "Review each section, edit it if needed, then export DOCX or PDF."
+    )
+    return result
+
+
+@app.get("/api/applications/{application_id}/resume-versions/{version_id}")
+def get_tailored_resume_version(
+    application_id: int,
+    version_id: int,
+    db: Session = Depends(get_db),
+):
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    return _resume_version_payload(_get_resume_version(application_id, version_id, db))
+
+
+@app.put("/api/applications/{application_id}/resume-versions/{version_id}")
+def update_tailored_resume_version(
+    application_id: int,
+    version_id: int,
+    payload: ResumeVersionUpdate,
+    db: Session = Depends(get_db),
+):
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    version = _get_resume_version(application_id, version_id, db)
+
+    if payload.header is not None:
+        version.header = dict(payload.header)
+    if payload.summary is not None:
+        version.summary = payload.summary
+    if payload.sections is not None:
+        version.sections = [item.model_dump() for item in payload.sections]
+
+    db.commit()
+    db.refresh(version)
+    return _resume_version_payload(version)
+
+
+@app.get("/api/applications/{application_id}/resume-versions/{version_id}/export.docx")
+def export_tailored_resume_docx(
+    application_id: int,
+    version_id: int,
+    db: Session = Depends(get_db),
+):
+    from .resume_export import build_resume_docx, resume_export_filename
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    version = _get_resume_version(application_id, version_id, db)
+    content = build_resume_docx(version)
+    filename = resume_export_filename(version, "docx")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/applications/{application_id}/resume-versions/{version_id}/export.pdf")
+def export_tailored_resume_pdf(
+    application_id: int,
+    version_id: int,
+    db: Session = Depends(get_db),
+):
+    from .resume_export import build_resume_pdf, resume_export_filename
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    version = _get_resume_version(application_id, version_id, db)
+    content = build_resume_pdf(version)
+    filename = resume_export_filename(version, "pdf")
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post("/api/jobs/{job_id}/cover-letter")

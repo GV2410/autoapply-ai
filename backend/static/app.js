@@ -10,7 +10,48 @@ async function uploadResume(){const f=document.getElementById('resume').files[0]
 async function addJob(){try{await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:val('jobTitle'),company:val('company'),location:val('jobLocation')||'Not specified',url:val('jobUrl'),description:val('description'),source:'User submitted',eligible_degree_levels:commaList('eligibleDegrees'),eligible_disciplines:commaList('eligibleDisciplines'),graduation_years:commaList('eligibleYears'),min_cgpa:optionalNumber('minimumCgpa'),cgpa_scale:optionalNumber('jobCgpaScale')})});['jobTitle','company','jobLocation','jobUrl','description','eligibleDegrees','eligibleDisciplines','eligibleYears','minimumCgpa','jobCgpaScale'].forEach(id=>document.getElementById(id).value='');loadJobs()}catch(e){alert(e.message)}}
 async function importCSV(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('Choose a CSV');const fd=new FormData();fd.append('file',f);try{const d=await api('/api/jobs/import-csv',{method:'POST',body:fd});document.getElementById('csvMsg').textContent='Imported '+d.added+' jobs; skipped '+d.skipped+' duplicates/invalid rows.';loadJobs()}catch(e){alert(e.message)}}
 async function discoverFreehire(){try{document.getElementById('freehireMsg').textContent='Searching Freehire...';const d=await api('/api/jobs/discover/freehire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('freehireQuery'),country_code:val('freehireCountry')||'IN',category:val('freehireCategory'),seniority:val('freehireSeniority'),limit:20})});document.getElementById('freehireMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';if(d.meta?.ignored_params?.length)document.getElementById('freehireMsg').textContent+=' Ignored filters: '+d.meta.ignored_params.join(', ');loadJobs()}catch(e){document.getElementById('freehireMsg').textContent=e.message}}
-async function discoverJobSources(){const sites=val('discoverSites').split(',').map(x=>x.trim()).filter(Boolean);if(!sites.length)return alert('Enter one or more sources enabled by the server');try{document.getElementById('discoverMsg').textContent='Searching selected job sources...';const d=await api('/api/jobs/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('discoverQuery'),location:val('discoverLocation')||'India',sites,results_wanted:10,hours_old:Number(val('discoverHours')||72)})});document.getElementById('discoverMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';loadJobs()}catch(e){document.getElementById('discoverMsg').textContent=e.message}}
+async function discoverJobSources(){
+  const root=document.getElementById('discoverMsg');
+  const sites=val('discoverSites').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(!sites.length){
+    root.textContent='Enter one or more JobSpy sources already enabled in backend/.env, or use the India-first search panel above.';
+    return;
+  }
+  try{
+    const status=await api('/api/jobs/sources');
+    if(!status.jobspy?.installed){
+      root.textContent='JobSpy is not installed. This advanced tool is optional; use the India-first search panel above. To enable JobSpy, install backend/requirements-jobspy.txt first.';
+      return;
+    }
+    const allowed=status.jobspy?.allowed_sites||[];
+    const missing=sites.filter(site=>!allowed.includes(site));
+    if(missing.length){
+      root.textContent='These sources are not enabled in JOBSPY_ALLOWED_SITES: '+missing.join(', ')+'. Add only sources whose terms permit automated access, restart the backend, or use India-first search above.';
+      return;
+    }
+    const restricted=sites.filter(site=>['linkedin','naukri','indeed'].includes(site));
+    const authorized=status.jobspy?.authorized_sites||[];
+    const unauthorised=restricted.filter(site=>!authorized.includes(site));
+    if(unauthorised.length){
+      root.textContent='Automated access to '+unauthorised.join(', ')+' requires written platform permission. Use the direct board-search links above instead.';
+      return;
+    }
+    root.textContent='Searching the selected JobSpy sources...';
+    const d=await api('/api/jobs/discover',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        query:val('discoverQuery'),
+        location:val('discoverLocation')||'India',
+        sites,
+        results_wanted:10,
+        hours_old:Number(val('discoverHours')||72)
+      })
+    });
+    root.textContent='JobSpy found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';
+    loadJobs();
+  }catch(e){root.textContent=e.message}
+}
 
 function buildPlatformSearchLinks(){
   const query=val('platformQuery');

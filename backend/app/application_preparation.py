@@ -174,11 +174,16 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
         story_letter = ""
         story_evidence = []
 
+    resume_evidence_line = (
+        "One relevant example already in my CV is: " + evidence_for_letter[0]
+        if evidence_for_letter else ""
+    )
     cover_letter = (
         f"Hello,\n\n"
         f"I'm applying for the {job.title} role at {job.company}. I'm completing {education_phrase}, "
         f"and the parts of my background most relevant to this opening are {aligned_phrase}.\n\n"
         f"{story_letter if story_letter else 'I have been building these skills through my studies and the work described in my CV. ' + about_answer}\n\n"
+        f"{resume_evidence_line}\n\n"
         f"I have included the details I can currently support from my profile and CV. "
         f"I would be glad to discuss how they connect with the work your team needs done.\n\n"
         f"Regards,\n{name}"

@@ -332,3 +332,112 @@ def test_google_append_range_rejects_injection_and_keeps_raw(monkeypatch):
             spreadsheet_id_or_url="abcdefghijklmno123456789",
             sheet_range="Sheet1!A:M&valueInputOption=USER_ENTERED",
         )
+
+
+
+def test_quick_prep_creates_application_drafts_and_resume_version_in_one_action(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db)
+    job = seed_job(db)
+
+    first = client.post(f"/api/jobs/{job.id}/quick-prep")
+    assert first.status_code == 200, first.text
+    result = first.json()
+    assert result["created_application"] is True
+    assert result["application_status"] == "Saved"
+    assert result["preparation_ready"] is True
+    assert result["resume_version_created_or_reused"] is True
+    assert result["resume_version_id"] is not None
+    assert result["external_services_used"] == []
+    assert result["cost"].startswith("No external API calls")
+
+    apps = client.get("/api/applications").json()
+    assert len(apps) == 1
+    preparation = client.get(f"/api/applications/{result['application_id']}/preparation").json()
+    assert preparation["cover_letter_draft"]
+    assert len(preparation["application_answers"]) == 3
+
+    versions = client.get(f"/api/applications/{result['application_id']}/resume-versions").json()["versions"]
+    assert len(versions) == 1
+
+    second = client.post(f"/api/jobs/{job.id}/quick-prep")
+    assert second.status_code == 200, second.text
+    again = second.json()
+    assert again["created_application"] is False
+    assert again["application_id"] == result["application_id"]
+    assert again["resume_version_id"] == result["resume_version_id"]
+    assert len(client.get("/api/applications").json()) == 1
+    assert len(client.get(f"/api/applications/{result['application_id']}/resume-versions").json()["versions"]) == 1
+
+
+def test_quick_prep_without_resume_still_creates_drafts_and_preserves_status(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db, resume_text="")
+    job = seed_job(db)
+    existing = client.post("/api/applications", json={"job_id": job.id, "status": "Interview"}).json()
+
+    response = client.post(f"/api/jobs/{job.id}/quick-prep")
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["created_application"] is False
+    assert result["application_id"] == existing["id"]
+    assert result["application_status"] == "Interview"
+    assert result["preparation_ready"] is True
+    assert result["resume_version_id"] is None
+    assert "Upload a selectable-text resume" in result["resume_notice"]
+    preparation = client.get(f"/api/applications/{result['application_id']}/preparation").json()
+    assert "work described in my CV" not in preparation["cover_letter_draft"]
+    assert "uploaded CV may contain" not in str(preparation["application_answers"])
+    assert "Upload a selectable-text resume" in result["resume_notice"]
+
+
+def test_match_endpoint_returns_na_for_job_with_no_description(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db)
+    job = seed_job(db, description="")
+
+    response = client.get(f"/api/jobs/{job.id}/match")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["score"] is None
+    assert result["status"] == "insufficient_data"
+    assert "N/A" in result["notice"]
+
+
+def test_analyse_applies_cgpa_scale_from_indian_job_description(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db, cgpa=8.2, cgpa_scale=10)
+    job = seed_job(
+        db,
+        description="Graduate analyst position. Minimum 7.5 CGPA on a 10 scale. Skills include Python and SQL.",
+    )
+
+    response = client.post(f"/api/jobs/{job.id}/analyse", json={"apply_suggestions": True})
+    assert response.status_code == 200
+    extracted = response.json()["extracted"]
+    assert extracted["min_cgpa"] == 7.5
+    assert extracted["cgpa_scale"] == 10.0
+
+    eligibility = client.get(f"/api/jobs/{job.id}/eligibility").json()
+    cgpa_check = next(item for item in eligibility["checks"] if item["key"] == "cgpa")
+    assert cgpa_check["result"] == "match"
+
+
+def test_integration_status_exposes_free_local_alternatives(client_and_session, monkeypatch):
+    client, _ = client_and_session
+    from app import ollama_writer
+    monkeypatch.setattr(ollama_writer, "local_writer_status", lambda: {
+        "provider": "Ollama (local)", "available": False, "server_running": False,
+        "model": "qwen3:1.7b", "detail": "Not installed."
+    })
+    response = client.get("/api/integrations/status")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["local_batch_review"]["enabled"] is True
+    assert result["local_batch_review"]["cost"] == "free_local"
+    assert result["local_resume_export"]["enabled"] is True
+    assert result["local_tracker_csv"]["enabled"] is True
+    assert result["openai"]["enabled"] is False
+    assert result["openai"]["cost"] == "paid_metered_api"
+    assert result["google_workspace"]["enabled"] is False
+    assert result["linkedin_scraping"]["enabled"] is False

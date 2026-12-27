@@ -1,5 +1,12 @@
+"""Explainable, conservative resume-to-job compatibility scoring."""
+from __future__ import annotations
+
 import re
 from typing import Optional
+
+from .job_intelligence import analyse_job_description
+from .skill_catalog import detect_skill_keys, display_skill_labels
+
 
 STOP = {
     "with", "from", "that", "this", "your", "will", "have", "and", "the",
@@ -8,23 +15,11 @@ STOP = {
     "preferred", "candidate", "responsibilities", "requirements"
 }
 
-SKILL_ALIASES = {
-    "python": ("python",),
-    "sql": ("sql", "mysql", "postgresql", "postgres"),
-    "excel": ("excel", "spreadsheets"),
-    "power bi": ("power bi", "powerbi"),
-    "tableau": ("tableau",),
-    "statistics": ("statistics", "statistical analysis"),
-    "machine learning": ("machine learning", "ml models"),
-    "data visualisation": ("data visualization", "data visualisation", "visualization", "visualisation"),
-    "data analysis": ("data analysis", "data analytics"),
-    "communication": ("communication", "communication skills"),
-    "stakeholder management": ("stakeholder management", "stakeholder communication"),
-    "requirements analysis": ("requirements analysis", "business requirements"),
-    "pandas": ("pandas",),
-    "numpy": ("numpy",),
-    "powerpoint": ("powerpoint", "power point"),
-}
+# A title or a list of a few keywords is not enough to produce a percentage.
+# Return an explicit insufficient-data state instead of manufacturing a score.
+MIN_JOB_DESCRIPTION_CHARS = 35
+MIN_JOB_DESCRIPTION_WORDS = 6
+
 
 def terms(text: str) -> set[str]:
     """Return normalised word tokens while dropping common filler words."""
@@ -33,19 +28,18 @@ def terms(text: str) -> set[str]:
         if word not in STOP
     }
 
+
 def _contains_phrase(text: str, phrase: str) -> bool:
     text = (text or "").lower()
     phrase = phrase.lower()
     pattern = r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])"
     return re.search(pattern, text) is not None
 
+
 def _detected_skills(text: str) -> set[str]:
-    lowered = (text or "").lower()
-    found = set()
-    for canonical, aliases in SKILL_ALIASES.items():
-        if any(_contains_phrase(lowered, alias) for alias in aliases):
-            found.add(canonical)
-    return found
+    """Use the same shared catalogue as job-description extraction."""
+    return detect_skill_keys(text)
+
 
 def _role_score(candidate_roles: str, job_title: str) -> Optional[int]:
     if not candidate_roles.strip() or not job_title.strip():
@@ -54,8 +48,8 @@ def _role_score(candidate_roles: str, job_title: str) -> Optional[int]:
     actual = terms(job_title)
     if not wanted or not actual:
         return None
-    # Measures how much of the requested role wording is represented in the title.
     return round(100 * len(wanted & actual) / len(wanted))
+
 
 def _education_score(candidate_education: str, resume_text: str, job_text: str) -> Optional[int]:
     jd = (job_text or "").lower()
@@ -73,6 +67,7 @@ def _education_score(candidate_education: str, resume_text: str, job_text: str) 
         return 100 if (has_bachelors or has_masters) else 0
     return None
 
+
 def _experience_score(resume_text: str, job_text: str) -> Optional[int]:
     jd = (job_text or "").lower()
     matches = re.findall(r"(\d+)\s*\+?\s*years?", jd)
@@ -85,6 +80,7 @@ def _experience_score(resume_text: str, job_text: str) -> Optional[int]:
     actual = max(int(value) for value in candidate_years)
     return 100 if actual >= required else 0
 
+
 def _location_score(candidate_location: str, job_location: str) -> Optional[int]:
     candidate = (candidate_location or "").strip().lower()
     job = (job_location or "").strip().lower()
@@ -93,6 +89,36 @@ def _location_score(candidate_location: str, job_location: str) -> Optional[int]
     if "remote" in job:
         return 100
     return 100 if candidate in job or job in candidate else 0
+
+
+def _empty_breakdown() -> dict:
+    return {
+        "skills": {"weight": 40, "score": None, "matched": [], "missing": []},
+        "role": {"weight": 30, "score": None, "matched": [], "missing": []},
+        "education": {"weight": 15, "score": None, "matched": [], "missing": []},
+        "location": {"weight": 10, "score": None, "matched": [], "missing": []},
+        "experience": {"weight": 5, "score": None, "matched": [], "missing": []},
+    }
+
+
+def _insufficient_result(job_text: str) -> dict:
+    return {
+        "score": None,
+        "status": "insufficient_data",
+        "matched_terms": [],
+        "missing_terms": [],
+        "matched_skills": [],
+        "missing_skills": [],
+        "unparsed_requirements": [],
+        "coverage_notice": (
+            "No reliable percentage can be calculated from an empty or very short description. "
+            "Open the employer's original listing and review its full requirements."
+        ),
+        "breakdown": _empty_breakdown(),
+        "dimensions_scored": 0,
+        "notice": "Insufficient job description data — resume compatibility is N/A, not 0%.",
+    }
+
 
 def score_job(
     resume_text: str,
@@ -105,47 +131,68 @@ def score_job(
     job_title: str = "",
     job_location: str = "",
 ) -> dict:
-    """Calculate a transparent, evidence-based compatibility score.
+    """Calculate a transparent compatibility score, or N/A where evidence is thin.
 
     Dimensions with insufficient information are omitted and remaining weights
-    are re-normalised. This prevents missing profile data from being silently
-    treated as a mismatch.
+    are re-normalised. Job descriptions below the minimum evidence threshold
+    never receive a numeric score. A curated skill inventory is shared with the
+    JD analyser so missing skills cannot disappear due to list drift.
     """
+    description = (job_text or "").strip()
+    description_words = re.findall(r"\b[\w+#./-]+\b", description)
+    if len(description) < MIN_JOB_DESCRIPTION_CHARS or len(description_words) < MIN_JOB_DESCRIPTION_WORDS:
+        return _insufficient_result(description)
+
     resume = f"{resume_text or ''} {candidate_skills or ''}"
-    jd = f"{job_title or ''} {job_text or ''}"
+    jd = f"{job_title or ''} {description}"
     candidate_skill_set = _detected_skills(resume)
-    required_skill_set = _detected_skills(jd)
-    matched_skills = sorted(candidate_skill_set & required_skill_set)
-    missing_skills = sorted(required_skill_set - candidate_skill_set)
+    required_skill_set = _detected_skills(description)
+    matched_skill_keys = candidate_skill_set & required_skill_set
+    missing_skill_keys = required_skill_set - candidate_skill_set
+    matched_skills = display_skill_labels(matched_skill_keys)
+    missing_skills = display_skill_labels(missing_skill_keys)
 
-    if required_skill_set:
-        skill_score = round(100 * len(matched_skills) / len(required_skill_set))
-    else:
-        skill_score = None
+    skill_score = (
+        round(100 * len(matched_skills) / len(required_skill_set))
+        if required_skill_set else None
+    )
 
-    matched_terms = sorted(terms(resume) & terms(jd))
-    missing_terms = sorted(terms(jd) - terms(resume))
+    matched_terms = sorted(terms(resume) & terms(description))
+    missing_terms = sorted(terms(description) - terms(resume))
     breakdown = {
         "skills": {"weight": 40, "score": skill_score, "matched": matched_skills, "missing": missing_skills},
         "role": {"weight": 30, "score": _role_score(candidate_roles, job_title), "matched": [], "missing": []},
-        "education": {"weight": 15, "score": _education_score(candidate_education, resume_text, jd), "matched": [], "missing": []},
+        "education": {"weight": 15, "score": _education_score(candidate_education, resume_text, description), "matched": [], "missing": []},
         "location": {"weight": 10, "score": _location_score(candidate_location, job_location), "matched": [], "missing": []},
-        "experience": {"weight": 5, "score": _experience_score(resume_text, jd), "matched": [], "missing": []},
+        "experience": {"weight": 5, "score": _experience_score(resume_text, description), "matched": [], "missing": []},
     }
     available = [item for item in breakdown.values() if item["score"] is not None]
     if not available:
-        overall = 0
+        overall = None
+        status = "insufficient_data"
     else:
         total_weight = sum(item["weight"] for item in available)
         overall = round(sum(item["score"] * item["weight"] for item in available) / total_weight)
+        status = "scored"
 
+    analysis = analyse_job_description(description)
     return {
         "score": overall,
+        "status": status,
         "matched_terms": matched_terms[:25],
         "missing_terms": missing_terms[:25],
         "matched_skills": matched_skills,
         "missing_skills": missing_skills,
+        "unparsed_requirements": analysis.get("unparsed_requirements", []),
+        "coverage_notice": analysis.get("coverage_notice") or (
+            "This score uses a curated skill dictionary. Compare the original job description for requirements the parser may not recognise."
+        ),
         "breakdown": breakdown,
         "dimensions_scored": len(available),
-        "notice": "Heuristic compatibility indicator, not a hiring probability. Unavailable dimensions are excluded and remaining weights are normalised."
+        "notice": (
+            "Heuristic compatibility indicator, not a hiring probability. "
+            "Unavailable dimensions are excluded and remaining weights are normalised."
+            if status == "scored"
+            else "Insufficient profile evidence to calculate a reliable match percentage. Review the original job description."
+        ),
     }

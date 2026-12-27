@@ -491,8 +491,9 @@ function renderJobs(jobs) {
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +
-      '<button class="primary-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
-      '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Prepare application ↗</button>' +
+      '<button class="primary-mini quick-prep-mini" onclick="quickPrepJob(' + job.id + ')" data-quick-prep-job="' + job.id + '">Quick Prep ⚡</button>' +
+      '<button class="soft-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
+      '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Open Prep Studio ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +
       applyLink + sourceAttribution +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
@@ -522,16 +523,19 @@ async function reviewJob(jobId) {
   if (requests[1].status === "rejected") reasons.push("Eligibility: " + requests[1].reason.message);
   if (requests[2].status === "rejected") reasons.push("Resume fit: " + requests[2].reason.message);
 
-  const score = fit ? Number(fit.score || 0) : null;
+  const score = fit && typeof fit.score === "number" && Number.isFinite(fit.score) ? fit.score : null;
   let recommendation = "Review the employer requirements";
   let explanation = "Some information is not available yet. Check the original posting before applying.";
   if (eligibility?.overall_status === "potentially_ineligible") {
     recommendation = "Resolve a possible eligibility mismatch";
     explanation = eligibility.summary;
-  } else if (eligibility?.overall_status === "eligible_on_known_facts" && score !== null && score >= 70) {
+  } else if (score === null) {
+    recommendation = "Insufficient job information for a match score";
+    explanation = "AutoApply will not calculate a percentage from an empty or very short description. Open the employer's original listing and check the full requirements.";
+  } else if (eligibility?.overall_status === "eligible_on_known_facts" && score >= 70) {
     recommendation = "Prioritise this opportunity";
     explanation = "The structured requirements match your recorded profile and your resume has a strong heuristic fit.";
-  } else if (eligibility?.overall_status === "eligible_on_known_facts" && score !== null) {
+  } else if (eligibility?.overall_status === "eligible_on_known_facts") {
     recommendation = "Potential fit — review skill gaps";
     explanation = "Known eligibility criteria match. Compare the missing skills and role expectations before applying.";
   } else if (eligibility?.overall_status === "needs_confirmation") {
@@ -565,11 +569,24 @@ async function reviewJob(jobId) {
   const evidenceHtml = (extracted.evidence || []).slice(0, 5).map(item =>
     '<li><b>' + escapeHtml(item.field.replaceAll("_", " ")) + ':</b> ' + escapeHtml(item.text) + '</li>'
   ).join("");
+  const fitSkillsHtml = fit && (fit.matched_skills?.length || fit.missing_skills?.length)
+    ? '<div class="review-skill-detail">' +
+      (fit.matched_skills?.length ? '<p><b>Matched:</b> ' + fit.matched_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.missing_skills?.length ? '<p><b>Not detected in your CV/profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      '</div>' : "";
+  const unparsed = (fit?.unparsed_requirements?.length ? fit.unparsed_requirements : extracted.unparsed_requirements) || [];
+  const coverageHtml = '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' +
+    escapeHtml(unparsed.length
+      ? "Potentially unparsed requirements: " + unparsed.join(", ") + ". "
+      : "No unparsed term was detected, but the curated dictionary is not exhaustive. ") +
+    escapeHtml(fit?.coverage_notice || extracted.coverage_notice || "Compare the employer's full technical requirements manually.") +
+    '</p></div>';
   const fitHtml = fit
-    ? '<div class="review-fit"><strong>' + score + '% resume compatibility</strong><span>' +
+    ? '<div class="review-fit"><strong>' + (score === null ? 'N/A · insufficient data' : score + '% resume compatibility') + '</strong><span>' +
       escapeHtml((fit.matched_skills || []).length + ' matched skills') + ' · ' +
-      escapeHtml((fit.missing_skills || []).length + ' skill gaps') + '</span></div>'
-    : '<p class="review-muted">Resume fit unavailable: ' + escapeHtml(requests[2].status === "rejected" ? requests[2].reason.message : "Upload your CV in Profile & CV.") + '</p>';
+      escapeHtml((fit.missing_skills || []).length + ' skill gaps') + '</span></div>' +
+      fitSkillsHtml + coverageHtml
+    : '<p class="review-muted">Resume fit unavailable: ' + escapeHtml(requests[2].status === "rejected" ? requests[2].reason.message : "Upload your CV in Profile & CV.") + '</p>' + coverageHtml;
 
   root.innerHTML = '<div class="match-card review-card"><div class="review-topline"><span class="section-kicker">AUTO REVIEW</span><span class="review-confidence">' +
     escapeHtml((extracted.confidence || "low").toUpperCase()) + ' EXTRACTION CONFIDENCE</span></div>' +
@@ -586,6 +603,48 @@ async function reviewJob(jobId) {
 async function applyExtractedCriteria(jobId) {
   await analyseJob(jobId, true);
   await reviewJob(jobId);
+}
+
+async function quickPrepJob(jobId) {
+  const button = document.querySelector('[data-quick-prep-job="' + Number(jobId) + '"]');
+  const root = $("job-result-" + jobId);
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Preparing…";
+  }
+  if (root) root.innerHTML = '<div class="match-card">Saving this role, preparing local drafts and building a separate resume version where a CV is available…</div>';
+  try {
+    const result = await api("/api/jobs/" + Number(jobId) + "/quick-prep", { method: "POST" });
+    trackedJobIds.add(Number(jobId));
+    preparationApplicationId = Number(result.application_id);
+    await refreshStats();
+    toast(result.resume_version_created_or_reused
+      ? "Quick Prep complete — drafts and tailored resume are ready."
+      : "Quick Prep complete — drafts are ready. Upload your CV to create a tailored resume.");
+    if (root) {
+      root.innerHTML = '<div class="match-card quick-prep-result"><strong>Quick Prep complete</strong><p>' +
+        escapeHtml(result.preparation_created ? "Local application drafts were created." : "Existing application drafts were preserved.") +
+        '</p><p>' + escapeHtml(result.resume_notice || "") + '</p><p>' +
+        escapeHtml("Application status: " + result.application_status + ". No external AI or paid service was used.") +
+        '</p><button class="soft-mini" onclick="openQuickPreparedApplication(' + Number(result.application_id) + ')">Open prepared application ↗</button></div>';
+    }
+    await loadJobs();
+    showView("preparation");
+  } catch (error) {
+    if (root) root.innerHTML = '<div class="match-card">' + escapeHtml(error.message) + '</div>';
+    toast(error.message, "error");
+  } finally {
+    const current = document.querySelector('[data-quick-prep-job="' + Number(jobId) + '"]');
+    if (current) {
+      current.disabled = false;
+      current.textContent = "Quick Prep ⚡";
+    }
+  }
+}
+
+function openQuickPreparedApplication(applicationId) {
+  preparationApplicationId = Number(applicationId);
+  showView("preparation");
 }
 
 async function saveToPipeline(jobId) {
@@ -636,6 +695,11 @@ function renderJobAnalysis(jobId, result) {
   if (data.work_mode) fields.push(["Work mode", [data.work_mode]]);
   if (data.employment_type) fields.push(["Employment", [data.employment_type]]);
 
+  const unparsedHtml = (data.unparsed_requirements || []).length
+    ? '<div class="review-coverage-warning"><strong>Unparsed requirements — check the original JD</strong><p>' +
+      data.unparsed_requirements.map(escapeHtml).join(" · ") + '</p></div>'
+    : '<div class="review-coverage-warning"><strong>Check the original job description</strong><p>' +
+      escapeHtml(data.coverage_notice || "This curated skill dictionary may not recognise every employer requirement.") + '</p></div>';
   const evidence = (data.evidence || []).map(item =>
     '<li><strong>' + escapeHtml(item.field.replaceAll("_", " ")) + ':</strong> ' + escapeHtml(item.text) + '</li>'
   ).join("");
@@ -647,6 +711,7 @@ function renderJobAnalysis(jobId, result) {
   root.innerHTML = '<div class="match-card"><p><strong>Job intelligence · ' + escapeHtml((data.confidence || "low").toUpperCase()) + ' confidence</strong></p>' +
     '<dl class="analysis-grid">' + fieldHtml + '</dl>' +
     (evidence ? '<details><summary>Evidence found in description</summary><ul>' + evidence + '</ul></details>' : '') +
+    unparsedHtml +
     '<p>' + escapeHtml(data.notice || "") + '</p>' +
     (fields.length ? '<button class="soft-mini" onclick="analyseJob(' + jobId + ',true)">Use detected criteria</button>' : '') +
     '</div>';
@@ -663,19 +728,22 @@ async function reviewFit(jobId) {
     ]);
     const mismatch = eligibility.overall_status === "potentially_ineligible";
     const needsReview = eligibility.overall_status === "needs_confirmation" || eligibility.overall_status === "insufficient_information";
-    const score = Number(matchResult.score || 0);
+    const score = typeof matchResult.score === "number" && Number.isFinite(matchResult.score) ? matchResult.score : null;
     let recommendation = "Consider this opportunity";
     let explanation = "Review the requirements and missing skills before applying.";
-    if (mismatch) {
+    if (score === null) {
+      recommendation = "Insufficient information for a match score";
+      explanation = "The job description is empty or too short. Check the full employer listing instead of relying on a percentage.";
+    } else if (mismatch) {
       recommendation = "Check eligibility before applying";
       explanation = "At least one structured hard criterion does not match your saved profile.";
     } else if (needsReview) {
       recommendation = "Needs a quick review";
       explanation = "Some eligibility criteria are missing or have not been extracted from the job description yet.";
-    } else if (score >= 70) {
+    } else if (score !== null && score >= 70) {
       recommendation = "Prioritise this opportunity";
       explanation = "Known eligibility criteria match and your resume has a strong heuristic fit.";
-    } else if (score < 45) {
+    } else if (score !== null && score < 45) {
       recommendation = "Skill-gap opportunity";
       explanation = "Your current resume has limited evidence for this role's requirements.";
     }
@@ -688,9 +756,15 @@ async function reviewFit(jobId) {
         (item.score === null ? "NOT SCORED" : item.score + "%") +
         '</strong><p>' + escapeHtml(detail) + '</p></div>';
     }).join("");
-    root.innerHTML = '<div class="match-card"><p class="score">' + escapeHtml(recommendation) + ' · ' + score + '% resume fit</p>' +
+    const missingSkills = (matchResult.missing_skills || []).length
+      ? '<p><strong>Not detected in your CV/profile:</strong> ' + matchResult.missing_skills.map(escapeHtml).join(" · ") + '</p>' : "";
+    const unparsedSkills = (matchResult.unparsed_requirements || []).length
+      ? "Unparsed requirements identified: " + matchResult.unparsed_requirements.join(", ") + ". "
+      : "No unparsed term was detected, but the curated dictionary is not exhaustive. ";
+    root.innerHTML = '<div class="match-card"><p class="score">' + escapeHtml(recommendation) + ' · ' + (score === null ? 'N/A' : score + '%') + ' profile fit</p>' +
       '<p>' + escapeHtml(explanation) + '</p><p><strong>Eligibility:</strong> ' + escapeHtml(eligibility.label) + '</p>' +
-      '<p>' + escapeHtml(eligibility.summary) + '</p>' + rows +
+      '<p>' + escapeHtml(eligibility.summary) + '</p>' + rows + missingSkills +
+      '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' + escapeHtml(unparsedSkills + (matchResult.coverage_notice || "")) + '</p></div>' +
       '<p class="muted-copy">' + escapeHtml(matchResult.notice || "Heuristic compatibility indicator, not a hiring probability.") + '</p></div>';
   } catch (error) {
     root.innerHTML = '<div class="match-card">' + escapeHtml(error.message) + '</div>';
@@ -1592,6 +1666,18 @@ $("prepLocalConsent")?.addEventListener("change", updateHumanizeButtonState);
 loadEverything();
 
 
+function setIntegrationRow(key, label, state, stateClass, purpose) {
+  const row = document.querySelector('[data-integration-key="' + key + '"]');
+  if (!row) return;
+  const badge = row.querySelector(".integration-state");
+  if (badge) {
+    badge.textContent = label;
+    badge.className = "integration-state " + stateClass;
+  }
+  const cells = row.querySelectorAll("td");
+  if (cells[2] && purpose) cells[2].textContent = purpose;
+}
+
 async function loadAutomationIntegrationStatus() {
   const status = $("batchIntegrationStatus");
   if (!status) return;
@@ -1600,20 +1686,73 @@ async function loadAutomationIntegrationStatus() {
     automationIntegrationStatus = await api("/api/integrations/status");
     const openai = automationIntegrationStatus.openai || {};
     const google = automationIntegrationStatus.google_workspace || {};
+    const ollama = automationIntegrationStatus.local_ollama || {};
+    const docsEnabled = Boolean(google.enabled);
+    const localExports = Boolean(
+      automationIntegrationStatus.local_resume_export?.enabled &&
+      automationIntegrationStatus.local_tracker_csv?.enabled
+    );
     status.textContent =
-      "Local batch review: ready · OpenAI: " +
-      (openai.enabled ? "configured (metered API)" : "disabled") +
+      "Free local workflow: ready · Local exports: ready · Ollama: " +
+      (ollama.available ? "ready" : "optional / not installed") +
+      " · OpenAI: " + (openai.enabled ? "configured (paid API)" : "disabled") +
       " · Google Workspace: " + (google.enabled ? "configured" : "disabled") +
-      ". No keys or access tokens are shown here.";
+      ". Optional credentials remain server-side.";
     status.className = "automation-status";
+
+    setIntegrationRow(
+      "local_batch_review", "Enabled", "Enabled", "ready",
+      "Free local review of saved jobs. No API key or cloud service."
+    );
+    setIntegrationRow(
+      "local_exports", localExports ? "Enabled" : "Unavailable",
+      localExports ? "Enabled" : "Unavailable",
+      localExports ? "ready" : "off",
+      "DOCX, PDF and CSV exports run locally. No paid API required."
+    );
+    setIntegrationRow(
+      "local_ollama", ollama.available ? "Ready" : "Optional",
+      ollama.available ? "Ready" : "Not installed",
+      ollama.available ? "ready" : "optional",
+      ollama.available
+        ? "Local model is available. Free local rewriting; data stays on this PC."
+        : "Free local rewriting option. Install Ollama and pull the model shown in Sources."
+    );
+    setIntegrationRow(
+      "openai", openai.enabled ? "Configured · paid" : "Disabled · paid",
+      openai.enabled ? "Configured · paid" : "Disabled · paid",
+      openai.enabled ? "optional" : "off",
+      "Metered external API. Not required for any core workflow; Ollama is the free alternative."
+    );
+    setIntegrationRow(
+      "google_docs", docsEnabled ? "Configured" : "Disabled",
+      docsEnabled ? "Configured" : "Disabled",
+      docsEnabled ? "optional" : "off",
+      docsEnabled
+        ? "User-managed Google token configured. Optional import/export."
+        : "Optional Google account/OAuth token. Local DOCX/PDF export works without it."
+    );
+    setIntegrationRow(
+      "google_sheets", docsEnabled ? "Configured" : "Disabled",
+      docsEnabled ? "Configured" : "Disabled",
+      docsEnabled ? "optional" : "off",
+      docsEnabled
+        ? "User-managed Google token configured. Optional tracker append."
+        : "Optional Google account/OAuth token. Local CSV tracker works without it."
+    );
+    setIntegrationRow(
+      "linkedin_scraping", "Excluded", "Excluded", "excluded",
+      "No unauthorised automated scraping. Open LinkedIn's native job search instead."
+    );
+
     const aiControls = ["batchUseAiRelevance", "batchUseAiTailoring"];
     aiControls.forEach(id => {
       const control = $(id);
       if (control) {
         control.disabled = !openai.enabled;
         control.title = openai.enabled
-          ? "OpenAI is configured. Enabling this sends the resume and selected job descriptions externally."
-          : "Configure OPENAI_ENABLED and OPENAI_API_KEY in backend/.env to enable this optional feature.";
+          ? "Paid OpenAI API. Enabling this sends resume and selected job descriptions externally."
+          : "Paid optional API. Keep disabled to use the free local workflow.";
       }
     });
     ["batchExportDocs", "batchImportDocBtn", "batchSyncSheetBtn"].forEach(id => {
@@ -1623,12 +1762,12 @@ async function loadAutomationIntegrationStatus() {
         control.disabled = !ready || control.dataset.batchBusy === "true";
         control.title = ready
           ? "Google Workspace is configured."
-          : "Configure GOOGLE_WORKSPACE_ENABLED and GOOGLE_ACCESS_TOKEN in backend/.env.";
+          : "Optional: configure GOOGLE_WORKSPACE_ENABLED and GOOGLE_ACCESS_TOKEN in backend/.env. Local exports do not need this.";
       }
     });
   } catch (error) {
     automationIntegrationStatus = null;
-    status.textContent = "Could not check optional integrations: " + error.message;
+    status.textContent = "Could not check optional integrations: " + error.message + ". Local batch and file exports remain available if the backend is running.";
     status.className = "automation-status error";
   }
   updateAutomationBatchButtons();
@@ -1678,7 +1817,8 @@ function renderAutomationBatchResults(record) {
     const tailored = item.ai_tailoring
       ? '<span class="batch-ai-tag">AI resume draft available</span>'
       : "";
-    const score = Number.isFinite(Number(item.score)) ? Math.round(Number(item.score)) + "/100" : "Not scored";
+    const score = item.score !== null && item.score !== undefined && Number.isFinite(Number(item.score))
+      ? Math.round(Number(item.score)) + "/100" : "N/A · insufficient data";
     const matched = Array.isArray(item.matched_skills) ? item.matched_skills.join(", ") : "";
     const missing = Array.isArray(item.missing_skills) ? item.missing_skills.join(", ") : "";
     return '<article class="batch-result-row">' +

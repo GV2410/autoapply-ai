@@ -169,27 +169,144 @@ def _resume_as_text(version: ResumeVersion) -> str:
     return "\n".join(lines).strip()
 
 
+@router.post("/api/jobs/{job_id}/quick-prep")
+def quick_prep_job(job_id: int, db: Session = Depends(get_db)):
+    """Save a job, create local drafts and tailor a resume in one idempotent action."""
+    from .application_preparation import build_application_materials
+
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found.")
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before using Quick Prep.")
+
+    try:
+        application = db.query(Application).filter(Application.job_id == job_id).first()
+        created_application = False
+        if not application:
+            application = Application(job_id=job_id, status="Saved", notes="")
+            db.add(application)
+            db.flush()
+            created_application = True
+
+        preparation = _get_or_create_preparation(application, db)
+        preparation_created = False
+        if not (preparation.cover_letter_draft or "").strip() or not preparation.application_answers:
+            stories = db.query(CandidateStory).filter(
+                CandidateStory.candidate_id == candidate.id
+            ).order_by(CandidateStory.created_at.desc()).all()
+            materials = build_application_materials(candidate, job, stories)
+            if not (preparation.cover_letter_draft or "").strip():
+                preparation.cover_letter_draft = materials["cover_letter_draft"]
+            if not preparation.application_answers:
+                preparation.application_answers = materials["application_answers"]
+            if not preparation.resume_suggestions:
+                preparation.resume_suggestions = materials["resume_suggestions"]
+            if not preparation.skills_without_resume_evidence:
+                preparation.skills_without_resume_evidence = materials["skills_without_resume_evidence"]
+            preparation.writing_method = preparation.writing_method or "fact_based"
+            preparation.generated_at = preparation.generated_at or datetime.utcnow()
+            preparation_created = True
+
+        resume_version = None
+        resume_notice = "Upload a selectable-text resume to create a tailored resume version. Your application drafts are ready."
+        if (candidate.resume_text or "").strip():
+            latest = (
+                db.query(ResumeVersion)
+                .filter(ResumeVersion.application_id == application.id)
+                .order_by(ResumeVersion.version_number.desc())
+                .first()
+            )
+            resume_version, resume_notice = _create_resume_version(
+                application=application,
+                candidate=candidate,
+                job=job,
+                result={},
+                db=db,
+            )
+
+        db.commit()
+        if resume_version:
+            db.refresh(resume_version)
+        db.refresh(application)
+        db.refresh(preparation)
+        return {
+            "job_id": job.id,
+            "application_id": application.id,
+            "application_status": application.status,
+            "created_application": created_application,
+            "preparation_created": preparation_created,
+            "preparation_ready": bool(preparation.cover_letter_draft and preparation.application_answers),
+            "resume_version_id": resume_version.id if resume_version else None,
+            "resume_version_created_or_reused": bool(resume_version),
+            "resume_notice": resume_notice,
+            "notice": (
+                "Quick Prep completed. The role is saved, editable drafts are ready, and a separate resume version "
+                "was created or reused where a readable CV was available. Review everything before applying."
+            ),
+            "external_services_used": [],
+            "cost": "No external API calls or paid services were used.",
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(500, "Quick Prep could not complete. No employer was contacted; review the job and retry.") from exc
+
+
 @router.get("/api/integrations/status")
 def integration_status():
     from .openai_assistant import openai_status
     from .google_workspace_sync import google_workspace_status
+    from .ollama_writer import local_writer_status
+
+    local_writer = local_writer_status()
+    openai = openai_status()
+    google = google_workspace_status()
     return {
         "local_batch_review": {
             "enabled": True,
-            "detail": "Free local review of saved jobs using your profile, explainable matching and explicit eligibility rules.",
+            "cost": "free_local",
+            "detail": "Review saved jobs using your profile, the shared skill catalogue, explainable matching and eligibility rules.",
         },
-        "openai": openai_status(),
-        "google_workspace": google_workspace_status(),
+        "local_resume_export": {
+            "enabled": True,
+            "cost": "free_local",
+            "formats": ["DOCX", "PDF"],
+            "detail": "Generate tailored resume files locally. The original resume is preserved.",
+        },
+        "local_tracker_csv": {
+            "enabled": True,
+            "cost": "free_local",
+            "detail": "Download a spreadsheet-safe CSV tracker without Google Sheets.",
+        },
+        "local_ollama": {
+            **local_writer,
+            "cost": "free_local",
+            "detail": local_writer.get("detail") or "Optional local rewriting. No cloud API fee.",
+        },
+        "openai": {
+            **openai,
+            "cost": "paid_metered_api",
+            "free_alternative": "local_ollama",
+        },
+        "google_workspace": {
+            **google,
+            "cost": "user_account_and_oauth",
+            "free_alternative": "local_resume_export_and_tracker_csv",
+        },
         "linkedin_scraping": {
             "enabled": False,
+            "cost": "not_available",
             "detail": "The ZIP's Apify LinkedIn scraper is intentionally excluded. Use native LinkedIn search or an officially authorised integration.",
         },
         "application_submission": {
             "enabled": False,
-            "detail": "The batch workflow never submits applications. You remain in control of each employer submission.",
+            "detail": "The workflow never submits employer applications. Candidates review and submit themselves.",
         },
     }
-
 
 @router.get("/api/pipeline/batch-runs")
 def list_batch_runs():

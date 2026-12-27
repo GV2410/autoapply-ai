@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.14.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.15.0">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <strong>Apply with intent.</strong>
       <p>Find relevant roles, check your fit, then keep every application organised.</p>
     </div>
-    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.14</span></div>
+    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.15</span></div>
   </aside>
 
   <div class="workspace">
@@ -211,7 +211,7 @@
 
               <section class="prep-card">
                 <div class="prep-card-heading">
-                  <div><span class="section-kicker">02 / APPLICATION QUESTIONS</span><h2>Editable answer drafts</h2><p>Use these as starting points. Add details only when you can verify them from your experience.</p></div>
+                  <div><span class="section-kicker">03 / APPLICATION QUESTIONS</span><h2>Editable answer drafts</h2><p>Use these as starting points. Add details only when you can verify them from your experience.</p></div>
                   <span class="prep-icon">✎</span>
                 </div>
                 <div id="prepAnswers" class="prep-answers">
@@ -226,7 +226,7 @@
             <aside class="prep-side-column">
               <section class="prep-card prep-cover-card">
                 <div class="prep-card-heading">
-                  <div><span class="section-kicker">03 / COVER LETTER</span><h2>Your editable draft</h2><p>Personalise the tone and verify every detail.</p></div>
+                  <div><span class="section-kicker">04 / COVER LETTER</span><h2>Your editable draft</h2><p>Personalise the tone and verify every detail.</p></div>
                   <span class="prep-icon">✉</span>
                 </div>
                 <textarea id="prepCoverLetter" rows="17" placeholder="Generate your draft materials to start writing…"></textarea>
@@ -247,7 +247,7 @@
               </section>
               <section class="prep-card prep-readiness-card">
                 <div class="prep-card-heading">
-                  <div><span class="section-kicker">04 / FINAL CHECK</span><h2>Application readiness</h2><p>Complete these checks before applying.</p></div>
+                  <div><span class="section-kicker">05 / FINAL CHECK</span><h2>Application readiness</h2><p>Complete these checks before applying.</p></div>
                   <strong id="prepReadinessPercent" class="prep-readiness-number">0%</strong>
                 </div>
                 <div class="prep-progress"><span id="prepReadinessBar"></span></div>
@@ -367,6 +367,21 @@
           </div>
 
           <div id="batchIntegrationStatus" class="automation-status" role="status" aria-live="polite">Checking optional integrations…</div>
+          <div class="integration-table-wrap">
+            <table class="integration-status-table" aria-label="Integration availability and cost">
+              <thead><tr><th>Integration</th><th>Default status</th><th>Purpose and cost</th></tr></thead>
+              <tbody id="integrationStatusRows">
+                <tr data-integration-key="local_batch_review"><td>Local batch review</td><td><span class="integration-state ready">Enabled</span></td><td>Match and assess saved jobs locally. Free; no API key.</td></tr>
+                <tr data-integration-key="local_exports"><td>Local DOCX / PDF / CSV</td><td><span class="integration-state ready">Enabled</span></td><td>Generate resume exports and tracker files on this PC. Free.</td></tr>
+                <tr data-integration-key="local_ollama"><td>Local Ollama writing</td><td><span class="integration-state optional">Optional</span></td><td>Free local rewriting when Ollama and a model are installed.</td></tr>
+                <tr data-integration-key="openai"><td>OpenAI</td><td><span class="integration-state off">Disabled</span></td><td>Metered paid API. Not required; use local Ollama instead.</td></tr>
+                <tr data-integration-key="google_docs"><td>Google Docs</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. Not required for local exports.</td></tr>
+                <tr data-integration-key="google_sheets"><td>Google Sheets</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. CSV tracker is the free local alternative.</td></tr>
+                <tr data-integration-key="linkedin_scraping"><td>Apify LinkedIn scraper</td><td><span class="integration-state excluded">Excluded</span></td><td>No unauthorised automated scraping. Use native LinkedIn search.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="automation-help">The complete core workflow—job review, Quick Prep, resume tailoring and exports—works locally without paid API services. Optional cloud connectors are not needed.</p>
 
           <div class="automation-grid">
             <section class="automation-card">
@@ -472,6 +487,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.14.0"></script>
+<script src="/static/app.js?v=0.15.0"></script>
 </body>
 </html>

@@ -60,8 +60,8 @@ try {
   await page.locator("#jobs .job-card").first().getByRole("button", { name: /Review role/ }).click();
   await page.locator("#jobs .job-card .review-card").waitFor();
 
-  // Preparing an opportunity should create/reuse its application and open Preparation Studio.
-  await page.locator("#jobs .job-card").first().getByRole("button", { name: /Prepare application/ }).click();
+  // One-click Quick Prep should save the job, create local drafts and open Preparation Studio.
+  await page.locator("#jobs .job-card").first().getByRole("button", { name: /Quick Prep/ }).click();
   await page.locator("#view-preparation.active").waitFor();
   await page.locator("#prepApplicationSelect").waitFor();
   await page.locator("#prepWorkspace").waitFor({ state: "visible" });

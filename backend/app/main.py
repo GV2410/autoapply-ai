@@ -1,4 +1,5 @@
 from pathlib import Path
+import importlib.util
 import os
 from ipaddress import ip_address
 from uuid import uuid4
@@ -257,7 +258,7 @@ def list_job_source_status():
             "mode": "personal_noncommercial" if personal_mode else ("api_plan" if os.getenv("FREEHIRE_API_KEY", "").strip() else "disabled"),
         },
         "jobspy": {
-            "installed": __import__("importlib.util").util.find_spec("jobspy") is not None,
+            "installed": importlib.util.find_spec("jobspy") is not None,
             "allowed_sites": jobspy_allowed,
             "authorized_sites": jobspy_authorized,
         },

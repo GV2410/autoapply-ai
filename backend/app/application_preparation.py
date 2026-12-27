@@ -50,16 +50,95 @@ def _story_dict(story: Any) -> dict[str, Any]:
     }
 
 
+def _ensure_sentence(value: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        return ""
+    text = text[0].upper() + text[1:]
+    return text if text[-1] in ".!?" else text + "."
+
+
+def _story_action_sentence(value: str) -> str:
+    """Turn common action fragments into readable first-person sentences."""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    lowered = text.casefold()
+    if re.match(r"^(i|we|my|our|the team|the group|as a team|while working|during)\b", lowered):
+        return _ensure_sentence(text)
+    if lowered.startswith("responsible for "):
+        return _ensure_sentence("I was " + text)
+    if lowered.startswith("working with "):
+        return _ensure_sentence("I worked with " + text[len("working with "):])
+    if lowered.startswith("leading "):
+        return _ensure_sentence("I led " + text[len("leading "):])
+    common_past_verbs = (
+        "built", "created", "developed", "analysed", "analyzed", "managed",
+        "used", "designed", "implemented", "automated", "cleaned", "combined",
+        "prepared", "presented", "coordinated", "supported", "delivered",
+        "reviewed", "researched", "wrote", "wrote", "tested", "integrated",
+        "tracked", "organised", "organized", "led", "improved", "reduced",
+        "handled", "worked", "collaborated", "conducted", "created",
+    )
+    first_word = re.match(r"([A-Za-z]+)\b", lowered)
+    if first_word and first_word.group(1) in common_past_verbs:
+        return _ensure_sentence("I " + text[0].lower() + text[1:])
+    return _ensure_sentence("My contribution included " + text[0].lower() + text[1:])
+
+
+def _story_outcome_sentence(value: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        return ""
+    lowered = text.casefold()
+    if re.match(r"^(i|we|the|this|it|our|my|as a result)\b", lowered):
+        return _ensure_sentence(text)
+    result_verbs = (
+        "improved", "reduced", "increased", "decreased", "enabled", "helped",
+        "saved", "cut", "raised", "lowered", "delivered", "provided",
+        "supported", "allowed", "made", "made it",
+    )
+    first_word = re.match(r"([A-Za-z]+)\b", lowered)
+    if first_word and first_word.group(1) in result_verbs:
+        return _ensure_sentence("This " + text[0].lower() + text[1:])
+    return _ensure_sentence("The result was that " + text[0].lower() + text[1:])
+
+
+def _story_learning_sentence(value: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        return ""
+    lowered = text.casefold()
+    if re.match(r"^(i learned|i developed|this taught|i realised|i realized|i now)\b", lowered):
+        return _ensure_sentence(text)
+    if lowered.startswith(("how ", "that ", "why ", "when ", "what ", "where ")):
+        return _ensure_sentence("I learned " + text[0].lower() + text[1:])
+    return _ensure_sentence("I learned " + text[0].lower() + text[1:])
+
+
+def _story_context_phrase(category: str) -> str:
+    return {
+        "internship": "During an internship",
+        "project": "In a project",
+        "leadership": "In a college leadership role",
+        "coursework": "As part of my coursework",
+        "freelance": "While working on a freelance assignment",
+        "other": "In one example",
+    }.get(str(category or "").casefold(), "In one example")
+
+
 def _rank_stories(stories: list[Any], role_skills: list[str]) -> list[dict[str, Any]]:
     ranked = []
     for story in stories:
         item = _story_dict(story)
         story_skills = [str(value) for value in (item.get("skills") or [])]
+        # Story titles are labels only. Relevance must come from the candidate's
+        # actual situation/actions/results or explicitly recorded skills.
         searchable = " ".join([
-            str(item.get("title") or ""),
             str(item.get("situation") or ""),
             str(item.get("actions") or ""),
             str(item.get("result") or ""),
+            str(item.get("learning") or ""),
             " ".join(story_skills),
         ])
         overlap = [skill for skill in role_skills if _contains_term(searchable, skill)]
@@ -124,64 +203,44 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
     )
 
     if selected_story:
-        story_title = str(selected_story.get("title") or "an example from my experience")
-        situation = str(selected_story.get("situation") or "").strip()
-        actions = str(selected_story.get("actions") or "").strip()
-        outcome = str(selected_story.get("result") or "").strip()
-        learning = str(selected_story.get("learning") or "").strip()
+        situation_sentence = _ensure_sentence(str(selected_story.get("situation") or ""))
+        action_sentence = _story_action_sentence(str(selected_story.get("actions") or ""))
+        outcome_sentence = _story_outcome_sentence(str(selected_story.get("result") or ""))
+        learning_sentence = _story_learning_sentence(str(selected_story.get("learning") or ""))
         story_skills = _unique(
             [str(value) for value in (selected_story.get("skills") or [])]
             + [str(value) for value in selected_story.get("matched_skills", [])]
         )
         story_skill_phrase = ", ".join(story_skills[:5]) or aligned_phrase
-        action_sentence = actions.strip()
-        if action_sentence and not action_sentence.lower().startswith(("i ", "we ")):
-            action_sentence = "I " + action_sentence[0].lower() + action_sentence[1:]
-        if action_sentence and action_sentence[-1] not in ".!?":
-            action_sentence += "."
-        situation_sentence = situation.strip()
-        if situation_sentence and situation_sentence[-1] not in ".!?":
-            situation_sentence += "."
-        outcome_sentence = outcome.strip()
-        if outcome_sentence:
-            if outcome_sentence[-1] not in ".!?":
-                outcome_sentence += "."
-            outcome_sentence = outcome_sentence[0].upper() + outcome_sentence[1:]
-        learning_sentence = learning.strip()
-        if learning_sentence:
-            lowered = learning_sentence[0].lower() + learning_sentence[1:]
-            if learning_sentence.lower().startswith(("i learned", "i developed", "this taught", "i realised", "i realized")):
-                learning_sentence = learning_sentence[0].upper() + learning_sentence[1:]
-            elif lowered.startswith(("how ", "that ", "why ", "when ", "what ", "where ")):
-                learning_sentence = "I learned " + lowered
-            else:
-                learning_sentence = "One thing I took from it was " + lowered
-            if learning_sentence[-1] not in ".!?":
-                learning_sentence += "."
+        story_intro = _story_context_phrase(str(selected_story.get("category") or "other"))
         story_context = " ".join(
             part for part in (situation_sentence, action_sentence, outcome_sentence, learning_sentence) if part
         )
+
+        story_opening = ""
+        if situation_sentence:
+            story_opening = story_intro + ", " + situation_sentence[0].lower() + situation_sentence[1:]
+        story_narrative = " ".join(
+            part for part in (story_opening, action_sentence, outcome_sentence, learning_sentence) if part
+        )
         about_answer = (
-            f"I'm completing {education_phrase}. One useful example from my experience is {story_title}. "
-            f"{story_context} I have also been building my skills in {skill_phrase}. "
-            f"I'm now looking for an early-career role where I can use that experience in a practical setting."
+            f"I'm completing {education_phrase}. {story_narrative} "
+            f"I have also been building my skills in {skill_phrase}. "
+            f"I'm now looking for an early-career role where I can apply that experience in a practical setting."
         )
         why_answer = (
             f"The {job.title} role at {job.company} interests me because it involves work related to {aligned_phrase}. "
-            f"In {story_title}, {action_sentence or situation_sentence} "
-            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
-            f"That example gives me something concrete to build on in this role."
+            f"{story_narrative} "
+            f"I would like to build on that experience while contributing to the team's work."
         )
         skill_answer = (
-            f"A relevant example is {story_title}. {situation_sentence} {action_sentence} "
-            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
-            f"I used {story_skill_phrase} in that work. "
-            f"{learning_sentence if learning_sentence else 'I can talk through the steps I took.'}"
+            f"I can bring {story_skill_phrase} and a practical approach to learning. "
+            f"{story_narrative}"
         ).strip()
-        if skill_answer and skill_answer[-1] not in ".!?":
-            skill_answer += "."
-        story_letter = f"{story_title}: {story_context}".strip()
-        story_evidence = [story_title, situation, actions, outcome, learning, story_skill_phrase]
+        story_letter = story_narrative
+        # Keep provenance useful in the UI without pasting internal Story Bank titles
+        # into copy-ready cover letters or application answers.
+        story_evidence = [situation_sentence, action_sentence, outcome_sentence, learning_sentence, story_skill_phrase]
     else:
         about_answer = (
             f"I'm completing {education_phrase}. My current focus is {skill_phrase}. "
@@ -206,13 +265,12 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
         if evidence_for_letter else ""
     )
     cover_letter = (
-        f"Hello,\n\n"
+        f"Dear Hiring Team,\n\n"
         f"I'm applying for the {job.title} role at {job.company}. I'm completing {education_phrase}, "
-        f"and the parts of my background most relevant to this opening are {aligned_phrase}.\n\n"
-        f"{story_letter if story_letter else 'I have been building these skills through my studies and the work described in my CV. ' + about_answer}\n\n"
+        f"and my background has helped me build a foundation in {aligned_phrase}.\n\n"
+        f"{story_letter if story_letter else 'I have been developing these skills through my studies and the work described in my CV.'}\n\n"
         f"{resume_evidence_line}\n\n"
-        f"I have included the details I can currently support from my profile and CV. "
-        f"I would be glad to discuss how they connect with the work your team needs done.\n\n"
+        f"I would welcome the opportunity to discuss how my experience and current skills could support your team.\n\n"
         f"Regards,\n{name}"
     )
 

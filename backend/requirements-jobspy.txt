@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional job-board search adapter, installed separately from the default MVP.
+python-jobspy==1.5.0

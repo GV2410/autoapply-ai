@@ -959,3 +959,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Final type fallback: older Manrope declarations must not fall back to serif. */
+h1,h2,h3,h4,h5,
+.brand strong,.job-title,.pipeline-role strong,.pipeline-stat strong,
+.stat-card strong,.match-card .score,.match-card h4,.match-card h5,
+.prep-role-main h2,.prep-card-heading h2{
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;
+}
+.prep-loading{background:#fff;border-style:solid;border-color:var(--line);gap:10px}
+.prep-loading-indicator{height:28px;width:28px;border:3px solid #e5e5f6;border-top-color:var(--violet);border-radius:50%;animation:prepLoadSpin .8s linear infinite}
+@keyframes prepLoadSpin{to{transform:rotate(360deg)}}
+.prep-loading h3{margin:3px 0 0}
+.prep-loading p{margin:0}
+@media(prefers-reduced-motion:reduce){.prep-loading-indicator{animation:none;border-top-color:#e5e5f6;border-right-color:var(--violet)}}

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -113,11 +113,14 @@ def search_himalayas(
     employment_types: str = "Full Time,Intern",
     limit: int = 20,
     page: int = 1,
+    updated_within_days: int | None = 30,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if not query.strip():
         raise HimalayasProviderError("Enter a role or skill keyword.")
     if not 1 <= limit <= 20 or not 1 <= page <= 50:
         raise HimalayasProviderError("Himalayas supports pages 1–50 and at most 20 jobs per request.")
+    if updated_within_days is not None and not 1 <= updated_within_days <= 365:
+        raise HimalayasProviderError("updated_within_days must be between 1 and 365.")
     # Himalayas is a country-eligible remote source, not a city-level source.
     # Do not append city to the keyword query; it would hide relevant remote roles.
     params = {
@@ -166,6 +169,14 @@ def search_himalayas(
             continue
         if not _timezone_allows_india(item.get("timezoneRestrictions")):
             continue
+        updated_at = _timestamp(item.get("pubDate"))
+        if updated_within_days is not None and updated_at:
+            try:
+                updated_dt = datetime.fromisoformat(updated_at)
+                if datetime.now(timezone.utc) - updated_dt > timedelta(days=updated_within_days):
+                    continue
+            except ValueError:
+                pass
         normalized = normalize_himalayas_job(item)
         if not normalized["title"] or not normalized["url"]:
             continue
@@ -179,4 +190,5 @@ def search_himalayas(
         # The API docs explicitly say not to stop on a short page; stop only when
         # a raw API page contains no rows.
         "page_has_results": bool(rows),
+        "freshness_basis": "last_updated",
     }

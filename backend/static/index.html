@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.8.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.9.0">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
@@ -18,10 +18,10 @@
     </a>
     <div class="sidebar-label">WORKSPACE</div>
     <nav class="main-nav" aria-label="Main navigation">
-      <button class="nav-link active" data-view="discover"><span class="nav-icon">⌕</span><span>Discover jobs</span><kbd>01</kbd></button>
-      <button class="nav-link" data-view="pipeline"><span class="nav-icon">▤</span><span>Application pipeline</span><kbd>02</kbd></button>
-      <button class="nav-link" data-view="profile"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>03</kbd></button>
-      <button class="nav-link" data-view="sources"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>04</kbd></button>
+      <button class="nav-link active" data-view="discover" aria-label="Discover jobs" title="Discover jobs"><span class="nav-icon">⌕</span><span>Discover jobs</span><kbd>01</kbd></button>
+      <button class="nav-link" data-view="pipeline" aria-label="Application pipeline" title="Application pipeline"><span class="nav-icon">▤</span><span>Application pipeline</span><kbd>02</kbd></button>
+      <button class="nav-link" data-view="profile" aria-label="My profile and CV" title="My profile and CV"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>03</kbd></button>
+      <button class="nav-link" data-view="sources" aria-label="Sources and tools" title="Sources and tools"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>04</kbd></button>
     </nav>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-note">
@@ -29,7 +29,7 @@
       <strong>Apply with intent.</strong>
       <p>Find relevant roles, check your fit, then keep every application organised.</p>
     </div>
-    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.8</span></div>
+    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.9</span></div>
   </aside>
 
   <div class="workspace">
@@ -59,8 +59,8 @@
         <div class="stat-strip">
           <div class="stat-card"><span class="stat-icon violet">⌕</span><div><strong id="statJobs">0</strong><small>Jobs in workspace</small></div></div>
           <div class="stat-card"><span class="stat-icon mint">▤</span><div><strong id="statSaved">0</strong><small>Saved opportunities</small></div></div>
-          <div class="stat-card"><span class="stat-icon amber">◎</span><div><strong id="statApplied">0</strong><small>Applications started</small></div></div>
-          <div class="stat-card profile-stat"><span class="stat-icon blue">✦</span><div><strong id="profileCompletion">—</strong><small>Profile readiness</small></div><button class="text-button" onclick="showView('profile')">Complete profile ↗</button></div>
+          <div class="stat-card"><span class="stat-icon amber">◎</span><div><strong id="statApplied">0</strong><small>Active applications</small></div></div>
+          <div class="stat-card profile-stat"><span class="stat-icon blue">✦</span><div><strong id="profileCompletion">—</strong><small>Profile completeness</small></div><button class="text-button" onclick="showView('profile')">Edit profile ↗</button></div>
         </div>
 
         <section class="search-panel">
@@ -172,6 +172,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.8.0"></script>
+<script src="/static/app.js?v=0.9.0"></script>
 </body>
 </html>

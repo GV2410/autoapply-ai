@@ -49,7 +49,7 @@ def test_static_assets_are_versioned_together_and_use_no_remote_font_dependency(
     assert css_versions and js_versions
     assert len(set(css_versions)) == 1
     assert len(set(js_versions)) == 1
-    assert css_versions[0] == js_versions[0] == "0.13.0"
+    assert css_versions[0] == js_versions[0] == "0.13.1"
     assert "fonts.googleapis.com" not in HTML + CSS
 
 

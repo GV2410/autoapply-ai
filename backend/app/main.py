@@ -732,7 +732,7 @@ def _preparation_response(
             "company": job.company,
             "location": job.location,
             "source": job.source,
-            "source_url": job.source_url or job.url,
+            "source_url": job.source_url,
             "application_url": job.url,
             "description": clean_job_text(job.description or ""),
         },

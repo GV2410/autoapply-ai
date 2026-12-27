@@ -1,0 +1,37 @@
+# AutoApply AI
+
+An AI-assisted job discovery and application workspace.
+
+## MVP scope
+- Candidate profile and PDF resume upload
+- Job listings from user-submitted URLs and CSV imports
+- Explainable resume-to-job matching
+- Cover-letter drafting based on supplied candidate facts
+- Application tracking
+- Chrome extension for user-triggered assistance on supported forms
+
+The extension does not submit applications automatically, bypass logins/CAPTCHAs, or automate prohibited sites. Users review all generated content and submit applications themselves.
+
+## Quick start (Windows PowerShell)
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+Open http://127.0.0.1:8000 and API docs at http://127.0.0.1:8000/docs.
+
+For demo records:
+```powershell
+python seed.py
+```
+
+## Project layout
+- `backend/app`: FastAPI API, SQLAlchemy models, matching logic
+- `backend/static`: lightweight web UI
+- `backend/tests`: unit tests
+- `extension`: Chrome Manifest V3 extension
+
+## Status
+Early MVP scaffold. Job ingestion starts with CSV and user-submitted links; only add automated sources when their terms and access methods permit it.

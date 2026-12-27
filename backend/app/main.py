@@ -15,9 +15,10 @@ from .database import Base, engine, get_db, init_db
 from .models import Candidate, Job, Application, DemoSubmission
 from .schemas import CandidateIn, JobIn, ApplicationIn, DemoSubmissionIn
 from .matching import score_job
+from .eligibility import evaluate_eligibility
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.4.0")
+app = FastAPI(title="AutoApply AI", version="0.5.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -47,7 +48,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.4.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.5.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -259,6 +260,16 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         job_location=job.location,
     )
     return result
+
+@app.get("/api/jobs/{job_id}/eligibility")
+def check_job_eligibility(job_id: int, db: Session = Depends(get_db)):
+    """Compare a saved job's structured criteria with the candidate's saved passport."""
+    candidate = db.query(Candidate).first()
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found")
+    return evaluate_eligibility(candidate, job)
+
 
 @app.post("/api/applications")
 def create_application(payload: ApplicationIn, db: Session = Depends(get_db)):

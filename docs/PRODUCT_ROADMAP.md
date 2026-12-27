@@ -23,6 +23,18 @@ For each opening, return:
 
 Never silently infer CGPA, backlog status, work authorisation or other personal eligibility facts. Ask for a missing fact only when it changes the eligibility result.
 
+### Eligibility Passport — P1 (first MVP implemented)
+
+The dashboard now records degree level, discipline, graduation year, and optional CGPA with its grading scale. Job records can store explicitly supplied allowed degree levels, eligible disciplines, graduation years, and minimum CGPA/scale.
+
+The first assessment endpoint and job-card action return four conservative outcomes:
+- `eligible_on_known_facts`: every structured criterion entered for the job matches the candidate record.
+- `needs_confirmation`: no known mismatch, but at least one criterion cannot be verified from recorded facts.
+- `potentially_ineligible`: at least one recorded fact does not meet a supplied criterion.
+- `insufficient_information`: no structured criteria were entered.
+
+Discipline and degree-level comparisons are exact after case/whitespace normalisation, except for an explicit `Any` wildcard. CGPA is compared only when both scales are supplied and equal; no cross-scale conversion is attempted. The result includes each check and its explanation. This is an initial structured-rules engine, not a guarantee of employer eligibility. Backlog status, work authorisation, experience, projects and internship-specific rules remain unassessed unless a future feature adds explicit fields and criteria.
+
 ### 2. Job Trust & Freshness Radar — P1
 
 A job-quality panel that displays evidence rather than making an unsupported “fake job” verdict:
@@ -137,7 +149,7 @@ Recommended next build: let a user add a company careers URL, detect whether it 
 | --- | --- | --- |
 | P0 | Preview-first extension, profile migration and form tests | Makes the application assistant usable while preserving user control |
 | P1 | Official ATS company-board connectors | Better job freshness and source quality with structured public listings |
-| P1 | Eligibility Passport and Apply/Skip brief | Especially valuable for students, fresh graduates and internships |
+| P1 | Eligibility Passport (initial degree, discipline, graduation-year and CGPA rules implemented); Apply/Skip brief remains planned | Especially valuable for students and fresh graduates |
 | P1 | Evidence-backed CV tailoring | Differentiates AutoApply from keyword matchers and generic LLM wrappers |
 | P2 | Job Trust & Freshness Radar | Reduces wasted effort on duplicates, stale listings and suspicious postings |
 | P2 | Interview Storybank and Skill-Gap Planner | Gives users value after they apply |

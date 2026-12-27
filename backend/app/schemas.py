@@ -1,5 +1,5 @@
 import re
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 class CandidateIn(BaseModel):
     full_name: str = ""
@@ -13,6 +13,23 @@ class CandidateIn(BaseModel):
     github_url: str = ""
     portfolio_url: str = ""
     graduation_year: str = ""
+    degree_level: str = ""
+    discipline: str = ""
+    cgpa: float | None = Field(default=None, ge=0)
+    cgpa_scale: float | None = Field(default=None, gt=0)
+
+    @field_validator("cgpa", "cgpa_scale", mode="before")
+    @classmethod
+    def blank_number_to_none(cls, value):
+        if value is None or value == "":
+            return None
+        return value
+
+    @model_validator(mode="after")
+    def cgpa_within_scale(self):
+        if self.cgpa is not None and self.cgpa_scale is not None and self.cgpa > self.cgpa_scale:
+            raise ValueError("CGPA cannot be greater than its declared scale.")
+        return self
 
 class JobIn(BaseModel):
     title: str
@@ -21,6 +38,29 @@ class JobIn(BaseModel):
     description: str = ""
     url: str = ""
     source: str = "Manual"
+    eligible_degree_levels: list[str] = Field(default_factory=list, max_length=10)
+    eligible_disciplines: list[str] = Field(default_factory=list, max_length=20)
+    graduation_years: list[str] = Field(default_factory=list, max_length=20)
+    min_cgpa: float | None = Field(default=None, ge=0)
+    cgpa_scale: float | None = Field(default=None, gt=0)
+
+    @field_validator("eligible_degree_levels", "eligible_disciplines", "graduation_years")
+    @classmethod
+    def clean_criteria_lists(cls, values):
+        return [value.strip() for value in values if value and value.strip()]
+
+    @field_validator("min_cgpa", "cgpa_scale", mode="before")
+    @classmethod
+    def blank_job_number_to_none(cls, value):
+        if value is None or value == "":
+            return None
+        return value
+
+    @model_validator(mode="after")
+    def minimum_cgpa_within_scale(self):
+        if self.min_cgpa is not None and self.cgpa_scale is not None and self.min_cgpa > self.cgpa_scale:
+            raise ValueError("Minimum CGPA cannot be greater than the declared scale.")
+        return self
 
 class ApplicationIn(BaseModel):
     job_id: int

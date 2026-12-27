@@ -88,7 +88,9 @@ The original AutoApply navy/violet brand is retained, but gradients, shadows and
 
 ## Manual browser QA still required
 
-Automated tests cannot verify the actual visual appearance or interaction quality across your installed Chrome, Windows display scaling and stored database. Before calling this fully end-to-end verified, manually check:
+GitHub Actions now runs a real Chromium smoke workflow, seeds a candidate and opportunity, exercises navigation/review/preparation/pipeline notes/status, checks dashboard counts and detects horizontal overflow at six viewport widths. It also captures Discover and Preparation desktop screenshots plus a Pipeline mobile screenshot as a workflow artifact.
+
+That browser run verifies core interaction and viewport overflow, but it does not judge visual taste, Windows display scaling, keyboard-only completion or every record shape in your existing local database. Before calling this fully visually verified, manually check:
 
 | Viewport | Required checks |
 |---|---|
@@ -106,7 +108,7 @@ Also test with a real local database containing at least one entry in each pipel
 ## Known limitations not hidden by this release
 
 - The app remains a local-first single-page HTML/CSS/vanilla-JS frontend backed by FastAPI; it has not been rewritten in React.
-- Automated end-to-end visual browser screenshots have not yet been captured in this branch.
+- CI captures browser screenshots and checks six viewport widths, but a human has not yet reviewed those screenshots against your actual Windows display scaling and local data.
 - Provider search completeness depends on the provider APIs and user configuration.
 - Role-family and advanced filters are only passed to sources that support them; the helper text now states this.
 - LinkedIn, Naukri and Indeed remain direct searches unless automated access has been explicitly authorised.

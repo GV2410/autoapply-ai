@@ -23,7 +23,7 @@ from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.8.0")
+app = FastAPI(title="AutoApply AI", version="0.11.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -74,7 +74,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.8.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.11.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):

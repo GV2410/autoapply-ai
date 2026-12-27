@@ -698,3 +698,7 @@ select,input,textarea{font-size:14px}
 .local-model-sources{margin-top:16px}
 @media(max-width:800px){.candidate-stories-list{grid-template-columns:1fr}.story-bank-card{padding:17px}}
 @media(max-width:600px){.story-form-grid{grid-template-columns:1fr}.story-form-grid .full-span{grid-column:auto}.candidate-story{padding:12px}}
+
+.job-freshness{font-size:10px;color:#8c97a9;line-height:1.5;margin:6px 0 11px}
+.local-writer-consent{font-size:10px}
+.story-bank-card .inline-feedback{font-size:11px}

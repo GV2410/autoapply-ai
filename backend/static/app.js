@@ -650,11 +650,13 @@ async function loadPreparation(applicationId) {
       data.application.source,
       data.application.status
     ].filter(Boolean).join(" · ");
-    const sourceUrl = safeHttpUrl(data.application.source_url) || safeHttpUrl(data.application.application_url);
+    const originalSourceUrl = safeHttpUrl(data.application.source_url);
+    const applicationUrl = safeHttpUrl(data.application.application_url);
     const freehire = String(data.application.source || "").startsWith("Freehire");
     const link = $("prepSourceLink");
-    link.href = sourceUrl || "#";
-    link.textContent = freehire && !data.application.source_url ? "Open via Freehire ↗" : "Open source listing ↗";
+    link.href = originalSourceUrl || applicationUrl || "#";
+    link.textContent = freehire && !originalSourceUrl ? "Open via Freehire ↗" : "Open source listing ↗";
+    const sourceUrl = originalSourceUrl || applicationUrl;
     link.hidden = !sourceUrl;
     link.onclick = sourceUrl ? () => markPrepFlag("source_opened", true) : null;
     $("prepCoverLetter").value = data.cover_letter_draft || "";

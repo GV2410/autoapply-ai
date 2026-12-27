@@ -661,3 +661,45 @@ def test_humanize_endpoint_saves_only_validated_local_rewrite(client, monkeypatc
     assert response.json()["cover_letter_draft"] == "Hello. Here is a direct, specific draft."
     assert response.json()["writing_method"] == "local_ollama"
     assert response.json()["application_answers"][0]["answer"].startswith("I study data science")
+
+
+
+def test_expired_himalayas_listing_is_hidden_from_discovery_but_remains_in_pipeline(client):
+    expired = client.post(
+        "/api/jobs",
+        json={
+            "title": "Expired Remote Analyst",
+            "company": "Remote Example",
+            "location": "Remote · India eligible",
+            "url": "https://employer.example/expired",
+            "source": "Himalayas",
+            "source_type": "remote_api",
+            "source_url": "https://himalayas.app",
+            "work_mode": "remote",
+            "application_deadline": "2026-01-01T00:00:00+00:00",
+        },
+    ).json()
+    active = client.post(
+        "/api/jobs",
+        json={
+            "title": "Open Remote Analyst",
+            "company": "Remote Example",
+            "location": "Remote · India eligible",
+            "url": "https://employer.example/open",
+            "source": "Himalayas",
+            "source_type": "remote_api",
+            "source_url": "https://himalayas.app",
+            "work_mode": "remote",
+            "application_deadline": "2099-01-01T00:00:00+00:00",
+        },
+    ).json()
+    tracked = client.post(
+        "/api/applications",
+        json={"job_id": expired["id"], "status": "Saved"},
+    )
+    assert tracked.status_code == 200
+
+    discovered = client.get("/api/jobs").json()
+    assert [item["title"] for item in discovered] == ["Open Remote Analyst"]
+    pipeline = client.get("/api/applications").json()
+    assert pipeline[0]["job_title"] == "Expired Remote Analyst"

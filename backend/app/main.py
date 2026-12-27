@@ -15,7 +15,7 @@ from .schemas import CandidateIn, JobIn, ApplicationIn
 from .matching import score_job
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.2.0")
+app = FastAPI(title="AutoApply AI", version="0.3.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)

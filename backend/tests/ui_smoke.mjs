@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
 
 const baseUrl = process.env.AUTOAPPLY_BASE_URL || "http://127.0.0.1:8000";
 const browser = await chromium.launch({ headless: true });
@@ -40,6 +41,9 @@ try {
   const response = await page.goto(baseUrl, { waitUntil: "networkidle" });
   assert.equal(response?.status(), 200, "Dashboard should load");
   await page.locator("#indiaSearchQuery").waitFor();
+  const artifactDir = process.env.UI_ARTIFACT_DIR || "/tmp/autoapply-ui";
+  await mkdir(artifactDir, { recursive: true });
+  await page.screenshot({ path: artifactDir + "/discover-desktop.png", fullPage: true });
 
   // Navigation must work from every visible destination.
   for (const view of ["pipeline", "preparation", "profile", "sources", "discover"]) {
@@ -59,6 +63,7 @@ try {
   await page.locator("#jobs .job-card").first().getByRole("button", { name: /Prepare application/ }).click();
   await page.locator("#view-preparation.active").waitFor();
   await page.locator("#prepApplicationSelect").waitFor();
+  await page.screenshot({ path: artifactDir + "/preparation-desktop.png", fullPage: true });
 
   // Pipeline notes must persist and status changes must go through the confirmation dialog.
   await page.locator(".nav-link[data-view='pipeline']").click();
@@ -93,6 +98,9 @@ try {
     await page.setViewportSize(viewport);
     await page.locator(".nav-link[data-view='pipeline']").click();
     await page.locator("#view-pipeline.active").waitFor();
+    if (viewport.width === 390) {
+      await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
+    }
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,

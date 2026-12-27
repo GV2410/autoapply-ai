@@ -78,7 +78,8 @@ def extract_google_id(id_or_url: str) -> str:
 def _google_request(url: str, *, method: str = "GET", body: dict[str, Any] | None = None) -> dict[str, Any]:
     if not google_workspace_enabled():
         raise GoogleWorkspaceConfigurationError(google_workspace_status()["detail"])
-    if not (url.startswith(DOCS_API_BASE) or url.startswith(SHEETS_API_BASE)):
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in {"docs.googleapis.com", "sheets.googleapis.com"}:
         raise GoogleWorkspaceConfigurationError("Unsupported Google API destination.")
 
     token = os.getenv("GOOGLE_ACCESS_TOKEN", "").strip()

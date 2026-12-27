@@ -328,6 +328,7 @@ def commit_batch_review(payload: BatchCommitIn, db: Session = Depends(get_db)):
 
         version_id = None
         version_message = "Resume version not requested."
+        existing_doc_url = ""
         if payload.create_resume_versions:
             version, version_message = _create_resume_version(
                 application=application,
@@ -338,7 +339,8 @@ def commit_batch_review(payload: BatchCommitIn, db: Session = Depends(get_db)):
             )
             if version:
                 version_id = version.id
-                if payload.export_google_docs:
+                existing_doc_url = str((version.tailoring_notes or {}).get("google_doc_url") or "")
+                if payload.export_google_docs and not existing_doc_url:
                     entry = {"job_id": job_id}
                     docs_to_create.append((entry, version, job.title or "AutoApply resume", job.company or "Application"))
 
@@ -352,6 +354,7 @@ def commit_batch_review(payload: BatchCommitIn, db: Session = Depends(get_db)):
             "preparation": preparation_state,
             "resume_version_id": version_id,
             "resume_notice": version_message,
+            "google_doc_url": existing_doc_url,
             "decision": result.get("decision"),
             "score": result.get("score"),
         })

@@ -143,6 +143,9 @@ def search_himalayas(
     for item in rows:
         if not isinstance(item, dict):
             continue
+        restrictions = [part.upper() for part in _list(item.get("locationRestrictions"))]
+        if restrictions and "IN" not in restrictions and "INDIA" not in restrictions:
+            continue
         normalized = normalize_himalayas_job(item)
         if not normalized["title"] or not normalized["url"]:
             continue

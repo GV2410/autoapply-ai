@@ -18,5 +18,15 @@
 <button class="secondary" onclick="discoverJobSources()">Search selected sources</button>
 <p id="discoverMsg" class="muted"></p>
 </div>
+<div class="source-search">
+<h3>Search Freehire catalogue</h3>
+<p class="muted">Local personal/non-commercial use only unless you have an API plan for product use. Configure FREEHIRE_PERSONAL_MODE=true in .env to enable guest access.</p>
+<label>Search keywords<input id="freehireQuery" placeholder="Business analyst, data analyst, finance analyst"></label>
+<label>Country code<input id="freehireCountry" value="IN" maxlength="2"></label>
+<label>Category (optional)<input id="freehireCategory" placeholder="business_analysis, data_analytics, finance"></label>
+<label>Seniority (optional)<input id="freehireSeniority" placeholder="intern, junior"></label>
+<button class="secondary" onclick="discoverFreehire()">Search Freehire</button>
+<p id="freehireMsg" class="muted"></p>
+</div>
 <div id="jobs"></div></article>
 <article class="panel wide"><h2>03 · Application tracker</h2><button class="secondary" onclick="loadApplications()">Refresh applications</button><div id="apps"></div></article></section><footer>AutoApply AI · MVP 0.2 · Review generated content before use.</footer></main><script src="/static/app.js"></script></body></html>

@@ -158,6 +158,8 @@ def test_job_source_status_does_not_expose_secrets(client, monkeypatch):
     assert body["jobspy"]["allowed_sites"] == ["seek"]
     assert "secret-do-not-return" not in response.text
     assert body["company_board_apis"] == ["Greenhouse", "Lever", "Ashby"]
+    assert body["india_search"]["sources"]["himalayas"]["enabled"] is True
+    assert body["india_search"]["sources"]["adzuna"]["enabled"] is False
 
 
 

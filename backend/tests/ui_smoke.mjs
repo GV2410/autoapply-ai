@@ -73,8 +73,10 @@ try {
   await row.locator("details.pipeline-notes summary").click();
   await row.locator("textarea[id^='application-notes-']").fill(note);
   await row.getByRole("button", { name: "Save note" }).click();
-  await row.locator(".pipeline-note-status").waitFor();
-  assert.equal(await row.locator(".pipeline-note-status").textContent(), "Saved");
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#apps .pipeline-note-status");
+    return status && status.textContent === "Saved";
+  }, null, { timeout: 10000 });
 
   page.once("dialog", dialog => dialog.accept());
   await row.locator("select").selectOption("Applied");

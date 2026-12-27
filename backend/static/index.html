@@ -352,6 +352,117 @@
             <div><h3>JobSpy adapter</h3><p>Optional and disabled unless installed and explicitly allowlisted. LinkedIn, Naukri and Indeed require written authorisation for automated access.</p><label>Keywords<input id="discoverQuery" placeholder="Business Analyst"></label><label>Location<input id="discoverLocation" value="India"></label><label>Allowed source IDs<input id="discoverSites" placeholder="seek, glassdoor"></label><label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label><button class="secondary-button" onclick="discoverJobSources()">Search selected sources</button><p id="discoverMsg" class="inline-feedback"></p></div>
           </div>
         </details>
+        <section class="automation-panel" id="batchAutomationPanel" aria-labelledby="batchAutomationTitle">
+          <div class="automation-heading">
+            <div>
+              <span class="section-kicker">NEW WORKFLOW · LOCAL-FIRST BATCH REVIEW</span>
+              <h2 id="batchAutomationTitle">Batch Automation Pipeline</h2>
+              <p>Review saved opportunities in batches of five, then choose which roles enter your application pipeline. Nothing is sent to an employer or submitted automatically.</p>
+            </div>
+            <span class="automation-local-label">LOCAL BY DEFAULT</span>
+          </div>
+
+          <div class="automation-notice" role="note">
+            This workflow processes jobs already in your AutoApply workspace. Continue discovering jobs through the existing approved sources. The ZIP's Apify LinkedIn scraper is not integrated; LinkedIn stays a native search unless you have official automated-access authorisation.
+          </div>
+
+          <div id="batchIntegrationStatus" class="automation-status" role="status" aria-live="polite">Checking optional integrations…</div>
+
+          <div class="automation-grid">
+            <section class="automation-card">
+              <span class="automation-step">01 / SELECT JOBS</span>
+              <h3>Build a review batch</h3>
+              <label>Maximum jobs
+                <input id="batchMaxJobs" type="number" min="1" max="50" value="20">
+              </label>
+              <label>Batch size
+                <select id="batchSize">
+                  <option value="5" selected>5 jobs (recommended)</option>
+                  <option value="3">3 jobs</option>
+                  <option value="1">1 job</option>
+                </select>
+              </label>
+              <label class="automation-check">
+                <input id="batchOnlyUntracked" type="checkbox" checked>
+                <span>Only jobs not already in my pipeline</span>
+              </label>
+              <p class="automation-help">The local workflow scores up to 50 saved jobs. It uses your profile, resume text, target roles, skills and any explicit eligibility requirements.</p>
+              <button class="primary-button" id="batchRunBtn" onclick="runAutomationBatch()">Run local batch review</button>
+            </section>
+
+            <section class="automation-card">
+              <span class="automation-step">02 / OPTIONAL AI</span>
+              <h3>External AI assistance</h3>
+              <label class="automation-check">
+                <input id="batchUseAiRelevance" type="checkbox">
+                <span>OpenAI relevance cross-check</span>
+              </label>
+              <label class="automation-check">
+                <input id="batchUseAiTailoring" type="checkbox">
+                <span>OpenAI resume draft</span>
+              </label>
+              <label class="automation-check automation-consent">
+                <input id="batchExternalAiConsent" type="checkbox">
+                <span>I consent to sending my resume text and selected job descriptions to OpenAI for this run.</span>
+              </label>
+              <p class="automation-help">Disabled by default. Requires your own API key and may incur usage charges. The model's output is a draft, not verified fact; review every sentence.</p>
+            </section>
+
+            <section class="automation-card">
+              <span class="automation-step">03 / SAVE REVIEWED WORK</span>
+              <h3>What should AutoApply create?</h3>
+              <label class="automation-check">
+                <input id="batchCreatePreparation" type="checkbox" checked>
+                <span>Local cover letter and application-answer drafts</span>
+              </label>
+              <label class="automation-check">
+                <input id="batchCreateResume" type="checkbox" checked>
+                <span>Separate role-specific resume version</span>
+              </label>
+              <label class="automation-check">
+                <input id="batchExportDocs" type="checkbox">
+                <span>Export selected resume versions to Google Docs</span>
+              </label>
+              <p class="automation-help">Local drafts use the existing evidence-backed writer and section-reordering engine. Google Docs export requires a separately configured Workspace token.</p>
+              <button class="secondary-button" id="batchSaveBtn" onclick="saveAutomationSelection()" disabled>Save selected jobs to pipeline</button>
+            </section>
+          </div>
+
+          <details class="automation-integrations">
+            <summary>Optional Google Workspace tools</summary>
+            <div class="automation-google-grid">
+              <div>
+                <h4>Import resume from Google Docs</h4>
+                <label>Google Doc URL or ID
+                  <input id="batchGoogleResumeDoc" placeholder="https://docs.google.com/document/d/…">
+                </label>
+                <label class="automation-check">
+                  <input id="batchConfirmReplaceResume" type="checkbox">
+                  <span>Confirm replacing my currently saved resume text</span>
+                </label>
+                <button class="secondary-button" id="batchImportDocBtn" onclick="importResumeFromGoogleDocs()">Import Doc text into local profile</button>
+              </div>
+              <div>
+                <h4>Append selected jobs to Google Sheets</h4>
+                <label>Spreadsheet URL or ID (optional)
+                  <input id="batchGoogleSheetId" placeholder="Uses GOOGLE_TRACKER_SHEET_ID if blank">
+                </label>
+                <label>Sheet range
+                  <input id="batchGoogleSheetRange" value="Sheet1!A:M">
+                </label>
+                <button class="secondary-button" id="batchSyncSheetBtn" onclick="syncAutomationSelection()" disabled>Sync selected jobs to Sheets</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="automation-footer-actions">
+            <a class="quiet-button" href="/api/jobs/export-tracker.csv" download="autoapply-jobs-tracker.csv">Download tracker CSV ↓</a>
+            <span id="batchAutomationFeedback" class="inline-feedback" role="status" aria-live="polite"></span>
+          </div>
+          <div id="batchAutomationSummary" class="automation-summary" role="status" aria-live="polite"></div>
+          <div id="batchAutomationResults" class="automation-results" aria-live="polite"></div>
+        </section>
+
         <section class="source-status-panel local-model-sources">
           <span class="pulse-dot"></span><div><strong>Optional local writing model</strong><p id="ollamaSourceStatus" role="status" aria-live="polite">Checking local Ollama availability…</p><p>Install Ollama on this PC, then run <code>ollama pull qwen3:1.7b</code>. AutoApply connects only to localhost; no paid API key is required.</p></div>
         </section>

@@ -86,6 +86,13 @@ document.querySelectorAll(".nav-link").forEach(button => {
   button.addEventListener("click", () => showView(button.dataset.view));
 });
 
+$("indiaSearchQuery")?.addEventListener("input", event => {
+  event.currentTarget.dataset.userEdited = "true";
+});
+$("indiaSearchCity")?.addEventListener("change", event => {
+  event.currentTarget.dataset.userEdited = "true";
+});
+
 function profilePayload() {
   return {
     full_name: val("name"),
@@ -143,6 +150,20 @@ async function loadProfile() {
     const initial = (profile.full_name || "G").trim().charAt(0).toUpperCase();
     $("avatarInitial").textContent = initial || "G";
     updateProfileReadiness(profile);
+
+    // Use candidate preferences as a starting point without overriding fields
+    // the candidate has already edited during this browser session.
+    const searchRole = $("indiaSearchQuery");
+    if (searchRole && !searchRole.dataset.userEdited && profile.target_roles) {
+      const preferredRole = String(profile.target_roles).split(/[,;\n]/).map(item => item.trim()).find(Boolean);
+      if (preferredRole) searchRole.value = preferredRole;
+    }
+    const searchCity = $("indiaSearchCity");
+    if (searchCity && !searchCity.dataset.userEdited && profile.location) {
+      const preferredCity = String(profile.location).split(",")[0].trim().toLowerCase();
+      const option = [...searchCity.options].find(item => item.value.trim().toLowerCase() === preferredCity || item.text.trim().toLowerCase() === preferredCity);
+      if (option) searchCity.value = option.value;
+    }
   } catch (error) {
     console.warn("Could not load candidate profile:", error.message);
   }
@@ -258,9 +279,28 @@ function setSearchButtonBusy(busy) {
   const button = $("searchButton");
   if (!button) return;
   button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
   button.innerHTML = busy
     ? '<span class="button-spinner"></span><span>Searching…</span>'
     : '<span>Search jobs</span><span class="button-arrow">↗</span>';
+}
+
+function resetDiscoveryFilters() {
+  const defaults = {
+    indiaSearchCity: "",
+    indiaSearchCategory: "",
+    indiaSearchEmployment: "full_time,internship",
+    indiaSearchWorkMode: "",
+    indiaSearchPosted: "30",
+    indiaSearchExperience: "2"
+  };
+  for (const [id, value] of Object.entries(defaults)) {
+    const control = $(id);
+    if (control) control.value = value;
+  }
+  if ($("freshersMode")) $("freshersMode").checked = true;
+  if ($("indiaSearchCity")) delete $("indiaSearchCity").dataset.userEdited;
+  searchIndiaJobs(0);
 }
 
 async function searchIndiaJobs(offset = 0) {
@@ -311,8 +351,10 @@ async function searchIndiaJobs(offset = 0) {
     });
     const summary = result.found + " listings returned · " + result.added +
       " new · " + result.skipped + " duplicates. " + sourceSummary.join(" | ");
-    message.textContent = summary;
     const successes = Object.values(result.sources || {}).filter(item => item.status === "success").length;
+    message.textContent = successes
+      ? summary
+      : summary + " No provider completed this search. Open Sources & tools to configure a catalogue or check the provider status.";
     message.className = successes ? "inline-feedback success" : "inline-feedback error";
     $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
       (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
@@ -342,7 +384,7 @@ async function loadJobs() {
     renderJobs(jobs);
     $("resultCount").textContent = jobs.length.toLocaleString();
     if (jobs.length >= 500) {
-      $("searchSummary").textContent = "Showing up to 500 matching records. Refine the search to narrow the list.";
+      $("searchSummary").textContent = "Showing up to 500 matching workspace records. Use source search and its next-batch control to discover more.";
     }
   } catch (error) {
     root.innerHTML = '<div class="empty-state" role="alert"><h3>Could not load opportunities</h3><p>' + escapeHtml(error.message) + '</p><button class="secondary-button" onclick="loadJobs()">Try again</button></div>';
@@ -390,7 +432,7 @@ function postedLabel(value, source = "") {
 function renderJobs(jobs) {
   const root = $("jobs");
   if (!jobs.length) {
-    root.innerHTML = '<div class="empty-state"><span class="empty-icon">⌕</span><h3>No matching jobs in your workspace yet.</h3><p>Broaden the filters or run another India search. A zero result here does not mean no vacancies exist on the job boards.</p></div>';
+    root.innerHTML = '<div class="empty-state"><span class="empty-icon">⌕</span><h3>No matching jobs in your workspace yet.</h3><p>Broaden the filters or search another role. This only describes your current workspace results, not every vacancy on Indian job boards.</p><button class="secondary-button" onclick="resetDiscoveryFilters()">Search this role across India</button></div>';
     return;
   }
 

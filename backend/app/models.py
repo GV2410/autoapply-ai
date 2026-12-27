@@ -12,6 +12,11 @@ class Candidate(Base):
     target_roles: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[str] = mapped_column(Text, default="")
     education: Mapped[str] = mapped_column(Text, default="")
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    linkedin_url: Mapped[str] = mapped_column(String(300), default="")
+    github_url: Mapped[str] = mapped_column(String(300), default="")
+    portfolio_url: Mapped[str] = mapped_column(String(300), default="")
+    graduation_year: Mapped[str] = mapped_column(String(10), default="")
     resume_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

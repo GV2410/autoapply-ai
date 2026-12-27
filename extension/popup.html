@@ -1,1 +1,30 @@
-<!doctype html><html><head><meta charset="utf-8"><style>body{font:13px Arial;width:260px;padding:12px;background:#10182a;color:#eef}button{padding:10px;border:0;border-radius:6px;background:#9b8cff;font-weight:bold;width:100%;cursor:pointer}p{color:#aab5ca;line-height:1.4}</style></head><body><h3>AutoApply AI</h3><p>Inspect common job application fields. Review information before manually submitting.</p><button id="fill">Inspect application form</button><p id="status"></p><script src="popup.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:13px Arial,sans-serif;width:340px;max-height:560px;overflow:auto;padding:14px;background:#10182a;color:#eef}
+h2{margin:0 0 5px;font-size:17px}.sub{color:#aab5ca;line-height:1.45;font-size:12px}
+button{padding:10px;border:0;border-radius:7px;background:#9b8cff;font-weight:bold;width:100%;cursor:pointer;margin:6px 0;color:#10182a}
+button.secondary{background:#2b3954;color:#eef}button:disabled{opacity:.45;cursor:not-allowed}
+#status{color:#b9c5dc;font-size:12px;line-height:1.4}.notice{background:#222d43;border-radius:8px;padding:9px;margin:10px 0;color:#c9d4e8;font-size:11px;line-height:1.45}
+.field{border-top:1px solid #2d3850;padding:9px 0;display:grid;grid-template-columns:18px 1fr;gap:8px}
+.field label{cursor:pointer;min-width:0}.field strong{display:block;font-size:12px}.field small{display:block;color:#aab5ca;overflow-wrap:anywhere;margin-top:3px}
+#preview{margin-top:10px}#undo{display:none}
+</style>
+</head>
+<body>
+<h2>AutoApply AI</h2>
+<p class="sub">Review detected application fields, choose what to fill, and keep control of the final submission.</p>
+<div class="notice">Privacy: the extension requests profile details from your local AutoApply server only after you click Preview. It never uploads your profile to the job site, clicks Submit, or fills passwords, files, checkboxes or hidden fields.</div>
+<button id="previewBtn">Load profile & preview fields</button>
+<div id="status" role="status">Open a job application form, then preview its supported fields.</div>
+<div id="preview" hidden>
+  <div class="notice" id="summary"></div>
+  <div id="fields"></div>
+  <button id="applyBtn" disabled>Fill selected fields</button>
+  <button id="undo" class="secondary">Undo last autofill</button>
+</div>
+<script src="popup.js"></script>
+</body></html>

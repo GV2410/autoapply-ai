@@ -9,13 +9,13 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
-from .database import Base, engine, get_db
+from .database import Base, engine, get_db, init_db
 from .models import Candidate, Job, Application
 from .schemas import CandidateIn, JobIn, ApplicationIn
 from .matching import score_job
 
-Base.metadata.create_all(bind=engine)
-app = FastAPI(title="AutoApply AI", version="0.2.0")
+init_db()
+app = FastAPI(title="AutoApply AI", version="0.3.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -38,6 +38,11 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def home():
     return (STATIC / "index.html").read_text(encoding="utf-8")
 
+@app.get("/test-application", response_class=HTMLResponse)
+def test_application_form():
+    """Serve a local-only mock form for testing the Chrome extension safely."""
+    return (STATIC / "test-application.html").read_text(encoding="utf-8")
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "AutoApply AI", "version": "0.2.0"}
@@ -57,6 +62,28 @@ def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+@app.get("/api/extension/profile")
+def get_extension_profile(db: Session = Depends(get_db)):
+    """Return only the profile fields needed for user-triggered browser autofill."""
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Save your candidate profile in AutoApply AI first.")
+    return {
+        "profile": {
+            "full_name": candidate.full_name,
+            "email": candidate.email,
+            "phone": candidate.phone,
+            "location": candidate.location,
+            "skills": candidate.skills,
+            "education": candidate.education,
+            "graduation_year": candidate.graduation_year,
+            "linkedin_url": candidate.linkedin_url,
+            "github_url": candidate.github_url,
+            "portfolio_url": candidate.portfolio_url,
+        },
+        "notice": "Local profile data is provided only after the user opens the extension. Review each field before applying. No form is submitted.",
+    }
 
 @app.post("/api/resume")
 async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db)):

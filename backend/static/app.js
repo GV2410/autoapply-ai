@@ -1636,10 +1636,12 @@ async function loadAutomationIntegrationStatus() {
 
 function updateAutomationBatchButtons() {
   const hasRun = Boolean(lastAutomationBatchRun?.run_id);
-  const hasSelection = Boolean(document.querySelector("#batchAutomationResults [data-batch-select]:checked"));
+  const selected = [...document.querySelectorAll("#batchAutomationResults [data-batch-select]:checked")];
+  const hasSelection = selected.length > 0;
+  const allSelectedAlreadySaved = hasSelection && selected.every(input => input.dataset.batchSaved === "true");
   const save = $("batchSaveBtn");
   const sync = $("batchSyncSheetBtn");
-  if (save) save.disabled = !hasRun || !hasSelection;
+  if (save) save.disabled = !hasRun || !hasSelection || allSelectedAlreadySaved;
   if (sync) {
     const googleReady = Boolean(automationIntegrationStatus?.google_workspace?.enabled);
     sync.disabled = !hasRun || !hasSelection || !googleReady;
@@ -1789,8 +1791,7 @@ async function saveAutomationSelection() {
     const savedIds = new Set(result.results.map(item => item.job_id));
     document.querySelectorAll("#batchAutomationResults [data-batch-select]").forEach(input => {
       if (savedIds.has(Number(input.dataset.batchSelect))) {
-        input.checked = false;
-        input.disabled = true;
+        input.dataset.batchSaved = "true";
         input.closest(".batch-result-row")?.classList.add("batch-result-saved");
       }
     });

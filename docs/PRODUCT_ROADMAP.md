@@ -1,0 +1,152 @@
+# AutoApply AI — Product differentiation roadmap
+
+## Product thesis
+
+AutoApply AI should not try to be another high-volume job scraper or an unattended application bot. Its strongest position is a **fresher-first opportunity and application copilot**: find relevant openings, prove why a candidate fits, reduce application effort, and help the candidate make better decisions.
+
+The product principle is: **apply better, not blindly more.**
+
+## Differentiators worth building
+
+### 1. Eligibility Passport — P1
+
+A structured candidate profile for student and graduate hiring:
+- Degree/discipline and graduation year
+- CGPA or percentage where the user chooses to provide it
+- Skills, projects, internships and verified experience
+- Preferred role families, location, work mode and employment type
+
+For each opening, return:
+- Eligible based on known criteria
+- Likely eligible, with requirements still unconfirmed
+- Potentially ineligible, with the exact criterion that appears unmet
+
+Never silently infer CGPA, backlog status, work authorisation or other personal eligibility facts. Ask for a missing fact only when it changes the eligibility result.
+
+### 2. Job Trust & Freshness Radar — P1
+
+A job-quality panel that displays evidence rather than making an unsupported “fake job” verdict:
+- Original source and application destination
+- Whether the source is a company career page or an aggregator
+- Last observed/published/updated date when the source provides it
+- Duplicate or near-duplicate repost history
+- Whether the application URL still responds
+- Missing salary, vague duties or suspicious payment requests as review signals
+
+Output a transparent set of signals and confidence, not a definitive ghost-job or scam label.
+
+### 3. Apply / Skip Decision Brief — P1
+
+Before a candidate spends time applying, produce a one-page decision:
+- Hard eligibility checks
+- Role and skill alignment
+- Missing requirements
+- Location/work-mode and compensation preferences
+- CV tailoring effort estimate
+- Evidence-based recommendation: prioritise, consider, or skip
+
+Keep hard disqualifiers separate from the weighted fit score. A high keyword match must never override an unmet mandatory degree, work location or experience criterion.
+
+### 4. Evidence-backed CV tailoring — P1
+
+This can become AutoApply's biggest differentiator.
+
+For every suggested CV bullet or application answer:
+- Show the job requirement it addresses.
+- Show the candidate-profile/resume evidence that supports it.
+- Mark unsupported claims as “no evidence”; do not generate them as factual achievements.
+- Let the user accept, edit or reject each change.
+- Preserve the original CV and keep a version history.
+
+The strongest product principle from mature job-search agents is that tailored material should be grounded in the candidate's actual history, not fabricated to match a job.
+
+### 5. Preview-first browser assistant — P0 (implemented)
+
+Current implementation:
+- Fetch profile details from the local AutoApply backend only after the user clicks Preview.
+- Recognise common name, email, phone, location, skills, education, graduation year and portfolio fields.
+- Show every proposed value before filling.
+- Fill selected, recognised, empty text fields only.
+- Never overwrite existing values.
+- Never fill passwords, files, hidden fields, checkboxes or radio buttons.
+- Provide Undo for fields that have not subsequently been changed.
+- Never click Submit; the candidate reviews and submits.
+
+Next extension improvements:
+- ATS-aware field dictionaries for common hosted application forms.
+- Better support for accessible labels and autocomplete attributes.
+- Per-site field mapping rules with versioned tests.
+- A final review checklist for required unanswered fields.
+
+### 6. Interview Storybank — P2
+
+Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.
+
+### 7. Career Skill-Gap Planner — P2
+
+Turn recurring requirements across relevant job descriptions into a learning plan:
+- Frequently requested skills
+- Skills the candidate can already evidence
+- Skills to learn next
+- A small practical project to demonstrate each new skill
+- Links to free official documentation, courses or tutorials
+
+This turns job discovery into career development rather than just application volume.
+
+### 8. Opt-in Student Referral Network — P3
+
+Students and alumni can voluntarily list companies/roles where they are willing to refer. Match requests by company and role. Never scrape a student's contacts or send messages without explicit approval.
+
+### 9. Cohort Outcome Intelligence — P3
+
+With explicit opt-in and aggregation thresholds, share anonymised trends such as:
+- Roles that receive the most interview responses
+- Skills associated with interview conversion
+- Time between application and response
+- Sources producing duplicate or stale listings
+
+Do not expose individual application histories or allow a small cohort to be re-identified.
+
+## Integrations
+
+### Job discovery
+
+1. **Greenhouse Job Board API** — read published jobs and full descriptions from a company's board token. Official documentation: https://docs.greenhouse.io/job-board.html
+2. **Lever Postings API** — read published roles, filters and salary range where supplied. Official documentation: https://github.com/lever/postings-api
+3. **Ashby Public Job Postings API** — read published roles and optional compensation data. Official documentation: https://developers.ashbyhq.com/docs/public-job-posting-api
+4. **JobSpy** — optional multi-board Python adapter already present. Keep it separately installed and source-allowlisted; do not configure proxy-based blocking bypass.
+5. **Freehire** — optional catalogue adapter already present. Keyless personal/non-commercial mode only; product use requires an appropriate API plan/key and data-use permission.
+
+Recommended next build: let a user add a company careers URL, detect whether it belongs to Greenhouse, Lever or Ashby, confirm the board identifier, then save that company as a watched source. Poll slowly, respect provider guidance, back off on rate limits, and keep the original apply URL.
+
+### Productivity and portfolio
+
+- **Calendar:** generate downloadable calendar reminder files for application deadlines, assessments and interviews. No calendar account access is needed for the first version.
+- **Gmail:** later, add opt-in OAuth to read or draft follow-ups. Start with read-only or draft-only permissions; do not send email without a user action.
+- **GitHub:** optionally analyse public repositories the candidate selects and turn project evidence into verified skills/portfolio links. Never infer professional employment from a public repository.
+- **Google Sheets:** CSV import/export first; Google Sheets OAuth can come later if users request live sync.
+- **Telegram:** optional user-owned bot for deadline notifications. Keep tokens in local environment variables and never commit them.
+
+## Suggested implementation order
+
+| Priority | Feature | Why it matters |
+| --- | --- | --- |
+| P0 | Preview-first extension, profile migration and form tests | Makes the application assistant usable while preserving user control |
+| P1 | Official ATS company-board connectors | Better job freshness and source quality with structured public listings |
+| P1 | Eligibility Passport and Apply/Skip brief | Especially valuable for students, fresh graduates and internships |
+| P1 | Evidence-backed CV tailoring | Differentiates AutoApply from keyword matchers and generic LLM wrappers |
+| P2 | Job Trust & Freshness Radar | Reduces wasted effort on duplicates, stale listings and suspicious postings |
+| P2 | Interview Storybank and Skill-Gap Planner | Gives users value after they apply |
+| P3 | Gmail/calendar notifications and opt-in referrals | Helps with retention and community effects |
+| P3 | Cohort analytics | Builds a differentiated data product after a meaningful user base exists |
+
+## Guardrails
+
+- No CAPTCHA bypass, login bypass, stealth automation or proxy rotation to evade blocks.
+- No mass applications or mass unsolicited recruiter messages.
+- No unattended application submission. The user reviews each application and presses Submit.
+- Do not store job-board passwords or session cookies.
+- Do not invent education, experience, skills, achievements, salary history or eligibility facts.
+- Treat scraped/public job data as subject to source terms and each platform's restrictions.
+- Keep Freehire's personal-use API mode disabled in any public multi-user deployment unless the correct plan and permission are in place.
+- Keep local-first operation available so a student can test the product without paying for hosting or AI APIs.

@@ -143,8 +143,16 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Job not found")
     if not candidate or not candidate.resume_text:
         raise HTTPException(400, "Upload a resume first")
-    result = score_job(candidate.resume_text, " ".join([job.title, job.description, job.location]))
-    result["notice"] = "Explainable keyword heuristic; not a hiring probability or eligibility guarantee."
+    result = score_job(
+        candidate.resume_text,
+        job.description,
+        candidate_skills=candidate.skills,
+        candidate_roles=candidate.target_roles,
+        candidate_education=candidate.education,
+        candidate_location=candidate.location,
+        job_title=job.title,
+        job_location=job.location,
+    )
     return result
 
 @app.post("/api/applications")

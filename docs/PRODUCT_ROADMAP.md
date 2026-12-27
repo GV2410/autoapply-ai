@@ -35,6 +35,17 @@ The first assessment endpoint and job-card action return four conservative outco
 
 Discipline and degree-level comparisons are exact after case/whitespace normalisation, except for an explicit `Any` wildcard. CGPA is compared only when both scales are supplied and equal; no cross-scale conversion is attempted. The result includes each check and its explanation. This is an initial structured-rules engine, not a guarantee of employer eligibility. Backlog status, work authorisation, experience, projects and internship-specific rules remain unassessed unless a future feature adds explicit fields and criteria.
 
+### Job discovery hub — P1 (MVP 0.6 in progress)
+
+The discovery layer combines distinct routes rather than treating every board as an unrestricted scrape source:
+
+- Direct user-initiated LinkedIn Jobs, Naukri and Indeed India searches open their own search result pages with the entered keywords and location.
+- Read-only public company-board connectors retrieve published postings for Greenhouse, Lever and Ashby boards supplied by the user.
+- The existing Freehire catalogue adapter remains opt-in and subject to its API/data licence.
+- JobSpy remains optional. LinkedIn, Naukri and Indeed require a separate written-platform-authorisation setting before automated access is allowed; the direct links remain the normal route.
+
+The company-board importer does not submit applications. It normalises public job data, keeps the employer's original posting URL and deduplicates before saving.
+
 ### 2. Job Trust & Freshness Radar — P1
 
 A job-quality panel that displays evidence rather than making an unsupported “fake job” verdict:
@@ -89,6 +100,10 @@ Next extension improvements:
 - Better support for accessible labels and autocomplete attributes.
 - Per-site field mapping rules with versioned tests.
 - A final review checklist for required unanswered fields.
+
+### Eligibility criteria phrase normalisation — P1 (MVP 0.6)
+
+The initial rules engine now recognises common full-sentence variants of degree level, disciplines and graduation years (for example, an undergraduate degree in Data Science and expected graduation in 2027 or 2028). If text cannot be safely parsed, the check is unconfirmed rather than a mismatch. CGPA remains comparable only when the candidate and job use the same declared scale.
 
 ### Local demo submission simulator — P0 (implemented)
 

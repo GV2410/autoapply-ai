@@ -112,7 +112,7 @@ def _extract_cgpa(text: str) -> tuple[float | None, float | None, re.Match[str] 
     scale = r"(10(?:\.0)?|4(?:\.0)?|5(?:\.0)?)"
     patterns = [
         # Indian wording: "minimum 7.5 CGPA on a 10 scale".
-        rf"\b(?:minimum|min\.?|at least|not less than)\s*{score}\s*\+?\s*(?:cgpa|gpa)\s+on\s+(?:a\s+)?{scale}\s*(?:[- ]point)?\s*scale\b",
+        rf"\b(?:(?:minimum|min\.?|at least|not less than)\s*)?{score}\s*\+?\s*(?:cgpa|gpa)\s+on\s+(?:a\s+)?{scale}\s*(?:[- ]point)?\s*scale\b",
         # Conventional wording: "minimum 3.5/4.0 GPA" or "7.5 CGPA out of 10".
         rf"\b(?:minimum|min\.?|at least|not less than)?\s*{score}\s*\+?\s*(?:cgpa|gpa)?\s*(?:/|out of)\s*{scale}\b",
         # Common Indian shorthand: "7.5+ CGPA".

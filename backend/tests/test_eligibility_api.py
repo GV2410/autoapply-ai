@@ -571,7 +571,7 @@ def test_india_aggregated_search_merges_providers_and_deduplicates(client, monke
         "work_mode": "",
         "posted_within_days": 30,
         "experience_years_max": 2,
-        "limit": 30,
+        "limit": 20,
         "offset": 0,
     }
     response = client.post("/api/jobs/discover/india", json=payload)

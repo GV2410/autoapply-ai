@@ -3,7 +3,7 @@ import importlib.util
 import os
 from ipaddress import ip_address
 from uuid import uuid4
-from datetime import datetime
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import io
@@ -713,7 +713,7 @@ def _himalayas_listing_expired(job: Job, now: datetime | None = None) -> bool:
     try:
         expiry = datetime.fromisoformat(str(job.application_deadline).replace("Z", "+00:00"))
         if expiry.tzinfo is not None:
-            expiry = expiry.astimezone().replace(tzinfo=None)
+            expiry = expiry.astimezone(timezone.utc).replace(tzinfo=None)
         return expiry <= (now or datetime.utcnow())
     except (TypeError, ValueError, OverflowError):
         # If the provider sends an unparseable expiry, do not silently delete the listing.

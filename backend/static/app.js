@@ -271,7 +271,7 @@ async function searchIndiaJobs(offset = 0) {
     experience_years_max: freshersMode ? Number(val("indiaSearchExperience") || 2) : null,
     include_unspecified_seniority: freshersMode,
     include_unspecified_experience: freshersMode,
-    limit: 30,
+    limit: 20,
     offset: Math.max(0, Number(offset) || 0)
   };
   lastSearchPayload = payload;
@@ -303,7 +303,7 @@ async function searchIndiaJobs(offset = 0) {
     $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
       (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
       ". Sources are checked independently; open the original employer listing before applying.";
-    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 30) + 1);
+    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 20) + 1);
     $("indiaPrev").disabled = indiaSearchOffset === 0;
     $("indiaNext").disabled = result.page?.has_more === false || result.found === 0;
     await loadJobs();
@@ -403,11 +403,20 @@ function renderJobs(jobs) {
       ? "Source checked " + new Date(job.source_checked_at).toLocaleString()
       : job.last_seen_at ? "Seen " + new Date(job.last_seen_at).toLocaleString() : "";
     const tracked = trackedJobIds.has(job.id);
-    const originalLink = sourceUrl && sourceUrl !== jobUrl
-      ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>'
-      : "";
+    const sourceAttribution = job.source === "Adzuna"
+      ? '<a class="adzuna-attribution" href="' + escapeHtml(sourceUrl || "https://www.adzuna.in/") + '" target="_blank" rel="noopener noreferrer" aria-label="Adzuna source">Adzuna</a>'
+      : job.source === "Himalayas"
+        ? '<a class="himalayas-attribution" href="' + escapeHtml(sourceUrl || "https://himalayas.app") + '" target="_blank" rel="noopener noreferrer" aria-label="Himalayas source">Himalayas ↗</a>'
+        : sourceUrl && sourceUrl !== jobUrl
+          ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>'
+          : "";
+    const applyLabel = freehire
+      ? "Open via Freehire ↗"
+      : job.source === "Himalayas"
+        ? "Open via Himalayas ↗"
+        : "Open listing ↗";
     const applyLink = jobUrl
-      ? '<a href="' + escapeHtml(jobUrl) + '" target="_blank" rel="noopener noreferrer">' + (freehire ? "Open via Freehire ↗" : "Open listing ↗") + '</a>'
+      ? '<a href="' + escapeHtml(jobUrl) + '" target="_blank" rel="noopener noreferrer">' + applyLabel + '</a>'
       : "";
     return '<article class="job-card" id="job-' + job.id + '">' +
       '<div class="job-card-top"><div class="company-identity"><div class="company-monogram">' + escapeHtml((job.company || "?").trim().charAt(0).toUpperCase()) + '</div><div class="job-title-wrap"><h3 class="job-title">' + escapeHtml(job.title) + '</h3><p class="job-company">' + escapeHtml(job.company) + ' · ' + escapeHtml(source) + '</p></div></div><span class="job-age">' + escapeHtml(postedLabel(job.posted_at, source)) + '</span></div>' +
@@ -421,7 +430,7 @@ function renderJobs(jobs) {
       '<button class="primary-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
       '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Prepare application ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +
-      applyLink + originalLink +
+      applyLink + sourceAttribution +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
   }).join("");
 }

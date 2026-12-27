@@ -6,7 +6,10 @@ const api = async (path, options = {}) => {
     const detail = Array.isArray(data.detail)
       ? data.detail.map(item => item.msg || "Invalid input").join("; ")
       : data.detail;
-    throw new Error(detail || "The request could not be completed.");
+    const error = new Error(detail || "The request could not be completed.");
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   return data;
 };
@@ -331,17 +334,20 @@ async function searchIndiaJobs(offset = 0) {
 async function loadJobs() {
   const root = $("jobs");
   if (!root) return;
-  root.innerHTML = '<div class="empty-state"><span class="empty-icon">◌</span><h3>Loading opportunities…</h3></div>';
+  root.setAttribute("aria-busy", "true");
+  root.innerHTML = '<div class="job-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>';
   try {
     const params = new URLSearchParams({ q: val("q"), location: val("locFilter") });
     const jobs = await api("/api/jobs?" + params.toString());
     renderJobs(jobs);
     $("resultCount").textContent = jobs.length.toLocaleString();
     if (jobs.length >= 500) {
-      $("searchSummary").textContent = "Showing the latest 500 matching records. Refine your search to narrow the list.";
+      $("searchSummary").textContent = "Showing up to 500 matching records. Refine the search to narrow the list.";
     }
   } catch (error) {
-    root.innerHTML = '<div class="empty-state"><h3>Could not load jobs</h3><p>' + escapeHtml(error.message) + '</p></div>';
+    root.innerHTML = '<div class="empty-state" role="alert"><h3>Could not load opportunities</h3><p>' + escapeHtml(error.message) + '</p><button class="secondary-button" onclick="loadJobs()">Try again</button></div>';
+  } finally {
+    root.setAttribute("aria-busy", "false");
   }
 }
 
@@ -927,7 +933,7 @@ async function generateResumeVersion() {
 }
 
 async function saveResumeVersion() {
-  if (!preparationApplicationId || !currentResumeVersionData) return;
+  if (!preparationApplicationId || !currentResumeVersionData) return false;
   const sections = [...document.querySelectorAll("[data-resume-section]")].map(article => {
     const id = article.dataset.resumeSection;
     const original = (currentResumeVersionData.sections || []).find(item => item.id === id) || {};
@@ -959,19 +965,29 @@ async function saveResumeVersion() {
     await refreshPreparationReadiness();
     setFeedback("resumeVersionFeedback", "Resume edits saved to this application only. The source CV remains unchanged.", "success");
     toast("Tailored resume saved.");
+    return true;
   } catch (error) {
     setFeedback("resumeVersionFeedback", error.message, "error");
+    return false;
   } finally {
     if (button) button.disabled = false;
   }
 }
 
-function downloadResumeExport(format) {
+async function markResumeReviewed() {
+  const saved = await saveResumeVersion();
+  if (!saved) return;
+  await markPrepFlag("resume_version_reviewed", true);
+}
+
+async function downloadResumeExport(format) {
   if (!preparationApplicationId || !currentResumeVersionData) {
     toast("Create or select a tailored resume version first.", "error");
     return;
   }
   if (!["docx", "pdf"].includes(format)) return;
+  const saved = await saveResumeVersion();
+  if (!saved) return;
   const url = "/api/applications/" + preparationApplicationId +
     "/resume-versions/" + currentResumeVersionData.id + "/export." + format;
   const link = document.createElement("a");
@@ -1092,8 +1108,11 @@ async function humanizePreparation() {
     $("prepNotice").textContent = data.notice || "Rewritten locally. Read every sentence before using it.";
     toast("Drafts rewritten by your local model. Review them carefully.");
   } catch (error) {
-    setFeedback("prepSaveFeedback", error.message, "error");
-    toast(error.message, "error");
+    const message = error.status === 503
+      ? error.message + " Start Ollama, confirm `ollama list` shows the configured model, and retry. Your saved fact-based drafts are unchanged."
+      : error.message;
+    setFeedback("prepSaveFeedback", message, "error");
+    toast(message, "error");
     await loadLocalWriterStatus();
   } finally {
     button.textContent = original;
@@ -1316,14 +1335,31 @@ async function loadSourceStatus() {
   try {
     const status = await api("/api/jobs/sources");
     const sources = status.india_search?.sources || {};
-    const summary = [
-      sources.himalayas?.enabled ? "Himalayas remote ready" : "Himalayas unavailable",
-      sources.adzuna?.enabled ? "Adzuna configured" : "Adzuna needs API keys",
-      sources.freehire?.enabled ? "Freehire enabled" : "Freehire optional",
-      sources.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional"
-    ];
-    $("sourceStatus").textContent = summary.join(" · ") +
-      ". LinkedIn, Naukri and Indeed remain direct searches unless written automated-access permission is available.";
+    const sourceNames = {
+      himalayas: "Himalayas",
+      adzuna: "Adzuna",
+      freehire: "Freehire",
+      google_jobs: "Google Jobs"
+    };
+    const ready = Object.entries(sourceNames)
+      .filter(([key]) => Boolean(sources[key]?.enabled))
+      .map(([, name]) => name);
+    const unavailable = Object.entries(sourceNames)
+      .filter(([key]) => !sources[key]?.enabled)
+      .map(([, name]) => name);
+    const badge = $("indiaSourceBadge");
+    if (badge) {
+      badge.textContent = ready.length
+        ? "India job sources · " + ready.length + " ready"
+        : "No catalogues configured";
+      badge.title = ready.length
+        ? "Available: " + ready.join(", ") + (unavailable.length ? ". Not configured: " + unavailable.join(", ") : "")
+        : "Configure at least one supported catalogue in Sources & tools.";
+    }
+    $("sourceStatus").textContent =
+      (ready.length ? "Ready: " + ready.join(", ") + ". " : "No catalogue is currently configured. ") +
+      (unavailable.length ? "Not configured: " + unavailable.join(", ") + ". " : "") +
+      "LinkedIn, Naukri and Indeed open as native searches; automated access is not enabled.";
   } catch (error) {
     $("sourceStatus").textContent = "Could not read source status: " + error.message;
   }

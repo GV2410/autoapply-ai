@@ -1319,10 +1319,13 @@ function buildPlatformSearchLinks() {
     ["LinkedIn Jobs", "https://www.linkedin.com/jobs/search/?" + new URLSearchParams({ keywords: query, location })],
     ["Naukri", "https://www.naukri.com/" + slug(query) + "-jobs-in-" + slug(city)],
     ["Indeed India", "https://in.indeed.com/jobs?" + new URLSearchParams({ q: query, l: location })],
-    ["Foundit", scoped("foundit.in")], ["Internshala", scoped("internshala.com")],
-    ["Instahyre", scoped("instahyre.com")], ["Cutshort", scoped("cutshort.io")],
-    ["Wellfound", scoped("wellfound.com")], ["Freshersworld", scoped("freshersworld.com")],
-    ["Apna", scoped("apna.co")]
+    ["Google search · Foundit", scoped("foundit.in")],
+    ["Google search · Internshala", scoped("internshala.com")],
+    ["Google search · Instahyre", scoped("instahyre.com")],
+    ["Google search · Cutshort", scoped("cutshort.io")],
+    ["Google search · Wellfound", scoped("wellfound.com")],
+    ["Google search · Freshersworld", scoped("freshersworld.com")],
+    ["Google search · Apna", scoped("apna.co")]
   ];
   root.innerHTML = links.map(([label, url]) =>
     '<a class="platform-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + ' ↗</a>'
@@ -1393,9 +1396,11 @@ async function loadSourceStatus() {
       .map(([, name]) => name);
     const badge = $("indiaSourceBadge");
     if (badge) {
-      badge.textContent = ready.length
-        ? "India job sources · " + ready.length + " ready"
-        : "No catalogues configured";
+      if (badge.lastChild) {
+        badge.lastChild.textContent = ready.length
+          ? " India job sources · " + ready.length + " ready"
+          : " No catalogues configured";
+      }
       badge.title = ready.length
         ? "Available: " + ready.join(", ") + (unavailable.length ? ". Not configured: " + unavailable.join(", ") : "")
         : "Configure at least one supported catalogue in Sources & tools.";
@@ -1406,6 +1411,9 @@ async function loadSourceStatus() {
       "LinkedIn, Naukri and Indeed open as native searches; automated access is not enabled.";
   } catch (error) {
     $("sourceStatus").textContent = "Could not read source status: " + error.message;
+    const badge = $("indiaSourceBadge");
+    if (badge?.lastChild) badge.lastChild.textContent = " Source status unavailable";
+    if (badge) badge.title = error.message;
   }
   try {
     const local = await api("/api/ai/local-status");

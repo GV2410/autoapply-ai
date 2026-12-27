@@ -326,6 +326,223 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
     }
 
 
+def _store_provider_jobs(found: list[dict], db: Session) -> dict:
+    """Persist normalised provider data, deduplicate and refresh last-seen metadata."""
+    now = datetime.utcnow()
+    allowed = set(Job.__table__.columns.keys())
+    added = 0
+    skipped = 0
+    invalid = 0
+
+    for raw in found:
+        item = {key: value for key, value in raw.items() if key in allowed}
+        title = str(item.get("title") or "").strip()
+        company = str(item.get("company") or "").strip()
+        url = str(item.get("url") or "").strip()
+        if not title or not company or not url:
+            invalid += 1
+            continue
+
+        external_id = str(item.get("external_id") or "").strip()
+        source = str(item.get("source") or "").strip()
+        existing = None
+        if external_id:
+            existing = db.query(Job).filter(
+                Job.external_id == external_id,
+                Job.source == source,
+            ).first()
+        if not existing:
+            existing = db.query(Job).filter(Job.url == url).first()
+        if not existing:
+            existing = db.query(Job).filter(
+                Job.title.ilike(title),
+                Job.company.ilike(company),
+                Job.location.ilike(str(item.get("location") or "Not specified")),
+            ).first()
+
+        if existing:
+            existing.last_seen_at = now
+            existing.source_checked_at = now
+            skipped += 1
+            continue
+
+        item["last_seen_at"] = now
+        item["source_checked_at"] = now
+        db.add(Job(**item))
+        added += 1
+
+    db.commit()
+    return {"added": added, "duplicates": skipped, "invalid": invalid}
+
+
+@app.post("/api/jobs/discover/india")
+def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depends(get_db)):
+    """Combine permitted India-focused providers; one provider failure never hides the others."""
+    from .job_sources.adzuna_provider import adzuna_enabled, search_adzuna
+    from .job_sources.freehire_provider import freehire_enabled, search_freehire
+    from .job_sources.google_jobs_provider import google_jobs_enabled, search_google_jobs
+
+    query = payload.query.strip()
+    city = payload.city.strip()
+    limit = min(payload.limit, 50)
+    offset = payload.offset
+    providers: dict[str, dict] = {}
+    tasks = {}
+
+    if freehire_enabled():
+        def run_freehire():
+            return search_freehire(
+                query=query,
+                country_code=payload.country_code,
+                city=city,
+                seniority=payload.seniority,
+                employment_type=payload.employment_type,
+                work_mode=payload.work_mode,
+                posted_within_days=payload.posted_within_days,
+                open_within_days=payload.posted_within_days,
+                experience_years_max=payload.experience_years_max,
+                include_unspecified_seniority=payload.include_unspecified_seniority,
+                include_unspecified_experience=payload.include_unspecified_experience,
+                limit=limit,
+                offset=offset,
+            )
+        tasks["Freehire"] = run_freehire
+    else:
+        providers["Freehire"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Enable FREEHIRE_PERSONAL_MODE=true for local personal/non-commercial use, or configure an API plan key.",
+        }
+
+    if adzuna_enabled():
+        def run_adzuna():
+            page = (offset // limit) + 1
+            return search_adzuna(
+                query=query,
+                city=city,
+                country_code=payload.country_code.lower(),
+                page=page,
+                limit=min(limit, 50),
+                max_days_old=payload.posted_within_days,
+            )
+        tasks["Adzuna"] = run_adzuna
+    else:
+        providers["Adzuna"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Add ADZUNA_APP_ID and ADZUNA_APP_KEY to backend/.env to enable Adzuna India search.",
+        }
+
+    if payload.work_mode in {"", "remote"}:
+        def run_himalayas():
+            employment = []
+            if "full_time" in payload.employment_type:
+                employment.append("Full Time")
+            if "internship" in payload.employment_type:
+                employment.append("Intern")
+            employment_types = ",".join(employment) or "Full Time,Intern"
+            seniority = "Entry-level" if payload.seniority else ""
+            return search_himalayas(
+                query=query,
+                country_code=payload.country_code,
+                city=city,
+                seniority=seniority,
+                employment_types=employment_types,
+                limit=min(limit, 20),
+            )
+        tasks["Himalayas"] = run_himalayas
+    else:
+        providers["Himalayas"] = {
+            "status": "filtered",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Himalayas supplies remote roles only; skipped for this work-mode filter.",
+        }
+
+    if google_jobs_enabled():
+        def run_google():
+            location = city + ", India" if city else "India"
+            return search_google_jobs(query=query, location=location, limit=min(limit, 50))
+        tasks["Google Jobs"] = run_google
+    else:
+        providers["Google Jobs"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Optional: configure SERPAPI_API_KEY to include Google Jobs.",
+        }
+
+    results: dict[str, tuple[list[dict], dict]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, len(tasks))) as executor:
+        futures = {executor.submit(fn): name for name, fn in tasks.items()}
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                found, meta = future.result()
+                results[name] = (found, meta or {})
+            except Exception as exc:
+                providers[name] = {
+                    "status": "error",
+                    "found": 0,
+                    "added": 0,
+                    "duplicates": 0,
+                    "detail": str(exc)[:350],
+                }
+
+    for name in ("Freehire", "Adzuna", "Himalayas", "Google Jobs"):
+        if name not in results:
+            continue
+        found, meta = results[name]
+        persisted = _store_provider_jobs(found, db)
+        providers[name] = {
+            "status": "success",
+            "found": len(found),
+            "added": persisted["added"],
+            "duplicates": persisted["duplicates"],
+            "invalid": persisted["invalid"],
+            "detail": (
+                f"{meta.get('provider', name)} · "
+                f"{meta.get('count', meta.get('total', meta.get('total_results', len(found))))} source matches"
+            ),
+            "meta": {
+                key: value for key, value in meta.items()
+                if key in {"count", "total", "total_results", "page", "country", "remote_only"}
+            },
+        }
+
+    total_found = sum(item["found"] for item in providers.values())
+    total_added = sum(item["added"] for item in providers.values())
+    total_duplicates = sum(item["duplicates"] for item in providers.values())
+    successful_sources = [name for name, item in providers.items() if item["status"] == "success"]
+    return {
+        "provider": "AutoApply India multi-source search",
+        "query": query,
+        "country": payload.country_code.upper(),
+        "city": city or None,
+        "found": total_found,
+        "added": total_added,
+        "skipped": total_duplicates,
+        "successful_sources": successful_sources,
+        "sources": providers,
+        "last_checked_at": datetime.utcnow().isoformat() + "Z",
+        "page": {
+            "limit": limit,
+            "offset": offset,
+            "has_more": any(
+                item.get("found", 0) >= limit and item.get("status") == "success"
+                for item in providers.values()
+            ),
+        },
+        "notice": "Results come from independent providers and may overlap. Confirm the employer's original listing and current availability before applying.",
+    }
+
+
 @app.post("/api/jobs/discover/google")
 def discover_google_jobs(payload: GoogleJobsDiscoveryIn, db: Session = Depends(get_db)):
     from .job_sources.google_jobs_provider import GoogleJobsConfigurationError, search_google_jobs

@@ -988,7 +988,8 @@ function renderPipeline(items) {
       '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "") + '</div>' +
       '<select aria-label="Update status for ' + escapeHtml(item.job_title) + '" onchange="updateApplication(' + item.id + ',this.value)">' +
       APPLICATION_STATUSES.map(status => '<option ' + (item.status === status ? "selected" : "") + '>' + status + '</option>').join("") +
-      '</select>' + (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
+      '</select><button class="soft-mini" onclick="preparationApplicationId=' + item.id + ';showView(\\'preparation\\')">Prepare ↗</button>' +
+      (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
       '</article>';
   }).join("");
 }

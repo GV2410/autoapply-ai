@@ -48,3 +48,59 @@ def test_himalayas_normalizer_keeps_application_url_unchanged_and_source_visible
     assert result["employment_type"] == "internship"
     assert result["location"] == "Remote · India eligible"
     assert "himalayas_open_to_india" not in result
+
+
+
+def test_himalayas_search_uses_country_filter_and_page_without_city_rewriting(monkeypatch):
+    import json
+    from urllib.request import Request
+
+    from app.job_sources import himalayas_provider
+
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit):
+            return json.dumps({
+                "totalCount": 1,
+                "jobs": [{
+                    "guid": "him-2",
+                    "title": "Remote Analyst",
+                    "companyName": "Example",
+                    "description": "Work on reporting.",
+                    "applicationLink": "https://employer.example/apply/2",
+                    "locationRestrictions": ["IN"],
+                    "employmentType": "Full Time",
+                    "seniority": ["Entry-level"],
+                    "categories": ["Analytics"],
+                    "pubDate": 1798280000,
+                    "expiryDate": 1799000000,
+                }],
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(himalayas_provider, "urlopen", fake_urlopen)
+    jobs, meta = himalayas_provider.search_himalayas(
+        query="Business Analyst",
+        country_code="IN",
+        city="Ahmedabad",
+        limit=20,
+        page=2,
+    )
+
+    assert len(jobs) == 1
+    assert meta["page"] == 2
+    assert "page=2" in captured["url"]
+    assert "country=IN" in captured["url"]
+    assert "q=Business+Analyst" in captured["url"]
+    assert "Ahmedabad" not in captured["url"]

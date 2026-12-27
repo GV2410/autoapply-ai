@@ -376,3 +376,99 @@ def test_job_analysis_does_not_overwrite_manual_criteria(client):
     assert "degree_levels" not in result.json()["applied_fields"]
     saved = client.get("/api/jobs").json()[0]
     assert saved["eligible_degree_levels"] == ["Postgraduate"]
+
+
+
+def test_preparation_studio_generates_and_preserves_editable_application_drafts(client):
+    client.put(
+        "/api/candidate",
+        json={
+            "full_name": "Gwal Buddhadev",
+            "email": "gwal@example.com",
+            "education": "BSc Data Science",
+            "skills": "Python, SQL, Excel",
+            "graduation_year": "2027",
+        },
+    )
+    job = client.post(
+        "/api/jobs",
+        json={
+            "title": "Graduate Business Analyst",
+            "company": "Example India",
+            "location": "Ahmedabad",
+            "url": "https://careers.example.com/jobs/123",
+            "skills": ["SQL", "Excel"],
+            "description": "Graduate role requiring SQL and Excel skills.",
+        },
+    ).json()
+    application = client.post(
+        "/api/applications",
+        json={"job_id": job["id"], "status": "Saved"},
+    ).json()
+    application_id = application["id"]
+
+    initial = client.get(f"/api/applications/{application_id}/preparation")
+    assert initial.status_code == 200
+    assert initial.json()["readiness"]["percentage"] >= 0
+
+    generated = client.post(
+        f"/api/applications/{application_id}/preparation/generate",
+        json={"regenerate": False},
+    )
+    assert generated.status_code == 200
+    generated_data = generated.json()
+    assert "Graduate Business Analyst" in generated_data["cover_letter_draft"]
+    assert len(generated_data["application_answers"]) == 3
+    assert generated_data["preserved_existing_drafts"] is False
+
+    edited_letter = generated_data["cover_letter_draft"] + "\n\nCandidate-edited paragraph."
+    answer = generated_data["application_answers"][0]
+    updated = client.put(
+        f"/api/applications/{application_id}/preparation",
+        json={
+            "cover_letter_draft": edited_letter,
+            "answer_updates": [{"id": answer["id"], "answer": "My edited introduction."}],
+            "review_flags": {
+                "requirements_reviewed": True,
+                "cover_letter_reviewed": True,
+            },
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["cover_letter_draft"] == edited_letter
+    assert updated.json()["application_answers"][0]["answer"] == "My edited introduction."
+    assert updated.json()["readiness"]["completed"] >= 2
+
+    second_generate = client.post(
+        f"/api/applications/{application_id}/preparation/generate",
+        json={"regenerate": False},
+    )
+    assert second_generate.status_code == 200
+    assert second_generate.json()["preserved_existing_drafts"] is True
+    assert second_generate.json()["cover_letter_draft"] == edited_letter
+
+    explicit_regenerate = client.post(
+        f"/api/applications/{application_id}/preparation/generate",
+        json={"regenerate": True},
+    )
+    assert explicit_regenerate.status_code == 200
+    assert explicit_regenerate.json()["preserved_existing_drafts"] is False
+    assert "Candidate-edited paragraph." not in explicit_regenerate.json()["cover_letter_draft"]
+
+
+def test_preparation_update_rejects_unknown_checklist_flags(client):
+    job = client.post("/api/jobs", json={"title": "Analyst", "company": "Example"}).json()
+    application = client.post("/api/applications", json={"job_id": job["id"]}).json()
+    response = client.put(
+        f"/api/applications/{application['id']}/preparation",
+        json={"review_flags": {"fake_submitted": True}},
+    )
+    assert response.status_code == 422
+
+
+def test_preparation_studio_returns_404_for_unknown_application(client):
+    assert client.get("/api/applications/99999/preparation").status_code == 404
+    assert client.post(
+        "/api/applications/99999/preparation/generate",
+        json={"regenerate": False},
+    ).status_code == 404

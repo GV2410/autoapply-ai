@@ -45,6 +45,20 @@ For demo records:
 python seed.py
 ```
 
+## Chrome extension: previewed form assistance
+
+1. Start the FastAPI backend at `http://127.0.0.1:8000`.
+2. Save your candidate profile, including phone, LinkedIn, GitHub and portfolio URLs.
+3. Open `chrome://extensions` in Chrome and enable Developer mode.
+4. Click **Load unpacked** and select the repository's `extension` folder.
+5. Open a supported job application form, click the AutoApply AI extension, then choose **Load profile & preview fields**.
+6. Review the values, uncheck any field you do not want filled, and click **Fill selected fields**.
+7. Review the application page yourself and submit manually. Use **Undo last autofill** to revert unchanged values.
+
+The extension only requests the profile from the local backend after the user clicks Preview. It fills recognised empty text fields, never overwrites non-empty values, and never fills passwords, files, checkboxes, radio buttons or hidden fields. It does not click Submit.
+
+Existing SQLite databases are upgraded additively when the API starts; the new profile fields are added without deleting candidate/job/application data.
+
 ## Project layout
 - `backend/app`: FastAPI API, SQLAlchemy models, matching logic
 - `backend/static`: lightweight web UI
@@ -52,4 +66,4 @@ python seed.py
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-Early MVP scaffold. Job ingestion starts with CSV and user-submitted links; only add automated sources when their terms and access methods permit it.
+MVP in progress. Job ingestion supports CSV/manual listings plus optional, disabled-by-default JobSpy and Freehire providers. The Chrome extension provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

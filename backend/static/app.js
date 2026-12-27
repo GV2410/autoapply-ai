@@ -386,8 +386,10 @@ function renderJobs(jobs) {
     const preview = description.length > 230 ? description.slice(0, 230).trim() + "…" : description;
     const skills = (Array.isArray(job.skills) ? job.skills : []).slice(0, 6);
     const salaryKnown = (job.salary_min !== null && job.salary_min !== undefined) || (job.salary_max !== null && job.salary_max !== undefined);
-    const salaryLabel = salaryKnown && job.salary_period
-      ? (job.salary_currency || "") + " " + [job.salary_min, job.salary_max].filter(value => value !== null && value !== undefined).join("–") + " / " + job.salary_period
+    const money = value => Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    const salaryLabel = salaryKnown
+      ? (job.salary_currency || "") + " " + [job.salary_min, job.salary_max].filter(value => value !== null && value !== undefined).map(money).join("–") +
+        (job.salary_period ? " / " + job.salary_period : " · period not supplied")
       : "";
     const meta = [
       job.location || "Location not specified",

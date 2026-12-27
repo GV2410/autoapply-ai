@@ -93,7 +93,7 @@ applyBtn.addEventListener("click",async()=>{
   if(!selected.length || !candidateProfile || activeTabId===null)return;
   applyBtn.disabled=true;
   try{
-    const result=await executePageFunction(activeTabId,(profile,signatures)=>window.autoApplyFillSelected?.(profile,signatures,expectedUrl) || {filled:0,skipped:signatures.length},[candidateProfile,selected,activePageUrl]);
+    const result=await executePageFunction(activeTabId,(profile,signatures,expectedUrl)=>window.autoApplyFillSelected?.(profile,signatures,expectedUrl) || {filled:0,skipped:signatures.length},[candidateProfile,selected,activePageUrl]);
     setStatus("Filled "+(result?.filled||0)+" fields. Skipped "+(result?.skipped||0)+". Review the page carefully; AutoApply did not submit the application.");
     undoBtn.style.display=(result?.filled||0)>0?"block":"none";
     if(result?.filled>0) undoBtn.dataset.enabled="true";

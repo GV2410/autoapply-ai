@@ -86,6 +86,10 @@ The dashboard supports three routes:
 
 LinkedIn, Naukri and Indeed are not enabled as JobSpy scraping sources by default. Their automated access requires written permission from the relevant platform. The dashboard's direct-search links are the supported route without that permission. Never use proxies, CAPTCHA-solving, logged-in cookies or private endpoints to evade site restrictions.
 
+## UI/UX design system v0.9
+
+The v0.9 visual refinement increases the type scale, control heights, spacing rhythm and responsive navigation so the workspace remains readable at desktop, tablet and phone widths. The full screenshot audit, design tokens, layout rules, screen-by-screen requirements, accessibility standards and visual QA checklist are documented in [docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md](docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md).
+
 ## Workspace v0.8 — guided job-to-application flow
 
 The dashboard is organised into four work areas: **Discover jobs**, **Application pipeline**, **My profile & CV**, and **Sources & tools**. The India-first search stays as the primary workflow; manual CSV entry, company-board import and JobSpy are kept under advanced tools rather than mixed into the main search screen.

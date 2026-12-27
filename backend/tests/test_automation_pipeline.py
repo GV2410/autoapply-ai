@@ -139,7 +139,7 @@ def test_local_batch_review_and_commit_creates_pipeline_preparation_and_resume_v
 
     versions = client.get(f"/api/applications/{applications[0]['id']}/resume-versions")
     assert versions.status_code == 200
-    assert len(versions.json()) == 1
+    assert len(versions.json()["versions"]) == 1
 
 
 def test_batch_commit_is_idempotent_and_preserves_existing_application_status(client_and_session):
@@ -166,7 +166,7 @@ def test_batch_commit_is_idempotent_and_preserves_existing_application_status(cl
     assert second.json()["results"][0]["resume_version_id"] == first.json()["results"][0]["resume_version_id"]
     assert len(client.get("/api/applications").json()) == 1
     versions = client.get(f"/api/applications/{existing['id']}/resume-versions").json()
-    assert len(versions) == 1
+    assert len(versions["versions"]) == 1
 
 
 def test_batch_hard_eligibility_mismatch_is_skipped_and_cannot_be_committed(client_and_session):
@@ -206,7 +206,7 @@ def test_ai_flags_require_per_run_external_processing_consent(client_and_session
         "confirm_external_ai_processing": True,
     })
     assert with_consent_but_disabled.status_code == 400
-    assert "OpenAI is not configured" in with_consent_but_disabled.json()["detail"]
+    assert "OpenAI is disabled or missing an API key" in with_consent_but_disabled.json()["detail"]
 
 
 def test_batch_review_limits_jobs_and_defaults_to_untracked(client_and_session):

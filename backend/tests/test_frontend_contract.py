@@ -73,6 +73,7 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="batchAutomationResults"',
         'id="batchExternalAiConsent"',
         'id="batchGoogleResumeDoc"',
+        'id="integrationStatusRows"',
     ]
     for marker in required_html:
         if marker.endswith('application-notes-'):
@@ -92,6 +93,10 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
     assert "async function saveAutomationSelection(" in JS
     assert "async function syncAutomationSelection(" in JS
     assert "async function importResumeFromGoogleDocs(" in JS
+    assert "async function quickPrepJob(" in JS
+    assert "function setIntegrationRow(" in JS
+    assert 'onclick="quickPrepJob(' in HTML
+    assert "Unparsed requirements? Check the original job description" in JS
     assert "toggleApify" not in HTML
 
 

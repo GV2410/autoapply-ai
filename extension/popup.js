@@ -2,6 +2,7 @@ const API_BASE = "http://127.0.0.1:8000";
 let candidateProfile = null;
 let proposedFields = [];
 let activeTabId = null;
+let activePageUrl = null;
 
 const statusEl = document.getElementById("status");
 const previewEl = document.getElementById("preview");
@@ -69,7 +70,9 @@ document.getElementById("previewBtn").addEventListener("click",async()=>{
   button.disabled=true;
   setStatus("Connecting to your local AutoApply profile...");
   try{
-    activeTabId=(await getActiveTab()).id;
+    const tab=await getActiveTab();
+    activeTabId=tab.id;
+    activePageUrl=tab.url;
     const response=await fetch(API_BASE+"/api/extension/profile");
     const data=await response.json();
     if(!response.ok) throw new Error(data.detail || "Could not load your AutoApply profile.");
@@ -90,7 +93,7 @@ applyBtn.addEventListener("click",async()=>{
   if(!selected.length || !candidateProfile || activeTabId===null)return;
   applyBtn.disabled=true;
   try{
-    const result=await executePageFunction(activeTabId,(profile,signatures)=>window.autoApplyFillSelected?.(profile,signatures) || {filled:0,skipped:signatures.length},[candidateProfile,selected]);
+    const result=await executePageFunction(activeTabId,(profile,signatures)=>window.autoApplyFillSelected?.(profile,signatures,expectedUrl) || {filled:0,skipped:signatures.length},[candidateProfile,selected,activePageUrl]);
     setStatus("Filled "+(result?.filled||0)+" fields. Skipped "+(result?.skipped||0)+". Review the page carefully; AutoApply did not submit the application.");
     undoBtn.style.display=(result?.filled||0)>0?"block":"none";
     if(result?.filled>0) undoBtn.dataset.enabled="true";

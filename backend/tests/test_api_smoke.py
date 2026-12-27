@@ -14,4 +14,6 @@ def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
     assert "/api/health" in paths
     assert "/api/jobs/{job_id}/eligibility" in paths
     assert "/api/jobs/discover/company-board" in paths
+    assert "/api/jobs/discover/freehire" in paths
+    assert "/api/jobs/discover/google" in paths
     assert "/api/jobs/sources" in paths

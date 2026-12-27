@@ -26,6 +26,15 @@ _CANDIDATE_ADDITIVE_COLUMNS = {
 }
 
 _JOB_ADDITIVE_COLUMNS = {
+    "source_type": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "source_url": "TEXT NOT NULL DEFAULT ''",
+    "external_id": "VARCHAR(200) NOT NULL DEFAULT ''",
+    "posted_at": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "application_deadline": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "work_mode": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "employment_type": "VARCHAR(60) NOT NULL DEFAULT ''",
+    "seniority": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "skills": "JSON NOT NULL DEFAULT '[]'",
     "eligible_degree_levels": "JSON NOT NULL DEFAULT '[]'",
     "eligible_disciplines": "JSON NOT NULL DEFAULT '[]'",
     "graduation_years": "JSON NOT NULL DEFAULT '[]'",

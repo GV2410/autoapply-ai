@@ -33,6 +33,9 @@ Required handling:
 - Keep every Apply action on the exact applicationLink supplied by the API.
 - Show a visible source link to Himalayas or himalayas.app.
 - Do not pass Himalayas listings to third-party job boards, aggregators, Google Jobs or LinkedIn feeds.
+- Filter by India location and IST (UTC+05:30); the API's timezoneRestrictions are numeric UTC offsets and must include 5.5 when present.
+- The API's pubDate means last updated, not originally posted. AutoApply labels it “Updated” and applies the freshness selection to this last-updated timestamp; it must not misrepresent it as the original posting date.
+- Search pages can be shorter than 20 results before the end; continue paging while the raw page contains jobs, and stop only after a raw empty page.
 - Cache results within request limits and hide/remove jobs once expired.
 - Keep the existing underlying job row only when needed for a candidate's already-tracked application.
 
@@ -48,6 +51,7 @@ Adzuna's current terms say:
 - The free tier is intended for evaluating the API; usage limits may change.
 - Displaying ads on a public, free-to-use site with attribution and links is allowed under stated conditions.
 - Certain uses, including showing full descriptions behind a login or paywall, commercial analysis and publishing derived figures, require a commercial licence.
+- Displayed adverts need a linked “Adzuna” attribution label at least 116 × 23 pixels, linked to Adzuna's relevant local domain. Listings shown as live must be refreshed regularly and closed jobs removed.
 
 AutoApply's intended current deployment is a private local personal-search tool. Do not turn this into a hosted multi-user service or publish a gated listing feed without checking the current licence requirements.
 

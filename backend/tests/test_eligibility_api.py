@@ -52,9 +52,8 @@ def test_candidate_passport_and_job_criteria_flow_through_api(client):
     job = {
         "title": "Graduate Data Analyst",
         "company": "Example Employer",
-        "eligible_degree_levels": ["Undergraduate"],
-        "eligible_disciplines": ["Data Science", "Statistics"],
-        "graduation_years": ["2027", "2028"],
+        "eligible_degree_levels": ["Undergraduate degree in Data Science", "Statistics or a related discipline"],
+        "graduation_years": ["Expected graduation in 2027 or 2028"],
         "min_cgpa": 7.0,
         "cgpa_scale": 10,
     }

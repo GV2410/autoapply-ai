@@ -49,7 +49,7 @@
         <div class="page-heading discover-heading">
           <div>
             <p class="eyebrow">YOUR CAREER RADAR <span class="eyebrow-line"></span></p>
-            <h1>Find work that<br><span>moves you forward.</span></h1>
+            <h1 id="discoverTitle">Find work that<br><span>moves you forward.</span></h1>
             <p class="page-subtitle">One search across India. A clearer view of fit, freshness and what to do next.</p>
           </div>
           <div class="heading-aside">
@@ -107,18 +107,18 @@
         <div class="quick-source-row"><span>Need more coverage?</span><button class="text-button" onclick="showView('sources')">Explore LinkedIn, Naukri, Indeed & more ↗</button></div>
       </section>
 
-      <section class="view" id="view-pipeline">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">02 / APPLICATION MANAGEMENT</p><h1>Your application <span>pipeline.</span></h1><p class="page-subtitle">Keep every opportunity moving. Update a status as you progress.</p></div></div>
+      <section class="view" id="view-pipeline" aria-labelledby="pipelineTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">02 / APPLICATION MANAGEMENT</p><h1 id="pipelineTitle">Your application <span>pipeline.</span></h1><p class="page-subtitle">Keep every opportunity moving. Update a status as you progress.</p></div></div>
         <div class="pipeline-stats" id="pipelineStats"></div>
         <div class="pipeline-toolbar"><div><h2>All tracked opportunities</h2><p>Saved roles, applications, interviews and outcomes.</p></div><select id="pipelineFilter" onchange="loadApplications()" aria-label="Filter pipeline"><option value="">All statuses</option><option>Saved</option><option>Applied</option><option>Assessment</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select></div>
         <div id="apps" class="pipeline-list" aria-live="polite" aria-busy="false"><div class="empty-state"><h3>Your pipeline is ready.</h3><p>Save a job from Discover to start tracking it here.</p></div></div>
       </section>
 
-      <section class="view" id="view-preparation">
+      <section class="view" id="view-preparation" aria-labelledby="preparationTitle">
         <div class="page-heading compact-heading">
           <div>
             <p class="eyebrow">03 / APPLICATION PREPARATION</p>
-            <h1>Prepare with <span>confidence.</span></h1>
+            <h1 id="preparationTitle">Prepare with <span>confidence.</span></h1>
             <p class="page-subtitle">Turn a saved opportunity into reviewed, evidence-backed application materials. Nothing is sent to an employer from here.</p>
           </div>
         </div>
@@ -194,10 +194,10 @@
                   <div id="resumeTailoringNotes" class="resume-tailoring-notes"></div>
                   <div id="resumeVersionSections" class="resume-version-sections"></div>
                   <div class="resume-version-actions">
-                    <button class="primary-button" onclick="saveResumeVersion()">Save resume edits</button>
+                    <button class="primary-button" id="saveResumeVersionButton" onclick="saveResumeVersion()">Save resume edits</button>
                     <button class="secondary-button" onclick="downloadResumeExport('docx')">Download DOCX</button>
                     <button class="secondary-button" onclick="downloadResumeExport('pdf')">Download PDF</button>
-                    <button class="quiet-button" onclick="markPrepFlag('resume_version_reviewed',true)">Mark reviewed</button>
+                    <button class="quiet-button" onclick="markResumeReviewed()">Mark reviewed</button>
                   </div>
                   <p id="resumeVersionFeedback" class="inline-feedback" role="status"></p>
                 </div>
@@ -264,8 +264,8 @@
         </div>
       </section>
 
-      <section class="view" id="view-profile">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">04 / YOUR CANDIDATE IDENTITY</p><h1>Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
+      <section class="view" id="view-profile" aria-labelledby="profileTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">04 / YOUR CANDIDATE IDENTITY</p><h1 id="profileTitle">Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
         <div class="profile-layout">
           <section class="profile-main-card">
             <div class="card-heading"><div><span class="section-kicker">CANDIDATE PROFILE</span><h2>Personal & professional details</h2></div><span class="secure-tag">◈ Stored locally</span></div>
@@ -322,8 +322,8 @@
         </section>
       </section>
 
-      <section class="view" id="view-sources">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">05 / DISCOVERY NETWORK</p><h1>Search beyond <span>one source.</span></h1><p class="page-subtitle">Use supported catalogues and open native job-board searches. Each source keeps its own application process.</p></div></div>
+      <section class="view" id="view-sources" aria-labelledby="sourcesTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">05 / DISCOVERY NETWORK</p><h1 id="sourcesTitle">Search beyond <span>one source.</span></h1><p class="page-subtitle">Use supported catalogues and open native job-board searches. Each source keeps its own application process.</p></div></div>
         <div class="source-status-panel"><span class="pulse-dot"></span><div><strong>Connector status</strong><p id="sourceStatus" role="status" aria-live="polite">Checking configured sources…</p></div></div>
         <div class="source-layout">
           <section class="source-card">

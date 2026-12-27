@@ -96,11 +96,11 @@
 </details>
 <button class="secondary" onclick="addJob()">Add opportunity</button>
 <h3>Import jobs from CSV</h3><p class="muted">Required columns: title, company. Optional: location, description, url, source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="muted"></p></div><div class="source-search">
-<h3>Search job sources (optional)</h3>
-<p class="muted">Optional JobSpy adapter. Use only sources where automated access is permitted. LinkedIn, Naukri and Indeed are direct-search links above unless you have written platform authorisation.</p>
+<h3>Advanced: JobSpy source search (optional)</h3>
+<p class="source-warning"><strong>For India-wide job search, use the India-first search panel above.</strong> This separate advanced tool calls JobSpy and is not required for normal use. It returns a configuration error unless JobSpy is installed and every selected source is explicitly enabled in <code>JOBSPY_ALLOWED_SITES</code>. LinkedIn, Naukri and Indeed additionally require written permission from the platform.</p>
 <label>Search keywords<input id="discoverQuery" placeholder="Business Analyst fresher"></label>
 <label>Location<input id="discoverLocation" value="India"></label>
-<label>Enabled JobSpy sources<input id="discoverSites" placeholder="glassdoor, seek"></label>
+<label>Enabled JobSpy source IDs<input id="discoverSites" placeholder="Only sources already enabled in backend/.env"></label>
 <label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label>
 <button class="secondary" onclick="discoverJobSources()">Search selected sources</button>
 <p id="discoverMsg" class="muted"></p>

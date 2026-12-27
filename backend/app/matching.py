@@ -1,18 +1,150 @@
 import re
+from typing import Optional
 
-STOP = {"with", "from", "that", "this", "your", "will", "have", "and", "the",
-        "for", "are", "you", "our", "job", "role", "years", "year", "work"}
+STOP = {
+    "with", "from", "that", "this", "your", "will", "have", "and", "the",
+    "for", "are", "you", "our", "job", "role", "years", "year", "work",
+    "using", "use", "ability", "strong", "good", "excellent", "required",
+    "preferred", "candidate", "responsibilities", "requirements"
+}
+
+SKILL_ALIASES = {
+    "python": ("python",),
+    "sql": ("sql", "mysql", "postgresql", "postgres"),
+    "excel": ("excel", "spreadsheets"),
+    "power bi": ("power bi", "powerbi"),
+    "tableau": ("tableau",),
+    "statistics": ("statistics", "statistical analysis"),
+    "machine learning": ("machine learning", "ml models"),
+    "data visualisation": ("data visualization", "data visualisation", "visualization", "visualisation"),
+    "data analysis": ("data analysis", "data analytics"),
+    "communication": ("communication", "communication skills"),
+    "stakeholder management": ("stakeholder management", "stakeholder communication"),
+    "requirements analysis": ("requirements analysis", "business requirements"),
+    "pandas": ("pandas",),
+    "numpy": ("numpy",),
+    "powerpoint": ("powerpoint", "power point"),
+}
 
 def terms(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-zA-Z][a-zA-Z0-9+#.-]{1,}", (text or "").lower())
-            if w not in STOP}
+    """Return normalised word tokens while dropping common filler words."""
+    return {
+        word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9+#.-]{1,}", (text or "").lower())
+        if word not in STOP
+    }
 
-def score_job(resume_text: str, job_text: str) -> dict:
-    resume = terms(resume_text)
-    job = terms(job_text)
-    if not job:
-        return {"score": 0, "matched_terms": [], "missing_terms": []}
-    matched = sorted(resume & job)
-    missing = sorted(job - resume)
-    score = round(100 * len(matched) / max(1, min(len(job), 30)))
-    return {"score": min(score, 100), "matched_terms": matched[:20], "missing_terms": missing[:20]}
+def _contains_phrase(text: str, phrase: str) -> bool:
+    text = f" {(text or '').lower()} "
+    phrase = phrase.lower()
+    return f" {phrase} " in text or phrase in text
+
+def _detected_skills(text: str) -> set[str]:
+    lowered = (text or "").lower()
+    found = set()
+    for canonical, aliases in SKILL_ALIASES.items():
+        if any(_contains_phrase(lowered, alias) for alias in aliases):
+            found.add(canonical)
+    return found
+
+def _role_score(candidate_roles: str, job_title: str) -> Optional[int]:
+    if not candidate_roles.strip() or not job_title.strip():
+        return None
+    wanted = terms(candidate_roles)
+    actual = terms(job_title)
+    if not wanted or not actual:
+        return None
+    # Measures how much of the requested role wording is represented in the title.
+    return round(100 * len(wanted & actual) / len(wanted))
+
+def _education_score(candidate_education: str, resume_text: str, job_text: str) -> Optional[int]:
+    jd = (job_text or "").lower()
+    candidate = f"{candidate_education} {resume_text}".lower()
+    requires_masters = any(x in jd for x in ("master's degree", "masters degree", "master degree", "postgraduate", "mba required", "msc required"))
+    requires_bachelors = any(x in jd for x in ("bachelor's degree", "bachelors degree", "bachelor degree", "undergraduate degree", "bsc required", "b.com required"))
+    requires_degree = "degree required" in jd or "degree in" in jd
+    if not (requires_masters or requires_bachelors or requires_degree):
+        return None
+    has_masters = any(x in candidate for x in ("master", "mba", "msc", "m.sc", "postgraduate"))
+    has_bachelors = any(x in candidate for x in ("bachelor", "bsc", "b.sc", "b.com", "bcom", "undergraduate", "graduation"))
+    if requires_masters:
+        return 100 if has_masters else 0
+    if requires_bachelors or requires_degree:
+        return 100 if (has_bachelors or has_masters) else 0
+    return None
+
+def _experience_score(resume_text: str, job_text: str) -> Optional[int]:
+    jd = (job_text or "").lower()
+    matches = re.findall(r"(\d+)\s*\+?\s*years?", jd)
+    if not matches:
+        return None
+    required = max(int(value) for value in matches)
+    candidate_years = re.findall(r"(\d+)\s*\+?\s*years?", (resume_text or "").lower())
+    if not candidate_years:
+        return None
+    actual = max(int(value) for value in candidate_years)
+    return 100 if actual >= required else 0
+
+def _location_score(candidate_location: str, job_location: str) -> Optional[int]:
+    candidate = (candidate_location or "").strip().lower()
+    job = (job_location or "").strip().lower()
+    if not candidate or not job or job in {"not specified", "not specified location"}:
+        return None
+    if "remote" in job:
+        return 100
+    return 100 if candidate in job or job in candidate else 0
+
+def score_job(
+    resume_text: str,
+    job_text: str,
+    *,
+    candidate_skills: str = "",
+    candidate_roles: str = "",
+    candidate_education: str = "",
+    candidate_location: str = "",
+    job_title: str = "",
+    job_location: str = "",
+) -> dict:
+    """Calculate a transparent, evidence-based compatibility score.
+
+    Dimensions with insufficient information are omitted and remaining weights
+    are re-normalised. This prevents missing profile data from being silently
+    treated as a mismatch.
+    """
+    resume = f"{resume_text or ''} {candidate_skills or ''}"
+    jd = f"{job_title or ''} {job_text or ''}"
+    candidate_skill_set = _detected_skills(resume)
+    required_skill_set = _detected_skills(jd)
+    matched_skills = sorted(candidate_skill_set & required_skill_set)
+    missing_skills = sorted(required_skill_set - candidate_skill_set)
+
+    if required_skill_set:
+        skill_score = round(100 * len(matched_skills) / len(required_skill_set))
+    else:
+        skill_score = None
+
+    matched_terms = sorted(terms(resume) & terms(jd))
+    missing_terms = sorted(terms(jd) - terms(resume))
+    breakdown = {
+        "skills": {"weight": 40, "score": skill_score, "matched": matched_skills, "missing": missing_skills},
+        "role": {"weight": 30, "score": _role_score(candidate_roles, job_title), "matched": [], "missing": []},
+        "education": {"weight": 15, "score": _education_score(candidate_education, resume_text, jd), "matched": [], "missing": []},
+        "location": {"weight": 10, "score": _location_score(candidate_location, job_location), "matched": [], "missing": []},
+        "experience": {"weight": 5, "score": _experience_score(resume_text, jd), "matched": [], "missing": []},
+    }
+    available = [item for item in breakdown.values() if item["score"] is not None]
+    if not available:
+        overall = 0
+    else:
+        total_weight = sum(item["weight"] for item in available)
+        overall = round(sum(item["score"] * item["weight"] for item in available) / total_weight)
+
+    return {
+        "score": overall,
+        "matched_terms": matched_terms[:25],
+        "missing_terms": missing_terms[:25],
+        "matched_skills": matched_skills,
+        "missing_skills": missing_skills,
+        "breakdown": breakdown,
+        "dimensions_scored": len(available),
+        "notice": "Heuristic compatibility indicator, not a hiring probability. Unavailable dimensions are excluded and remaining weights are normalised."
+    }

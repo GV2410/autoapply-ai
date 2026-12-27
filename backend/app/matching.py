@@ -17,8 +17,8 @@ STOP = {
 
 # A title or a list of a few keywords is not enough to produce a percentage.
 # Return an explicit insufficient-data state instead of manufacturing a score.
-MIN_JOB_DESCRIPTION_CHARS = 45
-MIN_JOB_DESCRIPTION_WORDS = 7
+MIN_JOB_DESCRIPTION_CHARS = 20
+MIN_JOB_DESCRIPTION_WORDS = 4
 
 
 def terms(text: str) -> set[str]:

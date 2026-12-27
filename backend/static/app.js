@@ -56,8 +56,14 @@ function showView(name) {
   $("topbarSection").textContent = labels[name] || "Workspace";
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "pipeline") loadApplications();
-  if (name === "preparation") loadPreparationList(preparationApplicationId);
-  if (name === "profile") loadProfile();
+  if (name === "preparation") {
+    loadPreparationList(preparationApplicationId);
+    loadLocalWriterStatus();
+  }
+  if (name === "profile") {
+    loadProfile();
+    loadCandidateStories();
+  }
   if (name === "discover") loadJobs();
   if (name === "sources") loadSourceStatus();
 }
@@ -82,7 +88,9 @@ function profilePayload() {
     degree_level: val("degree_level"),
     discipline: val("discipline"),
     cgpa: optionalNumber("cgpa"),
-    cgpa_scale: optionalNumber("cgpa_scale")
+    cgpa_scale: optionalNumber("cgpa_scale"),
+    voice_preference: val("voice_preference") || "natural",
+    voice_sample: val("voice_sample")
   };
 }
 
@@ -111,7 +119,8 @@ async function loadProfile() {
       skills: "skills", education: "education", graduation_year: "graduation_year",
       phone: "phone", linkedin_url: "linkedin_url", github_url: "github_url",
       portfolio_url: "portfolio_url", degree_level: "degree_level",
-      discipline: "discipline", cgpa: "cgpa", cgpa_scale: "cgpa_scale"
+      discipline: "discipline", cgpa: "cgpa", cgpa_scale: "cgpa_scale",
+      voice_preference: "voice_preference", voice_sample: "voice_sample"
     };
     for (const [id, key] of Object.entries(fields)) {
       const input = $(id);
@@ -182,25 +191,22 @@ async function searchIndiaJobs(offset = 0) {
     query,
     country_code: "IN",
     city: val("indiaSearchCity"),
-    category: val("indiaSearchCategory"),
     seniority: freshersMode ? "intern,junior" : "",
     employment_type: val("indiaSearchEmployment"),
     work_mode: val("indiaSearchWorkMode"),
     posted_within_days: freshnessDays,
-    open_within_days: freshnessDays,
     experience_years_max: freshersMode ? Number(val("indiaSearchExperience") || 2) : null,
     include_unspecified_seniority: freshersMode,
     include_unspecified_experience: freshersMode,
-    source_type: "",
-    limit: 50,
+    limit: 30,
     offset: Math.max(0, Number(offset) || 0)
   };
   lastSearchPayload = payload;
   setSearchButtonBusy(true);
-  message.textContent = "Searching India listings and checking duplicate records…";
+  message.textContent = "Searching India job sources in parallel…";
   message.className = "inline-feedback";
   try {
-    const result = await api("/api/jobs/discover/freehire", {
+    const result = await api("/api/jobs/discover/india", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -208,22 +214,28 @@ async function searchIndiaJobs(offset = 0) {
     indiaSearchOffset = payload.offset;
     $("q").value = query;
     $("locFilter").value = payload.city;
-    const total = Number.isInteger(result.meta?.total) ? result.meta.total.toLocaleString() : null;
-    let summary = result.found + " listings returned · " + result.added + " new · " + result.skipped + " already in your workspace";
-    if (total) summary += " · " + total + " catalogue matches";
-    if (result.meta?.ignored_params?.length) {
-      summary += " · Provider ignored: " + result.meta.ignored_params.map(item => item.param || item).join(", ");
-    }
+    const sourceSummary = Object.entries(result.sources || {}).map(([name, item]) => {
+      if (item.status === "success") {
+        return name + ": " + item.found + " found, " + item.added + " new";
+      }
+      if (item.status === "error") return name + ": unavailable";
+      if (item.status === "filtered") return name + ": filtered";
+      return name + ": not configured";
+    });
+    const summary = result.found + " listings returned · " + result.added +
+      " new · " + result.skipped + " duplicates. " + sourceSummary.join(" | ");
     message.textContent = summary;
-    message.className = "inline-feedback success";
-    $("searchSummary").textContent = "Showing saved workspace records for “" + query + "”" +
-      (payload.city ? " in " + payload.city : " across India") + ". Open the original source before applying.";
-    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 50) + 1);
+    const successes = Object.values(result.sources || {}).filter(item => item.status === "success").length;
+    message.className = successes ? "inline-feedback success" : "inline-feedback error";
+    $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
+      (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
+      ". Sources are checked independently; open the original employer listing before applying.";
+    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 30) + 1);
     $("indiaPrev").disabled = indiaSearchOffset === 0;
     $("indiaNext").disabled = result.page?.has_more === false || result.found === 0;
     await loadJobs();
     await refreshStats();
-    toast(result.added ? result.added + " new opportunities added." : "Search complete. Existing matches are shown below.");
+    toast(result.added ? result.added + " new opportunities added from " + successes + " sources." : "Source search complete. No new unique listings were added.");
   } catch (error) {
     message.textContent = error.message;
     message.className = "inline-feedback error";

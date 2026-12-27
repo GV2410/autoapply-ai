@@ -27,6 +27,10 @@ _CANDIDATE_ADDITIVE_COLUMNS = {
     "voice_sample": "TEXT NOT NULL DEFAULT ''",
 }
 
+_PREPARATION_ADDITIVE_COLUMNS = {
+    "writing_method": "VARCHAR(32) NOT NULL DEFAULT 'fact_based'",
+}
+
 _JOB_ADDITIVE_COLUMNS = {
     "source_type": "VARCHAR(40) NOT NULL DEFAULT ''",
     "source_url": "TEXT NOT NULL DEFAULT ''",
@@ -60,6 +64,7 @@ def init_db():
     migrations = {
         "candidates": _CANDIDATE_ADDITIVE_COLUMNS,
         "jobs": _JOB_ADDITIVE_COLUMNS,
+        "application_preparations": _PREPARATION_ADDITIVE_COLUMNS,
     }
     with engine.begin() as connection:
         for table_name, definitions in migrations.items():

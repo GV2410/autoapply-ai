@@ -12,6 +12,20 @@ The v0.8 visual system was audited against a 1920×1080 screenshot. The main iss
 
 The full design specification, including audit table, tokens, responsive breakpoints, screen requirements, workflow states, accessibility and definition-of-done checklist, is in [docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md](UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md).
 
+## Product quality and end-to-end UX — v0.13
+
+The app now has a severity-ranked product-wide audit in [PRODUCT_WIDE_UX_AUDIT_V0_13.md](PRODUCT_WIDE_UX_AUDIT_V0_13.md). This milestone addresses:
+- Accurate dashboard metrics independent of the 500-row listing response.
+- Correct pipeline counts with status filtering.
+- One authoritative JavaScript implementation per action.
+- Category filter propagation.
+- Dynamic provider availability, profile-derived search defaults and clearer filter limitations.
+- Pipeline recruiter/follow-up notes and confirmed “Applied” status changes.
+- Save-before-export and save-before-reviewed behaviour for tailored resumes.
+- Larger operational type, labelled mobile navigation, accessible status/focus handling, reduced-motion support and offline system fonts.
+
+CI also runs a real Chromium smoke workflow and responsive overflow checks at desktop, tablet and mobile widths. This is a workflow smoke test, not a substitute for human visual review on the user's Windows/Chrome display.
+
 ## Differentiators worth building
 
 ### 1. Eligibility Passport — P1

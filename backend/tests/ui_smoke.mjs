@@ -84,7 +84,8 @@ try {
 
   page.once("dialog", dialog => dialog.accept());
   await row.locator("select").selectOption("Applied");
-  await page.getByText("Application marked as submitted.", { exact: true }).waitFor();
+  await row.locator(".pipeline-row-feedback").waitFor();
+  assert.equal(await row.locator(".pipeline-row-feedback").textContent(), "Application marked as submitted.");
 
   const summary = await page.request.get(baseUrl + "/api/dashboard/summary");
   assert.equal(summary.status(), 200);

@@ -145,6 +145,79 @@ function updateProfileReadiness(profile) {
   $("profileCompletion").textContent = percent + "%";
 }
 
+async function loadCandidateStories() {
+  const root = $("candidateStories");
+  if (!root) return;
+  try {
+    const stories = await api("/api/candidate/stories");
+    renderCandidateStories(stories);
+  } catch (error) {
+    root.innerHTML = '<div class="prep-placeholder">' + escapeHtml(error.message) + '</div>';
+  }
+}
+
+function renderCandidateStories(stories) {
+  const root = $("candidateStories");
+  if (!root) return;
+  if (!stories.length) {
+    root.innerHTML = '<div class="prep-placeholder"><strong>No stories added yet.</strong><p>Start with one internship or project. A few specific examples work better than a long generic biography.</p></div>';
+    return;
+  }
+  root.innerHTML = stories.map(story => {
+    const skills = (story.skills || []).map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("");
+    return '<article class="candidate-story"><div class="candidate-story-head"><div><span class="story-category">' +
+      escapeHtml(String(story.category || "project").replaceAll("_", " ")) + '</span><h3>' + escapeHtml(story.title) +
+      '</h3></div><button class="story-delete" onclick="deleteCandidateStory(' + story.id + ')" aria-label="Delete ' + escapeHtml(story.title) + '">Remove</button></div>' +
+      '<p><b>Context:</b> ' + escapeHtml(story.situation) + '</p><p><b>Your actions:</b> ' + escapeHtml(story.actions) + '</p>' +
+      (story.result ? '<p><b>Result:</b> ' + escapeHtml(story.result) + '</p>' : '') +
+      (story.learning ? '<p><b>Learning:</b> ' + escapeHtml(story.learning) + '</p>' : '') +
+      (skills ? '<div class="job-tags">' + skills + '</div>' : '') +
+      '</article>';
+  }).join("");
+}
+
+async function saveCandidateStory() {
+  const title = val("storyTitle");
+  const situation = val("storySituation");
+  const actions = val("storyActions");
+  if (title.length < 3 || situation.length < 10 || actions.length < 10) {
+    setFeedback("storySaveMsg", "Add a title, the context and what you personally did.", "error");
+    return;
+  }
+  try {
+    await api("/api/candidate/stories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: val("storyCategory") || "project",
+        title,
+        situation,
+        actions,
+        result: val("storyResult"),
+        learning: val("storyLearning"),
+        skills: commaList("storySkills")
+      })
+    });
+    ["storyTitle", "storySituation", "storyActions", "storyResult", "storyLearning", "storySkills"].forEach(id => { $(id).value = ""; });
+    setFeedback("storySaveMsg", "Story saved locally. It can now support role-specific answers.", "success");
+    await loadCandidateStories();
+    toast("Experience story added.");
+  } catch (error) {
+    setFeedback("storySaveMsg", error.message, "error");
+  }
+}
+
+async function deleteCandidateStory(storyId) {
+  if (!window.confirm("Remove this story from your private Story Bank?")) return;
+  try {
+    await api("/api/candidate/stories/" + storyId, { method: "DELETE" });
+    await loadCandidateStories();
+    toast("Story removed.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
 async function uploadResume() {
   const file = $("resume")?.files?.[0];
   if (!file) {

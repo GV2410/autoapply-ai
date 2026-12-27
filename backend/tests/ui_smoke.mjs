@@ -111,6 +111,8 @@ try {
     const message = document.querySelector("#batchAutomationFeedback");
     return message && message.textContent.includes("1 selected job(s) saved or reused");
   }, null, { timeout: 10000 });
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: artifactDir + "/sources-batch-desktop.png", fullPage: true });
   const afterBatch = await page.request.get(baseUrl + "/api/applications");
   assert.equal((await afterBatch.json()).length, 1, "Batch commit should reuse an existing application, not duplicate it");
   const preparationAfterBatch = await page.request.get(baseUrl + "/api/applications/1/preparation");
@@ -131,8 +133,12 @@ try {
     for (const responsiveView of ["pipeline", "sources"]) {
       await page.locator(".nav-link[data-view='" + responsiveView + "']").click();
       await page.locator("#view-" + responsiveView + ".active").waitFor();
+      await page.waitForTimeout(350);
       if (viewport.width === 390 && responsiveView === "pipeline") {
         await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
+      }
+      if (viewport.width === 390 && responsiveView === "sources") {
+        await page.screenshot({ path: artifactDir + "/sources-batch-mobile.png", fullPage: true });
       }
       const dimensions = await page.evaluate(() => {
       const overflows = [...document.querySelectorAll("body *")].map(element => {

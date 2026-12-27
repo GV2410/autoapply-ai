@@ -303,8 +303,7 @@ async function searchIndiaJobs(offset = 0) {
     $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
       (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
       ". Sources are checked independently; open the original employer listing before applying.";
-    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 20) + 1);
-    $("indiaPrev").disabled = indiaSearchOffset === 0;
+    $("pageLabel").textContent = "Source batch " + (Math.floor(indiaSearchOffset / 20) + 1);
     $("indiaNext").disabled = result.page?.has_more === false;
     await loadJobs();
     await refreshStats();

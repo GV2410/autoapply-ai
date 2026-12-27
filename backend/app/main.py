@@ -19,15 +19,30 @@ from .matching import score_job
 from .eligibility import evaluate_eligibility
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.6.0")
+app = FastAPI(title="AutoApply AI", version="0.7.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     country_code: str = Field(default="IN", min_length=2, max_length=2)
-    category: str = Field(default="", max_length=50)
-    seniority: str = Field(default="", max_length=50)
-    employment_type: str = Field(default="", max_length=50)
+    city: str = Field(default="", max_length=80)
+    category: str = Field(default="", max_length=100)
+    seniority: str = Field(default="intern,junior", max_length=80)
+    employment_type: str = Field(default="full_time,internship", max_length=80)
+    work_mode: str = Field(default="", max_length=20)
+    posted_within_days: int | None = Field(default=30, ge=1, le=365)
+    experience_years_max: int | None = Field(default=1, ge=0, le=20)
+    include_unspecified_seniority: bool = True
+    include_unspecified_experience: bool = True
+    source_type: str = Field(default="", max_length=30)
+    limit: int = Field(default=50, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=9900)
+
+
+class GoogleJobsDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    location: str = Field(default="India", max_length=120)
     limit: int = Field(default=20, ge=1, le=50)
+
 
 class JobDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -54,7 +69,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.6.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.7.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -180,11 +195,23 @@ async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(ge
 @app.post("/api/jobs/discover/freehire")
 def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depends(get_db)):
     from .job_sources.freehire_provider import FreehireConfigurationError, search_freehire
+
     try:
         found, meta = search_freehire(
-            query=payload.query, country_code=payload.country_code,
-            category=payload.category, seniority=payload.seniority,
-            employment_type=payload.employment_type, limit=payload.limit,
+            query=payload.query,
+            country_code=payload.country_code,
+            city=payload.city,
+            category=payload.category,
+            seniority=payload.seniority,
+            employment_type=payload.employment_type,
+            work_mode=payload.work_mode,
+            posted_within_days=payload.posted_within_days,
+            experience_years_max=payload.experience_years_max,
+            include_unspecified_seniority=payload.include_unspecified_seniority,
+            include_unspecified_experience=payload.include_unspecified_experience,
+            source_type=payload.source_type,
+            limit=payload.limit,
+            offset=payload.offset,
         )
     except FreehireConfigurationError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -193,18 +220,87 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
 
     added, skipped = 0, 0
     for item in found:
-        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
+        duplicate = None
+        if item.get("external_id"):
+            duplicate = db.query(Job).filter(Job.external_id == item["external_id"]).first()
+        if not duplicate and item.get("url"):
+            duplicate = db.query(Job).filter(Job.url == item["url"]).first()
         if not duplicate:
             duplicate = db.query(Job).filter(
-                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
+                Job.title == item["title"],
+                Job.company == item["company"],
+                Job.location == item["location"],
             ).first()
         if duplicate:
             skipped += 1
             continue
         db.add(Job(**item))
         added += 1
+
     db.commit()
-    return {"found": len(found), "added": added, "skipped": skipped, "meta": meta}
+    return {
+        "provider": "Freehire",
+        "country": payload.country_code.upper(),
+        "city": payload.city or None,
+        "found": len(found),
+        "added": added,
+        "skipped": skipped,
+        "meta": meta,
+        "page": {
+            "limit": payload.limit,
+            "offset": payload.offset,
+            "total": meta.get("total"),
+            "has_more": (
+                payload.offset + payload.limit < meta.get("total", 0)
+                if isinstance(meta.get("total"), int) else len(found) == payload.limit
+            ),
+        },
+    }
+
+
+@app.post("/api/jobs/discover/google")
+def discover_google_jobs(payload: GoogleJobsDiscoveryIn, db: Session = Depends(get_db)):
+    from .job_sources.google_jobs_provider import GoogleJobsConfigurationError, search_google_jobs
+
+    try:
+        found, meta = search_google_jobs(
+            query=payload.query,
+            location=payload.location,
+            limit=payload.limit,
+        )
+    except GoogleJobsConfigurationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = None
+        if item.get("external_id"):
+            duplicate = db.query(Job).filter(Job.external_id == item["external_id"]).first()
+        if not duplicate and item.get("url"):
+            duplicate = db.query(Job).filter(Job.url == item["url"]).first()
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"],
+                Job.company == item["company"],
+                Job.location == item["location"],
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+
+    db.commit()
+    return {
+        "provider": "Google Jobs via SerpApi",
+        "found": len(found),
+        "added": added,
+        "skipped": skipped,
+        "meta": meta,
+    }
+
 
 @app.post("/api/jobs/discover")
 def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)):
@@ -241,6 +337,7 @@ def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)
 def list_job_source_status():
     """Expose configuration state without revealing API keys or secrets."""
     from .job_sources.freehire_provider import freehire_enabled
+    from .job_sources.google_jobs_provider import google_jobs_enabled
     from .job_sources.jobspy_provider import configured_sites
 
     personal_mode = os.getenv("FREEHIRE_PERSONAL_MODE", "false").strip().lower() == "true"
@@ -253,6 +350,7 @@ def list_job_source_status():
     return {
         "company_board_apis": ["Greenhouse", "Lever", "Ashby"],
         "direct_platform_search": ["LinkedIn", "Naukri", "Indeed"],
+        "google_jobs": {"enabled": google_jobs_enabled(), "provider": "SerpApi"},
         "freehire": {
             "enabled": freehire_enabled(),
             "mode": "personal_noncommercial" if personal_mode else ("api_plan" if os.getenv("FREEHIRE_API_KEY", "").strip() else "disabled"),

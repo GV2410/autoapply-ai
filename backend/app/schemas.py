@@ -56,6 +56,6 @@ class DemoSubmissionIn(BaseModel):
     @classmethod
     def validate_email(cls, value):
         normalized = value.lower()
-        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", normalized):
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
             raise ValueError("Enter a valid email address.")
         return normalized

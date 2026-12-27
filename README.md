@@ -47,7 +47,9 @@ python seed.py
 
 ## Safely test the Chrome extension
 
-After starting the backend, open http://127.0.0.1:8000/test-application. This local mock form includes common candidate fields plus password, file, checkbox and pre-filled fields that the extension should leave alone. Use Preview, uncheck a field, fill selected fields, and test Undo. The demo form blocks submission and does not send data anywhere.
+After starting the backend, open http://127.0.0.1:8000/test-application. This local mock form includes common candidate fields plus password, file, checkbox and pre-filled fields that the extension should leave alone. Use Preview, uncheck a field, fill selected fields, and test Undo. The demo form saves an allowlisted set of text fields to the local SQLite database and displays a confirmation ID. It does not contact an employer or submit a real application; password, file, checkbox and pre-filled company fields are excluded.
+
+Local test records appear in the dashboard under **Local demo submissions**, separately from the real application tracker. The simulator API accepts loopback requests only.
 
 ## Chrome extension: previewed form assistance
 

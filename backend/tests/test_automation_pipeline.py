@@ -385,6 +385,10 @@ def test_quick_prep_without_resume_still_creates_drafts_and_preserves_status(cli
     assert result["preparation_ready"] is True
     assert result["resume_version_id"] is None
     assert "Upload a selectable-text resume" in result["resume_notice"]
+    preparation = client.get(f"/api/applications/{result['application_id']}/preparation").json()
+    assert "work described in my CV" not in preparation["cover_letter_draft"]
+    assert "uploaded CV may contain" not in str(preparation["application_answers"])
+    assert "No CV was uploaded" in preparation["notice"]
 
 
 def test_match_endpoint_returns_na_for_job_with_no_description(client_and_session):

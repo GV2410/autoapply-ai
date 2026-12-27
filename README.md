@@ -18,9 +18,18 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+copy .env.example .env
+uvicorn app.main:app --reload --env-file .env
 ```
 Open http://127.0.0.1:8000 and API docs at http://127.0.0.1:8000/docs.
+
+Optional JobSpy discovery integration (install only when needed):
+```powershell
+pip install -r requirements-jobspy.txt
+# Edit .env and explicitly allow only job sources whose terms and access methods you have reviewed:
+# JOBSPY_ALLOWED_SITES=naukri
+```
+The JobSpy adapter is disabled by default. It does not configure proxies or bypass logins, CAPTCHAs or access controls.
 
 For demo records:
 ```powershell

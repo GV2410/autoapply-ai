@@ -74,7 +74,6 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="batchExternalAiConsent"',
         'id="batchGoogleResumeDoc"',
         'id="integrationStatusRows"',
-        'id="integrationStatusRows"',
     ]
     for marker in required_html:
         if marker.endswith('application-notes-'):

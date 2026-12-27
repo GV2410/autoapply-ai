@@ -239,8 +239,10 @@ def run_batch_review(payload: BatchReviewIn, db: Session = Depends(get_db)):
             selected = [job for job in selected if job.id not in tracked]
         selected = selected[:payload.max_items]
 
+    selected = [job for job in selected if not _himalayas_expired(job)]
+
     if not selected:
-        raise HTTPException(400, "No jobs matched this selection. Discover or import jobs first.")
+        raise HTTPException(400, "No active jobs matched this selection. Discover or import current jobs first.")
 
     record = execute_review(
         jobs=selected,

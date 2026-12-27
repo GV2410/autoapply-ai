@@ -205,6 +205,15 @@ class ResumeSectionUpdate(BaseModel):
     def clean_resume_heading(cls, value):
         return value.strip()
 
+    @field_validator("paragraphs")
+    @classmethod
+    def bound_resume_paragraphs(cls, values):
+        if any(len(value) > 4000 for value in values):
+            raise ValueError("Each resume paragraph must be 4,000 characters or fewer.")
+        if sum(len(value) for value in values) > 24000:
+            raise ValueError("A resume section cannot exceed 24,000 characters.")
+        return values
+
 
 class ResumeVersionUpdate(BaseModel):
     header: dict[str, str] | None = None

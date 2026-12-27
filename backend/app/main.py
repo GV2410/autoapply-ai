@@ -23,7 +23,7 @@ from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.12.0")
+app = FastAPI(title="AutoApply AI", version="0.13.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -72,9 +72,61 @@ def test_application_form():
     """Serve a local-only mock form for testing the Chrome extension safely."""
     return (STATIC / "test-application.html").read_text(encoding="utf-8")
 
+@app.get("/api/dashboard/summary")
+def dashboard_summary(db: Session = Depends(get_db)):
+    """Return exact workspace counters without relying on the 500-row jobs list."""
+    now = datetime.utcnow()
+    visible_jobs = [
+        job for job in db.query(Job).all()
+        if not _himalayas_listing_expired(job, now)
+    ]
+    applications = db.query(Application).all()
+    candidate = db.query(Candidate).first()
+
+    status_counts = {
+        "Saved": 0,
+        "Applied": 0,
+        "Assessment": 0,
+        "Interview": 0,
+        "Offer": 0,
+        "Rejected": 0,
+        "Withdrawn": 0,
+    }
+    for application in applications:
+        status_counts[application.status] = status_counts.get(application.status, 0) + 1
+
+    profile_fields = [
+        "full_name", "email", "location", "target_roles", "skills",
+        "education", "graduation_year", "degree_level", "discipline",
+    ]
+    completed = sum(
+        1 for field in profile_fields
+        if candidate and str(getattr(candidate, field, "") or "").strip()
+    )
+    tracked_job_ids = sorted({application.job_id for application in applications})
+
+    return {
+        "jobs_in_workspace": len(visible_jobs),
+        "saved_opportunities": status_counts.get("Saved", 0),
+        "active_applications": sum(
+            status_counts.get(status, 0)
+            for status in ("Applied", "Assessment", "Interview", "Offer")
+        ),
+        "total_pipeline_entries": len(applications),
+        "pipeline_status_counts": status_counts,
+        "tracked_job_ids": tracked_job_ids,
+        "profile_completeness": {
+            "completed": completed,
+            "total": len(profile_fields),
+            "percentage": round(completed / len(profile_fields) * 100),
+            "resume_uploaded": bool(candidate and (candidate.resume_text or "").strip()),
+        },
+    }
+
+
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.12.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.13.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -396,6 +448,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
                 query=query,
                 country_code=payload.country_code,
                 city=city,
+                category=payload.category,
                 seniority=payload.seniority,
                 employment_type=payload.employment_type,
                 work_mode=payload.work_mode,

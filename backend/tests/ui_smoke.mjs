@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+
+const baseUrl = process.env.AUTOAPPLY_BASE_URL || "http://127.0.0.1:8000";
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const pageErrors = [];
+page.on("pageerror", error => pageErrors.push(error.message));
+
+try {
+  const health = await page.request.get(baseUrl + "/api/health");
+  assert.equal(health.status(), 200, "API health route should respond");
+
+  const profile = await page.request.put(baseUrl + "/api/candidate", {
+    data: {
+      full_name: "AutoApply UI Test",
+      email: "ui-test@example.com",
+      location: "Ahmedabad",
+      target_roles: "Business Analyst",
+      education: "BSc Data Science",
+      graduation_year: "2027",
+      skills: "SQL, Excel",
+    },
+  });
+  assert.equal(profile.status(), 200, "Candidate profile should save");
+
+  const job = await page.request.post(baseUrl + "/api/jobs", {
+    data: {
+      title: "Graduate Business Analyst — UI test",
+      company: "Example India",
+      location: "Ahmedabad",
+      description: "Entry-level role involving SQL, Excel and business reporting.",
+      url: "https://careers.example.com/graduate-business-analyst",
+      source: "UI smoke test",
+      skills: ["SQL", "Excel"],
+    },
+  });
+  assert.equal(job.status(), 200, "A test opportunity should be created");
+
+  const response = await page.goto(baseUrl, { waitUntil: "networkidle" });
+  assert.equal(response?.status(), 200, "Dashboard should load");
+  await page.locator("#indiaSearchQuery").waitFor();
+  const artifactDir = process.env.UI_ARTIFACT_DIR || "/tmp/autoapply-ui";
+  await mkdir(artifactDir, { recursive: true });
+  await page.screenshot({ path: artifactDir + "/discover-desktop.png", fullPage: true });
+
+  // Navigation must work from every visible destination.
+  for (const view of ["pipeline", "preparation", "profile", "sources", "discover"]) {
+    await page.locator(".nav-link[data-view='" + view + "']").click();
+    await page.locator("#view-" + view + ".active").waitFor();
+  }
+
+  // A saved workspace listing should render with the expected primary action.
+  await page.locator("#jobs .job-card").first().waitFor();
+  await page.waitForTimeout(300);
+  assert.match(await page.locator("#jobs").innerText(), /Graduate Business Analyst/);
+
+  // Reviewing should produce a readable decision card even without an uploaded CV.
+  await page.locator("#jobs .job-card").first().getByRole("button", { name: /Review role/ }).click();
+  await page.locator("#jobs .job-card .review-card").waitFor();
+
+  // Preparing an opportunity should create/reuse its application and open Preparation Studio.
+  await page.locator("#jobs .job-card").first().getByRole("button", { name: /Prepare application/ }).click();
+  await page.locator("#view-preparation.active").waitFor();
+  await page.locator("#prepApplicationSelect").waitFor();
+  await page.locator("#prepWorkspace").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#prepEmpty").isHidden(), true, "Preparation empty state should hide once an opportunity is selected");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: artifactDir + "/preparation-desktop.png", fullPage: true });
+
+  // Pipeline notes must persist and status changes must go through the confirmation dialog.
+  await page.locator(".nav-link[data-view='pipeline']").click();
+  const row = page.locator("#apps .pipeline-item").first();
+  await row.waitFor();
+  const note = "UI smoke test — follow up with recruiter next Tuesday.";
+  await row.locator("details.pipeline-notes summary").click();
+  await row.locator("textarea[id^='application-notes-']").fill(note);
+  await row.getByRole("button", { name: "Save note" }).click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#apps .pipeline-note-status");
+    return status && status.textContent === "Saved";
+  }, null, { timeout: 10000 });
+
+  page.once("dialog", dialog => dialog.accept());
+  await row.locator("select").selectOption("Applied");
+  await row.locator(".pipeline-row-feedback").waitFor();
+  assert.equal(await row.locator(".pipeline-row-feedback").textContent(), "Application marked as submitted.");
+
+  const summary = await page.request.get(baseUrl + "/api/dashboard/summary");
+  assert.equal(summary.status(), 200);
+  const summaryData = await summary.json();
+  assert.equal(summaryData.saved_opportunities, 0);
+  assert.equal(summaryData.active_applications, 1);
+  const pipelineReload = await page.request.get(baseUrl + "/api/applications");
+  const pipelineRows = await pipelineReload.json();
+  assert.equal(pipelineRows[0].notes, note, "Pipeline note should survive a status change");
+
+  // Verify visible layout at representative desktop, tablet and mobile widths.
+  const viewports = [
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 768 },
+    { width: 1024, height: 768 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 320, height: 700 },
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.locator(".nav-link[data-view='pipeline']").click();
+    await page.locator("#view-pipeline.active").waitFor();
+    if (viewport.width === 390) {
+      await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
+    }
+    const dimensions = await page.evaluate(() => {
+      const overflows = [...document.querySelectorAll("body *")].map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          id: element.id || "",
+          className: typeof element.className === "string" ? element.className : "",
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+        };
+      }).filter(item =>
+        item.right > window.innerWidth + 1 ||
+        (item.scrollWidth > item.clientWidth + 1 && item.clientWidth > 0)
+      ).slice(0, 30);
+      return {
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        overflows,
+      };
+    });
+    assert.ok(
+      dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
+      "Horizontal overflow at " + viewport.width + "px: " + JSON.stringify(dimensions),
+    );
+  }
+
+  assert.deepEqual(pageErrors, [], "Browser runtime errors: " + pageErrors.join("; "));
+  console.log("PASS: dashboard navigation, review, preparation, pipeline notes/status, exact metrics and six responsive widths.");
+} finally {
+  await browser.close();
+}

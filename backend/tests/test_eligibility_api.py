@@ -771,3 +771,114 @@ def test_india_search_uses_provider_page_sizes_consistently(client, monkeypatch)
     assert captured["limit"] == 20
     assert captured["page"] == 2
     assert response.json()["page"]["has_more"] is True
+
+
+
+def test_dashboard_summary_returns_exact_counts_and_profile_completeness(client):
+    client.put(
+        "/api/candidate",
+        json={
+            "full_name": "Example Candidate",
+            "email": "candidate@example.com",
+            "location": "Ahmedabad",
+            "target_roles": "Business Analyst",
+            "skills": "SQL, Excel",
+            "education": "BSc Data Science",
+            "graduation_year": "2027",
+            "degree_level": "Undergraduate",
+            "discipline": "Data Science",
+        },
+    )
+    active_job = client.post(
+        "/api/jobs",
+        json={"title": "Analyst", "company": "Example", "location": "Ahmedabad"},
+    ).json()
+    expired_job = client.post(
+        "/api/jobs",
+        json={
+            "title": "Expired remote job",
+            "company": "Remote Example",
+            "location": "Remote · India eligible",
+            "url": "https://employer.example/expired",
+            "source": "Himalayas",
+            "application_deadline": "2026-01-01T00:00:00+00:00",
+        },
+    ).json()
+
+    client.post("/api/applications", json={"job_id": active_job["id"], "status": "Saved"})
+    client.post("/api/applications", json={"job_id": expired_job["id"], "status": "Applied"})
+
+    summary = client.get("/api/dashboard/summary")
+    assert summary.status_code == 200
+    data = summary.json()
+    assert data["jobs_in_workspace"] == 1
+    assert data["saved_opportunities"] == 1
+    assert data["active_applications"] == 1
+    assert data["total_pipeline_entries"] == 2
+    assert data["profile_completeness"]["percentage"] == 100
+    assert set(data["tracked_job_ids"]) == {active_job["id"], expired_job["id"]}
+    assert data["pipeline_status_counts"]["Applied"] == 1
+
+
+
+def test_india_search_passes_role_family_to_freehire_provider(client, monkeypatch):
+    from app.job_sources import adzuna_provider, freehire_provider, google_jobs_provider, himalayas_provider
+
+    monkeypatch.setattr(freehire_provider, "freehire_enabled", lambda: True)
+    monkeypatch.setattr(adzuna_provider, "adzuna_enabled", lambda: False)
+    monkeypatch.setattr(google_jobs_provider, "google_jobs_enabled", lambda: False)
+    captured = {}
+
+    def fake_freehire(**kwargs):
+        captured.update(kwargs)
+        return [], {"total": 0}
+
+    monkeypatch.setattr(freehire_provider, "search_freehire", fake_freehire)
+    monkeypatch.setattr(
+        himalayas_provider,
+        "search_himalayas",
+        lambda **kwargs: ([], {"page": kwargs["page"], "page_has_results": False}),
+    )
+
+    response = client.post(
+        "/api/jobs/discover/india",
+        json={
+            "query": "Business Analyst",
+            "category": "business_analysis",
+            "limit": 20,
+        },
+    )
+    assert response.status_code == 200
+    assert captured["category"] == "business_analysis"
+
+
+
+def test_application_notes_and_status_are_saved_through_pipeline_api(client):
+    job = client.post(
+        "/api/jobs",
+        json={"title": "Business Analyst", "company": "Example India"},
+    ).json()
+    application = client.post(
+        "/api/applications",
+        json={"job_id": job["id"], "status": "Saved"},
+    ).json()
+
+    note_text = "Recruiter screen: confirm interview availability next Tuesday."
+    note_response = client.patch(
+        f"/api/applications/{application['id']}",
+        json={"notes": note_text},
+    )
+    assert note_response.status_code == 200
+    assert note_response.json()["notes"] == note_text
+
+    status_response = client.patch(
+        f"/api/applications/{application['id']}",
+        json={"status": "Applied"},
+    )
+    assert status_response.status_code == 200
+    assert status_response.json()["status"] == "Applied"
+    assert status_response.json()["notes"] == note_text
+
+    reloaded = client.get("/api/applications").json()[0]
+    assert reloaded["notes"] == note_text
+    assert reloaded["status"] == "Applied"

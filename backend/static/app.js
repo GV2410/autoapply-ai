@@ -6,7 +6,10 @@ const api = async (path, options = {}) => {
     const detail = Array.isArray(data.detail)
       ? data.detail.map(item => item.msg || "Invalid input").join("; ")
       : data.detail;
-    throw new Error(detail || "The request could not be completed.");
+    const error = new Error(detail || "The request could not be completed.");
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   return data;
 };
@@ -45,8 +48,17 @@ function setFeedback(id, message, type = "") {
 }
 
 function showView(name) {
-  document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
-  document.querySelectorAll(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  document.querySelectorAll(".view").forEach(view => {
+    const active = view.id === "view-" + name;
+    view.classList.toggle("active", active);
+    view.setAttribute("aria-hidden", String(!active));
+  });
+  document.querySelectorAll(".nav-link").forEach(button => {
+    const active = button.dataset.view === name;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   const labels = {
     discover: "Discover jobs",
     pipeline: "Application pipeline",
@@ -55,7 +67,8 @@ function showView(name) {
     sources: "Sources & tools"
   };
   $("topbarSection").textContent = labels[name] || "Workspace";
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   if (name === "pipeline") loadApplications();
   if (name === "preparation") {
     loadPreparationList(preparationApplicationId);
@@ -71,6 +84,13 @@ function showView(name) {
 
 document.querySelectorAll(".nav-link").forEach(button => {
   button.addEventListener("click", () => showView(button.dataset.view));
+});
+
+$("indiaSearchQuery")?.addEventListener("input", event => {
+  event.currentTarget.dataset.userEdited = "true";
+});
+$("indiaSearchCity")?.addEventListener("change", event => {
+  event.currentTarget.dataset.userEdited = "true";
 });
 
 function profilePayload() {
@@ -130,6 +150,20 @@ async function loadProfile() {
     const initial = (profile.full_name || "G").trim().charAt(0).toUpperCase();
     $("avatarInitial").textContent = initial || "G";
     updateProfileReadiness(profile);
+
+    // Use candidate preferences as a starting point without overriding fields
+    // the candidate has already edited during this browser session.
+    const searchRole = $("indiaSearchQuery");
+    if (searchRole && !searchRole.dataset.userEdited && profile.target_roles) {
+      const preferredRole = String(profile.target_roles).split(/[,;\n]/).map(item => item.trim()).find(Boolean);
+      if (preferredRole) searchRole.value = preferredRole;
+    }
+    const searchCity = $("indiaSearchCity");
+    if (searchCity && !searchCity.dataset.userEdited && profile.location) {
+      const preferredCity = String(profile.location).split(",")[0].trim().toLowerCase();
+      const option = [...searchCity.options].find(item => item.value.trim().toLowerCase() === preferredCity || item.text.trim().toLowerCase() === preferredCity);
+      if (option) searchCity.value = option.value;
+    }
   } catch (error) {
     console.warn("Could not load candidate profile:", error.message);
   }
@@ -245,9 +279,28 @@ function setSearchButtonBusy(busy) {
   const button = $("searchButton");
   if (!button) return;
   button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
   button.innerHTML = busy
     ? '<span class="button-spinner"></span><span>Searching…</span>'
     : '<span>Search jobs</span><span class="button-arrow">↗</span>';
+}
+
+function resetDiscoveryFilters() {
+  const defaults = {
+    indiaSearchCity: "",
+    indiaSearchCategory: "",
+    indiaSearchEmployment: "full_time,internship",
+    indiaSearchWorkMode: "",
+    indiaSearchPosted: "30",
+    indiaSearchExperience: "2"
+  };
+  for (const [id, value] of Object.entries(defaults)) {
+    const control = $(id);
+    if (control) control.value = value;
+  }
+  if ($("freshersMode")) $("freshersMode").checked = true;
+  if ($("indiaSearchCity")) delete $("indiaSearchCity").dataset.userEdited;
+  searchIndiaJobs(0);
 }
 
 async function searchIndiaJobs(offset = 0) {
@@ -265,6 +318,7 @@ async function searchIndiaJobs(offset = 0) {
     query,
     country_code: "IN",
     city: val("indiaSearchCity"),
+    category: val("indiaSearchCategory"),
     seniority: freshersMode ? "intern,junior" : "",
     employment_type: val("indiaSearchEmployment"),
     work_mode: val("indiaSearchWorkMode"),
@@ -298,8 +352,10 @@ async function searchIndiaJobs(offset = 0) {
     });
     const summary = result.found + " listings returned · " + result.added +
       " new · " + result.skipped + " duplicates. " + sourceSummary.join(" | ");
-    message.textContent = summary;
     const successes = Object.values(result.sources || {}).filter(item => item.status === "success").length;
+    message.textContent = successes
+      ? summary
+      : summary + " No provider completed this search. Open Sources & tools to configure a catalogue or check the provider status.";
     message.className = successes ? "inline-feedback success" : "inline-feedback error";
     $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
       (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
@@ -321,17 +377,20 @@ async function searchIndiaJobs(offset = 0) {
 async function loadJobs() {
   const root = $("jobs");
   if (!root) return;
-  root.innerHTML = '<div class="empty-state"><span class="empty-icon">◌</span><h3>Loading opportunities…</h3></div>';
+  root.setAttribute("aria-busy", "true");
+  root.innerHTML = '<div class="job-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>';
   try {
     const params = new URLSearchParams({ q: val("q"), location: val("locFilter") });
     const jobs = await api("/api/jobs?" + params.toString());
     renderJobs(jobs);
     $("resultCount").textContent = jobs.length.toLocaleString();
     if (jobs.length >= 500) {
-      $("searchSummary").textContent = "Showing the latest 500 matching records. Refine your search to narrow the list.";
+      $("searchSummary").textContent = "Showing up to 500 matching workspace records. Use source search and its next-batch control to discover more.";
     }
   } catch (error) {
-    root.innerHTML = '<div class="empty-state"><h3>Could not load jobs</h3><p>' + escapeHtml(error.message) + '</p></div>';
+    root.innerHTML = '<div class="empty-state" role="alert"><h3>Could not load opportunities</h3><p>' + escapeHtml(error.message) + '</p><button class="secondary-button" onclick="loadJobs()">Try again</button></div>';
+  } finally {
+    root.setAttribute("aria-busy", "false");
   }
 }
 
@@ -374,7 +433,7 @@ function postedLabel(value, source = "") {
 function renderJobs(jobs) {
   const root = $("jobs");
   if (!jobs.length) {
-    root.innerHTML = '<div class="empty-state"><span class="empty-icon">⌕</span><h3>No matching jobs in your workspace yet.</h3><p>Broaden the filters or run another India search. A zero result here does not mean no vacancies exist on the job boards.</p></div>';
+    root.innerHTML = '<div class="empty-state"><span class="empty-icon">⌕</span><h3>No matching jobs in your workspace yet.</h3><p>Broaden the filters or search another role. This only describes your current workspace results, not every vacancy on Indian job boards.</p><button class="secondary-button" onclick="resetDiscoveryFilters()">Search this role across India</button></div>';
     return;
   }
 
@@ -433,21 +492,6 @@ function renderJobs(jobs) {
       applyLink + sourceAttribution +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
   }).join("");
-}
-
-async function refreshStats() {
-  try {
-    const [jobs, applications] = await Promise.all([
-      api("/api/jobs"),
-      api("/api/applications")
-    ]);
-    $("statJobs").textContent = jobs.length.toLocaleString();
-    $("statSaved").textContent = applications.filter(item => item.status === "Saved").length.toLocaleString();
-    $("statApplied").textContent = applications.filter(item => ["Applied", "Assessment", "Interview", "Offer"].includes(item.status)).length.toLocaleString();
-    trackedJobIds = new Set(applications.map(item => item.job_id));
-  } catch (error) {
-    console.warn("Could not refresh workspace counts:", error.message);
-  }
 }
 
 async function reviewJob(jobId) {
@@ -724,7 +768,10 @@ async function prepareJob(jobId) {
     preparationApplicationId = result.id;
     await refreshStats();
     showView("preparation");
-    toast(result.duplicate ? "Opening your existing preparation workspace." : "Opportunity added to your pipeline. Let's prepare it.");
+    const prepNotice = $("prepNotice");
+    if (prepNotice) prepNotice.textContent = result.duplicate
+      ? "This opportunity was already in your pipeline. Your existing preparation materials have been opened."
+      : "Opportunity added to your pipeline. Review its requirements and prepare your application materials below.";
   } catch (error) {
     toast(error.message, "error");
   }
@@ -733,13 +780,20 @@ async function prepareJob(jobId) {
 async function loadPreparationList(selectedId = null) {
   const select = $("prepApplicationSelect");
   if (!select) return;
+  const loading = $("prepLoading");
+  const empty = $("prepEmpty");
+  const workspace = $("prepWorkspace");
+  if (loading) loading.hidden = false;
+  if (empty) empty.hidden = true;
+  if (workspace) workspace.hidden = true;
+  select.disabled = true;
   try {
     const items = await api("/api/applications");
     select.replaceChildren();
     if (!items.length) {
       select.add(new Option("No saved opportunities yet", ""));
-      $("prepWorkspace").hidden = true;
-      $("prepEmpty").hidden = false;
+      if (loading) loading.hidden = true;
+      if (empty) empty.hidden = false;
       return;
     }
     for (const item of items) {
@@ -752,9 +806,12 @@ async function loadPreparationList(selectedId = null) {
     await loadPreparation(select.value);
   } catch (error) {
     select.replaceChildren(new Option("Could not load saved opportunities", ""));
-    $("prepEmpty").hidden = false;
-    $("prepWorkspace").hidden = true;
+    if (loading) loading.hidden = true;
+    if (empty) empty.hidden = false;
+    if (workspace) workspace.hidden = true;
     toast(error.message, "error");
+  } finally {
+    select.disabled = false;
   }
 }
 
@@ -763,9 +820,14 @@ async function loadPreparation(applicationId) {
   preparationApplicationId = Number(applicationId);
   const workspace = $("prepWorkspace");
   const empty = $("prepEmpty");
+  const loading = $("prepLoading");
+  if (loading) loading.hidden = false;
+  empty.hidden = true;
+  workspace.hidden = true;
   try {
     const data = await api("/api/applications/" + preparationApplicationId + "/preparation");
     preparationData = data;
+    if (loading) loading.hidden = true;
     empty.hidden = true;
     workspace.hidden = false;
     $("prepRoleTitle").textContent = data.application.job_title + " · " + data.application.company;
@@ -795,6 +857,7 @@ async function loadPreparation(applicationId) {
     setFeedback("prepSaveFeedback", "");
     await loadResumeVersions();
   } catch (error) {
+    if (loading) loading.hidden = true;
     empty.hidden = false;
     workspace.hidden = true;
     toast(error.message, "error");
@@ -932,7 +995,7 @@ async function generateResumeVersion() {
 }
 
 async function saveResumeVersion() {
-  if (!preparationApplicationId || !currentResumeVersionData) return;
+  if (!preparationApplicationId || !currentResumeVersionData) return false;
   const sections = [...document.querySelectorAll("[data-resume-section]")].map(article => {
     const id = article.dataset.resumeSection;
     const original = (currentResumeVersionData.sections || []).find(item => item.id === id) || {};
@@ -945,7 +1008,8 @@ async function saveResumeVersion() {
       relevance_score: original.relevance_score || 0
     };
   });
-  const button = $("generateResumeVersionButton");
+  const button = $("saveResumeVersionButton");
+  if (button) button.disabled = true;
   try {
     const updated = await api(
       "/api/applications/" + preparationApplicationId + "/resume-versions/" + currentResumeVersionData.id,
@@ -964,19 +1028,29 @@ async function saveResumeVersion() {
     await refreshPreparationReadiness();
     setFeedback("resumeVersionFeedback", "Resume edits saved to this application only. The source CV remains unchanged.", "success");
     toast("Tailored resume saved.");
+    return true;
   } catch (error) {
     setFeedback("resumeVersionFeedback", error.message, "error");
+    return false;
   } finally {
     if (button) button.disabled = false;
   }
 }
 
-function downloadResumeExport(format) {
+async function markResumeReviewed() {
+  const saved = await saveResumeVersion();
+  if (!saved) return;
+  await markPrepFlag("resume_version_reviewed", true);
+}
+
+async function downloadResumeExport(format) {
   if (!preparationApplicationId || !currentResumeVersionData) {
     toast("Create or select a tailored resume version first.", "error");
     return;
   }
   if (!["docx", "pdf"].includes(format)) return;
+  const saved = await saveResumeVersion();
+  if (!saved) return;
   const url = "/api/applications/" + preparationApplicationId +
     "/resume-versions/" + currentResumeVersionData.id + "/export." + format;
   const link = document.createElement("a");
@@ -1097,8 +1171,11 @@ async function humanizePreparation() {
     $("prepNotice").textContent = data.notice || "Rewritten locally. Read every sentence before using it.";
     toast("Drafts rewritten by your local model. Review them carefully.");
   } catch (error) {
-    setFeedback("prepSaveFeedback", error.message, "error");
-    toast(error.message, "error");
+    const message = error.status === 503
+      ? error.message + " Start Ollama, confirm `ollama list` shows the configured model, and retry. Your saved fact-based drafts are unchanged."
+      : error.message;
+    setFeedback("prepSaveFeedback", message, "error");
+    toast(message, "error");
     await loadLocalWriterStatus();
   } finally {
     button.textContent = original;
@@ -1192,34 +1269,6 @@ async function markPrepFlag(flag, checked) {
   }
 }
 
-async function loadApplications() {
-  try {
-    const items = await api("/api/applications");
-    trackedJobIds = new Set(items.map(item => item.job_id));
-    const allFilter = val("pipelineFilter");
-    const filtered = allFilter ? items.filter(item => item.status === allFilter) : items;
-    renderPipeline(filtered);
-    renderAppsCounts(items);
-    await refreshStats();
-  } catch (error) {
-    $("apps").innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
-  }
-}
-
-async function updateApplication(id, status) {
-  try {
-    await api("/api/applications/" + id, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status })
-    });
-    toast("Pipeline status updated.");
-    await loadApplications();
-  } catch (error) {
-    toast(error.message, "error");
-  }
-}
-
 async function addJob() {
   try {
     const result = await api("/api/jobs", {
@@ -1289,10 +1338,13 @@ function buildPlatformSearchLinks() {
     ["LinkedIn Jobs", "https://www.linkedin.com/jobs/search/?" + new URLSearchParams({ keywords: query, location })],
     ["Naukri", "https://www.naukri.com/" + slug(query) + "-jobs-in-" + slug(city)],
     ["Indeed India", "https://in.indeed.com/jobs?" + new URLSearchParams({ q: query, l: location })],
-    ["Foundit", scoped("foundit.in")], ["Internshala", scoped("internshala.com")],
-    ["Instahyre", scoped("instahyre.com")], ["Cutshort", scoped("cutshort.io")],
-    ["Wellfound", scoped("wellfound.com")], ["Freshersworld", scoped("freshersworld.com")],
-    ["Apna", scoped("apna.co")]
+    ["Google search · Foundit", scoped("foundit.in")],
+    ["Google search · Internshala", scoped("internshala.com")],
+    ["Google search · Instahyre", scoped("instahyre.com")],
+    ["Google search · Cutshort", scoped("cutshort.io")],
+    ["Google search · Wellfound", scoped("wellfound.com")],
+    ["Google search · Freshersworld", scoped("freshersworld.com")],
+    ["Google search · Apna", scoped("apna.co")]
   ];
   root.innerHTML = links.map(([label, url]) =>
     '<a class="platform-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + ' ↗</a>'
@@ -1349,16 +1401,38 @@ async function loadSourceStatus() {
   try {
     const status = await api("/api/jobs/sources");
     const sources = status.india_search?.sources || {};
-    const summary = [
-      sources.himalayas?.enabled ? "Himalayas remote ready" : "Himalayas unavailable",
-      sources.adzuna?.enabled ? "Adzuna configured" : "Adzuna needs API keys",
-      sources.freehire?.enabled ? "Freehire enabled" : "Freehire optional",
-      sources.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional"
-    ];
-    $("sourceStatus").textContent = summary.join(" · ") +
-      ". LinkedIn, Naukri and Indeed remain direct searches unless written automated-access permission is available.";
+    const sourceNames = {
+      himalayas: "Himalayas",
+      adzuna: "Adzuna",
+      freehire: "Freehire",
+      google_jobs: "Google Jobs"
+    };
+    const ready = Object.entries(sourceNames)
+      .filter(([key]) => Boolean(sources[key]?.enabled))
+      .map(([, name]) => name);
+    const unavailable = Object.entries(sourceNames)
+      .filter(([key]) => !sources[key]?.enabled)
+      .map(([, name]) => name);
+    const badge = $("indiaSourceBadge");
+    if (badge) {
+      if (badge.lastChild) {
+        badge.lastChild.textContent = ready.length
+          ? " India job sources · " + ready.length + " ready"
+          : " No catalogues configured";
+      }
+      badge.title = ready.length
+        ? "Available: " + ready.join(", ") + (unavailable.length ? ". Not configured: " + unavailable.join(", ") : "")
+        : "Configure at least one supported catalogue in Sources & tools.";
+    }
+    $("sourceStatus").textContent =
+      (ready.length ? "Ready: " + ready.join(", ") + ". " : "No catalogue is currently configured. ") +
+      (unavailable.length ? "Not configured: " + unavailable.join(", ") + ". " : "") +
+      "LinkedIn, Naukri and Indeed open as native searches; automated access is not enabled.";
   } catch (error) {
     $("sourceStatus").textContent = "Could not read source status: " + error.message;
+    const badge = $("indiaSourceBadge");
+    if (badge?.lastChild) badge.lastChild.textContent = " Source status unavailable";
+    if (badge) badge.title = error.message;
   }
   try {
     const local = await api("/api/ai/local-status");
@@ -1384,58 +1458,122 @@ function renderAppsCounts(items) {
 function renderPipeline(items) {
   const root = $("apps");
   if (!items.length) {
-    root.innerHTML = '<div class="pipeline-empty">No opportunities in this view yet. Save a role from Discover to start your pipeline.</div>';
+    root.innerHTML = '<div class="pipeline-empty"><strong>No applications in this view.</strong><p>Save a role from Discover to start tracking it, or change the status filter.</p><button class="secondary-button" onclick="showView(\'discover\')">Find opportunities</button></div>';
     return;
   }
   root.innerHTML = items.map(item => {
     const url = safeHttpUrl(item.job_url);
-    return '<article class="pipeline-item"><div class="pipeline-role"><strong>' + escapeHtml(item.job_title) + ' · ' + escapeHtml(item.company) +
+    const notesId = "application-notes-" + item.id;
+    const noteText = String(item.notes || "");
+    const currentStatus = String(item.status || "Saved");
+    return '<article class="pipeline-item" data-application-id="' + item.id + '">' +
+      '<div class="pipeline-role"><strong>' + escapeHtml(item.job_title) + ' · ' + escapeHtml(item.company) +
       '</strong><small>' + escapeHtml(item.location || "Location not specified") + ' · ' + escapeHtml(item.source || "Saved listing") + '</small></div>' +
-      '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "") + '</div>' +
-      '<select aria-label="Update status for ' + escapeHtml(item.job_title) + '" onchange="updateApplication(' + item.id + ',this.value)">' +
-      APPLICATION_STATUSES.map(status => '<option ' + (item.status === status ? "selected" : "") + '>' + status + '</option>').join("") +
-      '</select><button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Prepare ↗</button>' +
-      (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
+      '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "Date not recorded") + '</div>' +
+      '<label class="pipeline-status-label"><span class="sr-only">Application status</span><select aria-label="Update status for ' + escapeHtml(item.job_title) +
+      '" data-current-status="' + escapeHtml(currentStatus) + '" onchange="updateApplication(' + item.id + ',this.value,this)">' +
+      APPLICATION_STATUSES.map(status => '<option value="' + status + '" ' + (currentStatus === status ? "selected" : "") + '>' + status + '</option>').join("") +
+      '</select></label>' +
+      '<button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Open preparation</button>' +
+      (url ? '<a class="pipeline-source-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open employer listing ↗</a>' : '<span class="pipeline-source-link muted-copy">No employer URL</span>') +
+      '<span class="pipeline-row-feedback" id="application-feedback-' + item.id + '" role="status" aria-live="polite"></span>' +
+      '<details class="pipeline-notes"><summary>' + (noteText.trim() ? "View / edit notes" : "Add a note") + '</summary>' +
+      '<label class="sr-only" for="' + notesId + '">Notes for ' + escapeHtml(item.job_title) + '</label>' +
+      '<textarea id="' + notesId + '" maxlength="4000" rows="2" placeholder="Recruiter contact, follow-up date, interview notes…">' + escapeHtml(noteText) + '</textarea>' +
+      '<div class="pipeline-note-actions"><span class="pipeline-note-status" id="application-note-status-' + item.id + '" role="status"></span>' +
+      '<button class="secondary-button" onclick="saveApplicationNotes(' + item.id + ')">Save note</button></div></details>' +
       '</article>';
   }).join("");
 }
 
 async function loadApplications() {
+  const root = $("apps");
+  if (!root) return;
+  root.setAttribute("aria-busy", "true");
   try {
+    const items = await api("/api/applications");
     const filter = val("pipelineFilter");
-    const items = await api("/api/applications" + (filter ? "?status=" + encodeURIComponent(filter) : ""));
-    renderPipeline(items);
-    renderAppsCounts(items);
+    const filtered = filter ? items.filter(item => item.status === filter) : items;
     trackedJobIds = new Set(items.map(item => item.job_id));
+    renderPipeline(filtered);
+    renderAppsCounts(items);
     await refreshStats();
   } catch (error) {
-    $("apps").innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
+    root.innerHTML = '<div class="pipeline-empty" role="alert"><strong>Could not load your pipeline.</strong><p>' + escapeHtml(error.message) + '</p><button class="secondary-button" onclick="loadApplications()">Try again</button></div>';
+  } finally {
+    root.setAttribute("aria-busy", "false");
   }
 }
 
-async function updateApplication(id, status) {
+async function updateApplication(id, status, select = null) {
+  const previousStatus = select?.dataset.currentStatus || "";
+  if (status === "Applied" && previousStatus !== "Applied" &&
+      !window.confirm("Have you submitted this application on the employer's website? Choose OK only after you have submitted it.")) {
+    if (select) select.value = previousStatus;
+    return;
+  }
+  if (select) select.disabled = true;
   try {
     await api("/api/applications/" + id, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status })
     });
-    toast("Application status updated.");
+    if (select) select.dataset.currentStatus = status;
     await loadApplications();
+    const feedback = $("application-feedback-" + id);
+    if (feedback) feedback.textContent = status === "Applied"
+      ? "Application marked as submitted."
+      : "Status updated to " + status + ".";
   } catch (error) {
+    if (select) select.value = previousStatus;
     toast(error.message, "error");
+  } finally {
+    if (select) select.disabled = false;
+  }
+}
+
+async function saveApplicationNotes(id) {
+  const input = $("application-notes-" + id);
+  const status = $("application-note-status-" + id);
+  if (!input) return;
+  const button = status?.parentElement?.querySelector("button");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Saving…";
+  try {
+    await api("/api/applications/" + id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: input.value })
+    });
+    if (status) status.textContent = "Saved";
+  } catch (error) {
+    if (status) status.textContent = error.message;
+    toast(error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
 async function refreshStats() {
   try {
-    const [jobs, applications] = await Promise.all([api("/api/jobs"), api("/api/applications")]);
-    $("statJobs").textContent = jobs.length.toLocaleString();
-    $("statSaved").textContent = applications.filter(item => item.status === "Saved").length.toLocaleString();
-    $("statApplied").textContent = applications.filter(item => ["Applied", "Assessment", "Interview", "Offer"].includes(item.status)).length.toLocaleString();
-    trackedJobIds = new Set(applications.map(item => item.job_id));
+    const summary = await api("/api/dashboard/summary");
+    $("statJobs").textContent = Number(summary.jobs_in_workspace || 0).toLocaleString();
+    $("statSaved").textContent = Number(summary.saved_opportunities || 0).toLocaleString();
+    $("statApplied").textContent = Number(summary.active_applications || 0).toLocaleString();
+    const completeness = summary.profile_completeness || {};
+    $("profileCompletion").textContent = Number.isFinite(Number(completeness.percentage))
+      ? Number(completeness.percentage) + "%"
+      : "—";
+    trackedJobIds = new Set(summary.tracked_job_ids || []);
+    return summary;
   } catch (error) {
     console.warn("Could not refresh dashboard metrics:", error.message);
+    ["statJobs", "statSaved", "statApplied", "profileCompletion"].forEach(id => {
+      const element = $(id);
+      if (element) element.textContent = "—";
+    });
+    return null;
   }
 }
 

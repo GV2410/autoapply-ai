@@ -30,3 +30,39 @@ jobs:
           node --check extension/content.js
           node --check extension/popup.js
           python -m json.tool extension/manifest.json > /dev/null
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright and Chromium
+        working-directory: .
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start local API for browser smoke test
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./ui_e2e.db
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/autoapply-ui-server.log 2>&1 &
+          echo $! > /tmp/autoapply-ui-server.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/autoapply-ui-server.log
+          exit 1
+      - name: Run Chromium end-to-end and responsive layout smoke test
+        working-directory: .
+        env:
+          AUTOAPPLY_BASE_URL: http://127.0.0.1:8000
+          UI_ARTIFACT_DIR: /tmp/autoapply-ui
+        run: node backend/tests/ui_smoke.mjs
+      - name: Upload responsive UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoapply-ui-smoke-screenshots
+          path: /tmp/autoapply-ui/
+          if-no-files-found: ignore

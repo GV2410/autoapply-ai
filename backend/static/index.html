@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.12.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.13.4">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <div class="app-frame">
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="AutoApply AI home">
@@ -18,11 +19,11 @@
     </a>
     <div class="sidebar-label">WORKSPACE</div>
     <nav class="main-nav" aria-label="Main navigation">
-      <button class="nav-link active" data-view="discover" aria-label="Discover jobs" title="Discover jobs"><span class="nav-icon">⌕</span><span>Discover jobs</span><kbd>01</kbd></button>
-      <button class="nav-link" data-view="pipeline" aria-label="Application pipeline" title="Application pipeline"><span class="nav-icon">▤</span><span>Application pipeline</span><kbd>02</kbd></button>
-      <button class="nav-link" data-view="preparation" aria-label="Application preparation studio" title="Application preparation studio"><span class="nav-icon">✧</span><span>Preparation studio</span><kbd>03</kbd></button>
-      <button class="nav-link" data-view="profile" aria-label="My profile and CV" title="My profile and CV"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>04</kbd></button>
-      <button class="nav-link" data-view="sources" aria-label="Sources and tools" title="Sources and tools"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>05</kbd></button>
+      <button class="nav-link active" data-view="discover" aria-label="Discover jobs" aria-current="page" aria-controls="view-discover" title="Discover jobs"><span class="nav-icon">⌕</span><span>Discover</span><kbd>01</kbd></button>
+      <button class="nav-link" data-view="pipeline" aria-label="Application pipeline" aria-controls="view-pipeline" title="Application pipeline"><span class="nav-icon">▤</span><span>Pipeline</span><kbd>02</kbd></button>
+      <button class="nav-link" data-view="preparation" aria-label="Application preparation studio" aria-controls="view-preparation" title="Application preparation studio"><span class="nav-icon">✧</span><span>Prepare</span><kbd>03</kbd></button>
+      <button class="nav-link" data-view="profile" aria-label="My profile and CV" aria-controls="view-profile" title="My profile and CV"><span class="nav-icon">◉</span><span>Profile</span><kbd>04</kbd></button>
+      <button class="nav-link" data-view="sources" aria-label="Sources and tools" aria-controls="view-sources" title="Sources and tools"><span class="nav-icon">⌘</span><span>Sources</span><kbd>05</kbd></button>
     </nav>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-note">
@@ -30,7 +31,7 @@
       <strong>Apply with intent.</strong>
       <p>Find relevant roles, check your fit, then keep every application organised.</p>
     </div>
-    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.10</span></div>
+    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.13</span></div>
   </aside>
 
   <div class="workspace">
@@ -43,12 +44,12 @@
       </div>
     </header>
 
-    <main class="main-content">
+    <main class="main-content" id="mainContent" tabindex="-1">
       <section class="view active" id="view-discover">
         <div class="page-heading discover-heading">
           <div>
             <p class="eyebrow">YOUR CAREER RADAR <span class="eyebrow-line"></span></p>
-            <h1>Find work that<br><span>moves you forward.</span></h1>
+            <h1 id="discoverTitle">Find work that<br><span>moves you forward.</span></h1>
             <p class="page-subtitle">One search across India. A clearer view of fit, freshness and what to do next.</p>
           </div>
           <div class="heading-aside">
@@ -67,10 +68,10 @@
         <section class="search-panel">
           <div class="search-panel-top">
             <div><span class="section-kicker">01 / DISCOVER</span><h2>What role are you looking for?</h2></div>
-            <span class="source-badge"><span class="source-dot"></span> Freehire India catalogue</span>
+            <span class="source-badge" id="indiaSourceBadge" aria-live="polite" title="Provider availability is checked from Sources & tools"><span class="source-dot"></span> Checking India sources…</span>
           </div>
           <div class="primary-search-row">
-            <label class="search-field role-field"><span class="field-icon">⌕</span><span class="sr-only">Job title or skill</span><input id="indiaSearchQuery" value="Business Analyst" placeholder="Job title, skill or company" autocomplete="off" onkeydown="if(event.key==='Enter')searchIndiaJobs(0)"></label>
+            <label class="search-field role-field"><span class="field-icon">⌕</span><span class="sr-only">Job title or skill</span><input id="indiaSearchQuery" value="Business Analyst" aria-label="Job title, skill or company" placeholder="Job title, skill or company" autocomplete="off" onkeydown="if(event.key==='Enter')searchIndiaJobs(0)"></label>
             <label class="search-field city-field"><span class="field-icon">⌖</span><span class="sr-only">City</span><select id="indiaSearchCity">
               <option value="">All India</option><option>Ahmedabad</option><option>Bengaluru</option><option>Chennai</option><option>Delhi</option><option>Gurugram</option><option>Hyderabad</option><option>Kolkata</option><option>Mumbai</option><option>Noida</option><option>Pune</option>
             </select></label>
@@ -87,7 +88,7 @@
           </div>
           <div class="search-panel-bottom">
             <label class="toggle-line"><input id="freshersMode" type="checkbox" checked><span class="toggle-track"></span><span>Prioritise fresher-friendly roles</span></label>
-            <span class="search-hint">Includes listings where experience is not specified; always verify the original posting.</span>
+            <span class="search-hint">Filters apply where each provider supports them; some listings have unspecified experience. Verify the employer's original posting.</span>
           </div>
           <div id="indiaSearchMsg" class="inline-feedback" role="status" aria-live="polite"></div>
         </section>
@@ -95,29 +96,29 @@
         <div class="results-toolbar">
           <div><p class="section-kicker">02 / YOUR MATCHBOARD</p><h2>Opportunities <span id="resultCount" class="count-chip">0</span></h2></div>
           <div class="results-tools">
-            <label class="compact-search"><span>⌕</span><input id="q" placeholder="Filter saved results" onkeydown="if(event.key==='Enter')loadJobs()"></label>
-            <select id="locFilter" aria-label="Filter saved results by location"><option value="">All locations</option><option>Ahmedabad</option><option>Mumbai</option><option>Bengaluru</option><option>Pune</option><option>Delhi</option><option>Hyderabad</option></select>
+            <label class="compact-search"><span>⌕</span><input id="q" aria-label="Filter jobs in your workspace" placeholder="Filter workspace jobs" onkeydown="if(event.key==='Enter')loadJobs()"></label>
+            <select id="locFilter" aria-label="Filter workspace jobs by location"><option value="">All locations</option><option>Ahmedabad</option><option>Mumbai</option><option>Bengaluru</option><option>Pune</option><option>Delhi</option><option>Hyderabad</option></select>
             <button class="quiet-button" onclick="loadJobs()">Refresh</button>
           </div>
         </div>
         <div id="searchSummary" class="search-summary"></div>
-        <div id="jobs" class="job-grid"><div class="empty-state"><span class="empty-icon">✦</span><h3>Your next opportunity starts here.</h3><p>Choose a role and click <strong>Search jobs</strong> to discover current India listings.</p></div></div>
+        <div id="jobs" class="job-grid" aria-live="polite" aria-busy="false"><div class="empty-state"><span class="empty-icon">✦</span><h3>Your next opportunity starts here.</h3><p>Choose a role and click <strong>Search jobs</strong> to discover current India listings.</p></div></div>
         <div class="pagination"><span id="pageLabel">Source batch 1</span><button class="quiet-button" id="indiaNext" onclick="searchIndiaJobs(indiaSearchOffset+20)" disabled>Load next 20 →</button></div>
         <div class="quick-source-row"><span>Need more coverage?</span><button class="text-button" onclick="showView('sources')">Explore LinkedIn, Naukri, Indeed & more ↗</button></div>
       </section>
 
-      <section class="view" id="view-pipeline">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">02 / APPLICATION MANAGEMENT</p><h1>Your application <span>pipeline.</span></h1><p class="page-subtitle">Keep every opportunity moving. Update a status as you progress.</p></div></div>
+      <section class="view" id="view-pipeline" aria-labelledby="pipelineTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">02 / APPLICATION MANAGEMENT</p><h1 id="pipelineTitle">Your application <span>pipeline.</span></h1><p class="page-subtitle">Keep every opportunity moving. Update a status as you progress.</p></div></div>
         <div class="pipeline-stats" id="pipelineStats"></div>
         <div class="pipeline-toolbar"><div><h2>All tracked opportunities</h2><p>Saved roles, applications, interviews and outcomes.</p></div><select id="pipelineFilter" onchange="loadApplications()" aria-label="Filter pipeline"><option value="">All statuses</option><option>Saved</option><option>Applied</option><option>Assessment</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select></div>
-        <div id="apps" class="pipeline-list"><div class="empty-state"><h3>Your pipeline is ready.</h3><p>Save a job from Discover to start tracking it here.</p></div></div>
+        <div id="apps" class="pipeline-list" aria-live="polite" aria-busy="false"><div class="empty-state"><h3>Your pipeline is ready.</h3><p>Save a job from Discover to start tracking it here.</p></div></div>
       </section>
 
-      <section class="view" id="view-preparation">
+      <section class="view" id="view-preparation" aria-labelledby="preparationTitle">
         <div class="page-heading compact-heading">
           <div>
             <p class="eyebrow">03 / APPLICATION PREPARATION</p>
-            <h1>Prepare with <span>confidence.</span></h1>
+            <h1 id="preparationTitle">Prepare with <span>confidence.</span></h1>
             <p class="page-subtitle">Turn a saved opportunity into reviewed, evidence-backed application materials. Nothing is sent to an employer from here.</p>
           </div>
         </div>
@@ -128,6 +129,11 @@
           </select>
           <div class="prep-selector-help">Start from a job card or select a role you've already saved.</div>
         </section>
+        <div id="prepLoading" class="empty-state prep-empty prep-loading" hidden role="status" aria-live="polite">
+          <span class="prep-loading-indicator" aria-hidden="true"></span>
+          <h3>Loading your application workspace…</h3>
+          <p>Retrieving the saved opportunity and its preparation materials.</p>
+        </div>
         <div id="prepEmpty" class="empty-state prep-empty">
           <span class="empty-icon">✧</span>
           <h3>Your application studio is ready.</h3>
@@ -193,10 +199,10 @@
                   <div id="resumeTailoringNotes" class="resume-tailoring-notes"></div>
                   <div id="resumeVersionSections" class="resume-version-sections"></div>
                   <div class="resume-version-actions">
-                    <button class="primary-button" onclick="saveResumeVersion()">Save resume edits</button>
+                    <button class="primary-button" id="saveResumeVersionButton" onclick="saveResumeVersion()">Save resume edits</button>
                     <button class="secondary-button" onclick="downloadResumeExport('docx')">Download DOCX</button>
                     <button class="secondary-button" onclick="downloadResumeExport('pdf')">Download PDF</button>
-                    <button class="quiet-button" onclick="markPrepFlag('resume_version_reviewed',true)">Mark reviewed</button>
+                    <button class="quiet-button" onclick="markResumeReviewed()">Mark reviewed</button>
                   </div>
                   <p id="resumeVersionFeedback" class="inline-feedback" role="status"></p>
                 </div>
@@ -263,8 +269,8 @@
         </div>
       </section>
 
-      <section class="view" id="view-profile">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">04 / YOUR CANDIDATE IDENTITY</p><h1>Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
+      <section class="view" id="view-profile" aria-labelledby="profileTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">04 / YOUR CANDIDATE IDENTITY</p><h1 id="profileTitle">Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
         <div class="profile-layout">
           <section class="profile-main-card">
             <div class="card-heading"><div><span class="section-kicker">CANDIDATE PROFILE</span><h2>Personal & professional details</h2></div><span class="secure-tag">◈ Stored locally</span></div>
@@ -321,15 +327,15 @@
         </section>
       </section>
 
-      <section class="view" id="view-sources">
-        <div class="page-heading compact-heading"><div><p class="eyebrow">05 / DISCOVERY NETWORK</p><h1>Search beyond <span>one source.</span></h1><p class="page-subtitle">Use supported catalogues and open native job-board searches. Each source keeps its own application process.</p></div></div>
-        <div class="source-status-panel"><span class="pulse-dot"></span><div><strong>Connector status</strong><p id="sourceStatus">Checking configured sources…</p></div></div>
+      <section class="view" id="view-sources" aria-labelledby="sourcesTitle">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">05 / DISCOVERY NETWORK</p><h1 id="sourcesTitle">Search beyond <span>one source.</span></h1><p class="page-subtitle">Use supported catalogues and open native job-board searches. Each source keeps its own application process.</p></div></div>
+        <div class="source-status-panel"><span class="pulse-dot"></span><div><strong>Connector status</strong><p id="sourceStatus" role="status" aria-live="polite">Checking configured sources…</p></div></div>
         <div class="source-layout">
           <section class="source-card">
             <div class="source-logo google-logo">G</div><div class="source-card-content"><span class="section-kicker">OPTIONAL CONNECTOR</span><h2>Google Jobs search</h2><p>Broader India discovery through SerpApi. Requires your own API key; results and free quota are governed by the provider.</p><label>Keywords<input id="googleJobsQuery" placeholder="Financial Analyst fresher"></label><label>Location<input id="googleJobsLocation" value="India"></label><button class="primary-button" onclick="searchGoogleJobs()">Search Google Jobs ↗</button><p id="googleJobsMsg" class="inline-feedback"></p></div>
           </section>
           <section class="source-card">
-            <div class="source-logo board-logo">↗</div><div class="source-card-content"><span class="section-kicker">NATIVE SEARCH</span><h2>Indian job boards</h2><p>Open searches directly on the source platform. Sign in and apply there; AutoApply does not scrape these sites.</p><label>Role / keywords<input id="platformQuery" value="Business Analyst fresher"></label><label>Location<input id="platformLocation" value="Ahmedabad, India"></label><button class="secondary-button" onclick="buildPlatformSearchLinks()">Generate search links</button><div id="platformSearchLinks" class="platform-links"></div></div>
+            <div class="source-logo board-logo">↗</div><div class="source-card-content"><span class="section-kicker">NATIVE SEARCH</span><h2>Indian job boards</h2><p>Open searches directly on the source platform. Sign in and apply there; AutoApply does not scrape these sites.</p><label>Role / keywords<input id="platformQuery" value="Business Analyst fresher"></label><label>Location<input id="platformLocation" value="Ahmedabad, India"></label><button class="secondary-button" onclick="buildPlatformSearchLinks()">Generate search links</button><div id="platformSearchLinks" class="platform-links" role="status" aria-live="polite"></div></div>
           </section>
           <section class="source-card">
             <div class="source-logo">A</div><div class="source-card-content"><span class="section-kicker">FREE DEVELOPER ACCESS</span><h2>Adzuna India</h2><p>Structured India job search with salary fields when the publisher supplies them. Register for an Adzuna developer app, then add the credentials to <code>backend/.env</code>.</p><p><code>ADZUNA_APP_ID=your_app_id</code><br><code>ADZUNA_APP_KEY=your_app_key</code></p><p>For personal job search, follow Adzuna's current API terms and attribution rules. Do not publish a multi-user feed without the appropriate permission.</p></div>
@@ -347,7 +353,7 @@
           </div>
         </details>
         <section class="source-status-panel local-model-sources">
-          <span class="pulse-dot"></span><div><strong>Optional local writing model</strong><p id="ollamaSourceStatus">Checking local Ollama availability…</p><p>Install Ollama on this PC, then run <code>ollama pull qwen3:1.7b</code>. AutoApply connects only to localhost; no paid API key is required.</p></div>
+          <span class="pulse-dot"></span><div><strong>Optional local writing model</strong><p id="ollamaSourceStatus" role="status" aria-live="polite">Checking local Ollama availability…</p><p>Install Ollama on this PC, then run <code>ollama pull qwen3:1.7b</code>. AutoApply connects only to localhost; no paid API key is required.</p></div>
         </section>
       </section>
       <footer class="app-footer"><span>AutoApply AI · Private local workspace</span><span>Made to help you apply with intent.</span></footer>
@@ -355,6 +361,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.12.0"></script>
+<script src="/static/app.js?v=0.13.4"></script>
 </body>
 </html>

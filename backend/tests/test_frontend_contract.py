@@ -49,7 +49,7 @@ def test_static_assets_are_versioned_together_and_use_no_remote_font_dependency(
     assert css_versions and js_versions
     assert len(set(css_versions)) == 1
     assert len(set(js_versions)) == 1
-    assert css_versions[0] == js_versions[0] == "0.14.0"
+    assert css_versions[0] == js_versions[0] == "0.15.0"
     assert "fonts.googleapis.com" not in HTML + CSS
     assert "[hidden]{display:none!important}" in CSS
     assert "@media(max-width:880px)" in CSS and ".toast{bottom:92px" in CSS

@@ -9,8 +9,8 @@
 body{margin:0;padding:36px 18px}.wrap{max-width:760px;margin:auto}.card{background:#121a2d;border:1px solid #2a3650;border-radius:16px;padding:24px}
 h1{margin:0 0 8px;font-size:27px}.muted{color:#a5b2ca;line-height:1.5}.notice{background:#202d45;padding:12px;border-radius:9px;font-size:13px;line-height:1.5;margin:18px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:block;font-size:12px;color:#b8c4da}input,textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #35425e;border-radius:8px;background:#0b1427;color:#fff;font:inherit}textarea{min-height:95px}
-button{padding:11px 16px;border:0;border-radius:8px;background:#998aff;color:#11172a;font-weight:700;cursor:pointer;margin-top:18px}
-#result{margin-top:12px;color:#8de0b7;font-size:13px}
+button{padding:11px 16px;border:0;border-radius:8px;background:#998aff;color:#11172a;font-weight:700;cursor:pointer;margin-top:18px}button:disabled{opacity:.6;cursor:wait}
+#result{margin-top:12px;font-size:13px;line-height:1.5;white-space:pre-wrap}#result.success{color:#8de0b7}#result.error{color:#ffaaa8}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -18,22 +18,22 @@ button{padding:11px 16px;border:0;border-radius:8px;background:#998aff;color:#11
 <div class="wrap"><div class="card">
 <p class="muted">AUTOAPPLY AI · LOCAL TEST ENVIRONMENT</p>
 <h1>Application form preview</h1>
-<p class="muted">Use this mock application page to test AutoApply AI's Chrome extension. This form is local to your computer and does not send an application.</p>
-<div class="notice"><strong>Test the safety behaviour:</strong> recognised empty text fields can be filled after preview. Existing values, passwords, file uploads, checkboxes and radio buttons should remain untouched. The submit button below is disabled by the demo script.</div>
+<p class="muted">Use this mock form to test AutoApply AI's Chrome extension and local submission workflow.</p>
+<div class="notice"><strong>Local simulator only:</strong> Submit saves a small allowlist of candidate text fields to your local AutoApply database and displays a confirmation ID. It does not contact an employer or submit a real application. Passwords, files, checkboxes and the pre-filled company field are never sent.</div>
 <form id="demoForm">
 <div class="grid">
-<label>First name<input name="first_name" autocomplete="given-name" placeholder="First name"></label>
-<label>Last name<input name="last_name" autocomplete="family-name" placeholder="Last name"></label>
-<label>Email address<input name="email" type="email" autocomplete="email" placeholder="name@example.com"></label>
-<label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+91 ..."></label>
-<label>City<input name="city" autocomplete="address-level2" placeholder="City"></label>
-<label>Graduation year<input name="graduation_year" placeholder="2027"></label>
-<label>Degree / education<input name="education" placeholder="Degree or qualification"></label>
-<label>LinkedIn profile URL<input name="linkedin_url" type="url" placeholder="https://linkedin.com/in/..."></label>
-<label>GitHub profile URL<input name="github_url" type="url" placeholder="https://github.com/..."></label>
-<label>Portfolio website<input name="portfolio_url" type="url" placeholder="https://..."></label>
+<label>First name<input name="first_name" autocomplete="given-name" placeholder="First name" required maxlength="80"></label>
+<label>Last name<input name="last_name" autocomplete="family-name" placeholder="Last name" required maxlength="80"></label>
+<label>Email address<input name="email" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="254"></label>
+<label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+91 ..." maxlength="40"></label>
+<label>City<input name="city" autocomplete="address-level2" placeholder="City" maxlength="160"></label>
+<label>Graduation year<input name="graduation_year" placeholder="2027" maxlength="10"></label>
+<label>Degree / education<input name="education" placeholder="Degree or qualification" maxlength="200"></label>
+<label>LinkedIn profile URL<input name="linkedin_url" type="url" placeholder="https://linkedin.com/in/..." maxlength="300"></label>
+<label>GitHub profile URL<input name="github_url" type="url" placeholder="https://github.com/..." maxlength="300"></label>
+<label>Portfolio website<input name="portfolio_url" type="url" placeholder="https://..." maxlength="300"></label>
 </div>
-<label style="margin-top:14px">Skills<textarea name="skills" placeholder="Python, SQL, Excel..."></textarea></label>
+<label style="margin-top:14px">Skills<textarea name="skills" placeholder="Python, SQL, Excel..." maxlength="2000"></textarea></label>
 <hr style="border:0;border-top:1px solid #293650;margin:22px 0">
 <div class="grid">
 <label>Current employer (pre-filled; must not be changed)<input name="current_company" value="Example Company"></label>
@@ -41,14 +41,60 @@ button{padding:11px 16px;border:0;border-radius:8px;background:#998aff;color:#11
 <label>Resume file (must be ignored)<input name="resume" type="file"></label>
 <label><span>Marketing consent (must be ignored)</span><input name="consent" type="checkbox"></label>
 </div>
-<button type="submit">Submit demo form</button>
-<p id="result" role="status"></p>
+<button id="submitButton" type="submit">Submit demo application</button>
+<p id="result" role="status" aria-live="polite"></p>
 </form>
 </div></div>
 <script>
-document.getElementById("demoForm").addEventListener("submit",event=>{
- event.preventDefault();
- document.getElementById("result").textContent="Demo only: submission is disabled. No information was sent.";
+const form = document.getElementById("demoForm");
+const result = document.getElementById("result");
+const submitButton = document.getElementById("submitButton");
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+
+  // Explicit allowlist: never serialize the entire form.
+  const payload = {
+    first_name: form.elements.first_name.value.trim(),
+    last_name: form.elements.last_name.value.trim(),
+    email: form.elements.email.value.trim(),
+    phone: form.elements.phone.value.trim(),
+    city: form.elements.city.value.trim(),
+    graduation_year: form.elements.graduation_year.value.trim(),
+    education: form.elements.education.value.trim(),
+    linkedin_url: form.elements.linkedin_url.value.trim(),
+    github_url: form.elements.github_url.value.trim(),
+    portfolio_url: form.elements.portfolio_url.value.trim(),
+    skills: form.elements.skills.value.trim()
+  };
+
+  submitButton.disabled = true;
+  result.className = "";
+  result.textContent = "Saving this demo record locally...";
+  try {
+    const response = await fetch("/api/demo-submissions", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(item => item.msg).join("; ")
+        : data.detail;
+      throw new Error(detail || "Could not save the demo record.");
+    }
+    result.className = "success";
+    result.textContent = "Saved locally. Confirmation ID: " + data.confirmation_id +
+      ". No employer was contacted and no real application was submitted.";
+    submitButton.textContent = "Save another demo record";
+  } catch (error) {
+    result.className = "error";
+    result.textContent = error.message || "Could not save the demo record.";
+  } finally {
+    submitButton.disabled = false;
+  }
 });
 </script>
 </body></html>

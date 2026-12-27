@@ -59,6 +59,22 @@ class Application(Base):
     job = relationship("Job")
 
 
+class ApplicationPreparation(Base):
+    __tablename__ = "application_preparations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    cover_letter_draft: Mapped[str] = mapped_column(Text, default="")
+    resume_suggestions: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    application_answers: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    skills_without_resume_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    review_flags: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class DemoSubmission(Base):
     """Allowlisted data saved by the local mock form; never a real employer application."""
     __tablename__ = "demo_submissions"

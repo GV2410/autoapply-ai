@@ -3,6 +3,7 @@ import importlib.util
 import os
 from ipaddress import ip_address
 from uuid import uuid4
+from datetime import datetime
 import csv
 import io
 import fitz
@@ -13,8 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, Job, Application, DemoSubmission
-from .schemas import CandidateIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, DemoSubmissionIn
+from .models import Candidate, Job, Application, ApplicationPreparation, DemoSubmission
+from .schemas import CandidateIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
@@ -611,6 +612,248 @@ def delete_application(application_id: int, db: Session = Depends(get_db)):
     db.delete(item)
     db.commit()
     return {"deleted": True, "id": application_id}
+
+
+def _get_or_create_preparation(application: Application, db: Session) -> ApplicationPreparation:
+    record = db.query(ApplicationPreparation).filter(
+        ApplicationPreparation.application_id == application.id
+    ).first()
+    if not record:
+        record = ApplicationPreparation(
+            application_id=application.id,
+            cover_letter_draft="",
+            resume_suggestions=[],
+            application_answers=[],
+            skills_without_resume_evidence=[],
+            review_flags={},
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    return record
+
+
+def _preparation_checklist(
+    candidate: Candidate | None,
+    application: Application,
+    preparation: ApplicationPreparation,
+) -> dict:
+    flags = preparation.review_flags or {}
+    profile_ready = bool(
+        candidate and candidate.full_name and candidate.email and candidate.education
+    )
+    resume_ready = bool(candidate and candidate.resume_text and candidate.resume_text.strip())
+    application_progressed = application.status in {"Applied", "Assessment", "Interview", "Offer"}
+    items = [
+        {
+            "id": "profile_ready",
+            "label": "Candidate profile is complete",
+            "done": profile_ready,
+            "detail": "Name, email and education are available." if profile_ready else "Complete the essential fields in My profile & CV.",
+            "manual": False,
+        },
+        {
+            "id": "resume_uploaded",
+            "label": "Resume uploaded and readable",
+            "done": resume_ready,
+            "detail": "A text-based resume is available for evidence matching." if resume_ready else "Upload a selectable-text PDF in My profile & CV.",
+            "manual": False,
+        },
+        {
+            "id": "requirements_reviewed",
+            "label": "Job requirements checked",
+            "done": bool(flags.get("requirements_reviewed")),
+            "detail": "You confirmed you reviewed the employer's role and eligibility requirements.",
+            "manual": True,
+            "flag": "requirements_reviewed",
+        },
+        {
+            "id": "resume_suggestions_reviewed",
+            "label": "CV evidence suggestions reviewed",
+            "done": bool(flags.get("resume_suggestions_reviewed")),
+            "detail": "Review the exact resume excerpts and decide which to prioritise.",
+            "manual": True,
+            "flag": "resume_suggestions_reviewed",
+        },
+        {
+            "id": "cover_letter_reviewed",
+            "label": "Cover letter reviewed and edited",
+            "done": bool(flags.get("cover_letter_reviewed")),
+            "detail": "Read the draft, edit it to your voice and remove anything you cannot verify.",
+            "manual": True,
+            "flag": "cover_letter_reviewed",
+        },
+        {
+            "id": "answers_reviewed",
+            "label": "Application answers reviewed",
+            "done": bool(flags.get("answers_reviewed")),
+            "detail": "Review and personalise the suggested answers before reusing them.",
+            "manual": True,
+            "flag": "answers_reviewed",
+        },
+        {
+            "id": "source_opened",
+            "label": "Original employer listing checked",
+            "done": bool(flags.get("source_opened")),
+            "detail": "Open the source listing and verify the live requirements and destination.",
+            "manual": True,
+            "flag": "source_opened",
+        },
+        {
+            "id": "application_progressed",
+            "label": "Application submitted on employer website",
+            "done": application_progressed,
+            "detail": "Update the pipeline status to Applied only after you submit it yourself.",
+            "manual": False,
+        },
+    ]
+    complete = sum(1 for item in items if item["done"])
+    return {
+        "items": items,
+        "completed": complete,
+        "total": len(items),
+        "percentage": round(complete / len(items) * 100),
+    }
+
+
+def _preparation_response(
+    application: Application,
+    preparation: ApplicationPreparation,
+    candidate: Candidate | None,
+) -> dict:
+    checklist = _preparation_checklist(candidate, application, preparation)
+    job = application.job
+    return {
+        "application": {
+            "id": application.id,
+            "job_id": job.id,
+            "status": application.status,
+            "job_title": job.title,
+            "company": job.company,
+            "location": job.location,
+            "source": job.source,
+            "source_url": job.source_url,
+            "application_url": job.url,
+            "description": clean_job_text(job.description or ""),
+        },
+        "candidate": {
+            "full_name": candidate.full_name if candidate else "",
+            "education": candidate.education if candidate else "",
+            "graduation_year": candidate.graduation_year if candidate else "",
+            "skills": candidate.skills if candidate else "",
+            "resume_uploaded": bool(candidate and candidate.resume_text and candidate.resume_text.strip()),
+        },
+        "cover_letter_draft": preparation.cover_letter_draft or "",
+        "resume_suggestions": preparation.resume_suggestions or [],
+        "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
+        "application_answers": preparation.application_answers or [],
+        "review_flags": preparation.review_flags or {},
+        "readiness": checklist,
+        "generated_at": preparation.generated_at.isoformat() if preparation.generated_at else "",
+        "updated_at": preparation.updated_at.isoformat() if preparation.updated_at else "",
+    }
+
+
+@app.get("/api/applications/{application_id}/preparation")
+def get_application_preparation(
+    application_id: int,
+    db: Session = Depends(get_db),
+):
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    preparation = _get_or_create_preparation(application, db)
+    candidate = db.query(Candidate).first()
+    return _preparation_response(application, preparation, candidate)
+
+
+@app.post("/api/applications/{application_id}/preparation/generate")
+def generate_application_preparation(
+    application_id: int,
+    payload: PreparationGenerateIn,
+    db: Session = Depends(get_db),
+):
+    from .application_preparation import build_application_materials
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before preparing this application.")
+    preparation = _get_or_create_preparation(application, db)
+    if preparation.cover_letter_draft and not payload.regenerate:
+        result = _preparation_response(application, preparation, candidate)
+        result["preserved_existing_drafts"] = True
+        result["notice"] = "Existing drafts were preserved. Choose regenerate explicitly to replace them."
+        return result
+
+    materials = build_application_materials(candidate, application.job)
+    existing_decisions = {
+        item.get("id"): item.get("decision", "pending")
+        for item in (preparation.resume_suggestions or [])
+    }
+    for suggestion in materials["resume_suggestions"]:
+        suggestion["decision"] = existing_decisions.get(suggestion["id"], "pending")
+
+    preparation.cover_letter_draft = materials["cover_letter_draft"]
+    preparation.resume_suggestions = materials["resume_suggestions"]
+    preparation.skills_without_resume_evidence = materials["skills_without_resume_evidence"]
+    preparation.application_answers = materials["application_answers"]
+    flags = dict(preparation.review_flags or {})
+    flags["resume_suggestions_reviewed"] = False
+    flags["cover_letter_reviewed"] = False
+    flags["answers_reviewed"] = False
+    preparation.review_flags = flags
+    preparation.generated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(preparation)
+
+    result = _preparation_response(application, preparation, candidate)
+    result["preserved_existing_drafts"] = False
+    result["notice"] = materials["notice"]
+    return result
+
+
+@app.put("/api/applications/{application_id}/preparation")
+def update_application_preparation(
+    application_id: int,
+    payload: PreparationUpdate,
+    db: Session = Depends(get_db),
+):
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    preparation = _get_or_create_preparation(application, db)
+
+    if payload.cover_letter_draft is not None:
+        preparation.cover_letter_draft = payload.cover_letter_draft
+
+    if payload.answer_updates is not None:
+        answers = [dict(item) for item in (preparation.application_answers or [])]
+        by_id = {item.get("id"): item for item in answers}
+        for update in payload.answer_updates:
+            if update.id in by_id:
+                by_id[update.id]["answer"] = update.answer
+        preparation.application_answers = answers
+
+    if payload.resume_suggestion_decisions is not None:
+        suggestions = [dict(item) for item in (preparation.resume_suggestions or [])]
+        for suggestion in suggestions:
+            decision = payload.resume_suggestion_decisions.get(suggestion.get("id"))
+            if decision:
+                suggestion["decision"] = decision
+        preparation.resume_suggestions = suggestions
+
+    if payload.review_flags is not None:
+        flags = dict(preparation.review_flags or {})
+        flags.update(payload.review_flags)
+        preparation.review_flags = flags
+
+    db.commit()
+    db.refresh(preparation)
+    candidate = db.query(Candidate).first()
+    return _preparation_response(application, preparation, candidate)
 
 
 @app.post("/api/jobs/{job_id}/cover-letter")

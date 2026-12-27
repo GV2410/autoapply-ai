@@ -19,3 +19,5 @@ def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
     assert "/api/jobs/sources" in paths
     assert "/api/jobs/{job_id}/analyse" in paths
     assert "/api/applications/{application_id}" in paths
+    assert "/api/applications/{application_id}/preparation" in paths
+    assert "/api/applications/{application_id}/preparation/generate" in paths

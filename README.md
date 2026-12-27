@@ -112,6 +112,20 @@ Saving a job is idempotent: the same job is not added multiple times. Pipeline s
 
 Freehire descriptions are cleaned before storage. The jobs API also sanitises legacy descriptions already present in local SQLite databases, so older records that contained HTML tags are displayed as readable text without needing to re-import them.
 
+## Application Preparation Studio v0.10
+
+A saved opportunity can be opened in the **Preparation Studio**. It creates editable, per-application materials and a readiness checklist:
+
+- **CV alignment:** identify exact resume excerpts that contain skills named in the job description. Suggestions quote existing text and never invent new achievements.
+- **Cover letter:** generate an editable profile-grounded draft using saved name, education, graduation year, skills and matching resume excerpts; copy or download it as a text file.
+- **Application answers:** generate editable starting points for common questions such as “Tell us about yourself”, “Why this role?” and “What relevant skills do you bring?”; copy answers individually.
+- **Readiness checklist:** track profile/resume availability and candidate-confirmed review of job requirements, CV evidence, cover letter, answers and original source.
+- **Extension handoff:** open the employer listing and use the existing preview-first Chrome extension for supported profile fields. Copy reviewed cover letters and custom answers manually.
+
+Materials are stored against the corresponding Application pipeline record. Existing drafts are preserved by default; replacing them requires explicitly choosing **Regenerate drafts**. Drafts are not sent to employers, and AutoApply does not submit applications.
+
+The first implementation is deterministic and evidence-grounded, not a fully generative resume rewriting service. Missing resume evidence is labelled as not found in the uploaded CV, not proof that a candidate lacks the skill. Full flow, API details, test criteria and guardrails are documented in [docs/APPLICATION_PREPARATION_STUDIO_V1.md](docs/APPLICATION_PREPARATION_STUDIO_V1.md).
+
 ## Chrome extension: previewed form assistance
 
 1. Start the FastAPI backend at `http://127.0.0.1:8000`.
@@ -135,4 +149,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.8 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, profile/CV workspace and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.10 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, profile/CV workspace and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

@@ -24,6 +24,8 @@ let indiaSearchOffset = 0;
 let trackedJobIds = new Set();
 let toastTimer = null;
 let lastSearchPayload = null;
+let preparationData = null;
+let preparationApplicationId = null;
 
 function toast(message, type = "success") {
   const element = $("toast");
@@ -47,12 +49,14 @@ function showView(name) {
   const labels = {
     discover: "Discover jobs",
     pipeline: "Application pipeline",
+    preparation: "Preparation studio",
     profile: "My profile & CV",
     sources: "Sources & tools"
   };
   $("topbarSection").textContent = labels[name] || "Workspace";
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "pipeline") loadApplications();
+  if (name === "preparation") loadPreparationList(preparationApplicationId);
   if (name === "profile") loadProfile();
   if (name === "discover") loadJobs();
   if (name === "sources") loadSourceStatus();
@@ -318,6 +322,7 @@ function renderJobs(jobs) {
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +
       '<button class="primary-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
+      '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Prepare application ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +
       applyLink + originalLink +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
@@ -568,6 +573,24 @@ async function makeCoverLetter(jobId) {
   }
 }
 
+function downloadText(elementId, filename) {
+  const content = $(elementId)?.value || "";
+  if (!content.trim()) {
+    toast("There is no draft content to download.", "error");
+    return;
+  }
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = (filename || "application-draft") + ".txt";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+  toast("Draft downloaded as a text file.");
+}
+
 async function copyText(id) {
   const value = $(id)?.value || "";
   try {
@@ -576,6 +599,242 @@ async function copyText(id) {
   } catch (_) {
     $(id)?.select();
     toast("Select the text and copy it with Ctrl+C.");
+  }
+}
+
+function prepareExistingApplication(applicationId) {
+  preparationApplicationId = Number(applicationId);
+  showView("preparation");
+}
+
+async function prepareJob(jobId) {
+  try {
+    const result = await api("/api/applications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job_id: jobId, status: "Saved" })
+    });
+    trackedJobIds.add(jobId);
+    preparationApplicationId = result.id;
+    await refreshStats();
+    showView("preparation");
+    toast(result.duplicate ? "Opening your existing preparation workspace." : "Opportunity added to your pipeline. Let's prepare it.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function loadPreparationList(selectedId = null) {
+  const select = $("prepApplicationSelect");
+  if (!select) return;
+  try {
+    const items = await api("/api/applications");
+    select.replaceChildren();
+    if (!items.length) {
+      select.add(new Option("No saved opportunities yet", ""));
+      $("prepWorkspace").hidden = true;
+      $("prepEmpty").hidden = false;
+      return;
+    }
+    for (const item of items) {
+      const label = item.job_title + " · " + item.company + " · " + item.status;
+      select.add(new Option(label, String(item.id)));
+    }
+    const chosen = selectedId || preparationApplicationId || items[0].id;
+    select.value = String(chosen);
+    if (select.value !== String(chosen)) select.value = String(items[0].id);
+    await loadPreparation(select.value);
+  } catch (error) {
+    select.replaceChildren(new Option("Could not load saved opportunities", ""));
+    $("prepEmpty").hidden = false;
+    $("prepWorkspace").hidden = true;
+    toast(error.message, "error");
+  }
+}
+
+async function loadPreparation(applicationId) {
+  if (!applicationId) return;
+  preparationApplicationId = Number(applicationId);
+  const workspace = $("prepWorkspace");
+  const empty = $("prepEmpty");
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation");
+    preparationData = data;
+    empty.hidden = true;
+    workspace.hidden = false;
+    $("prepRoleTitle").textContent = data.application.job_title + " · " + data.application.company;
+    $("prepRoleMeta").textContent = [
+      data.application.location,
+      data.application.source,
+      data.application.status
+    ].filter(Boolean).join(" · ");
+    const originalSourceUrl = safeHttpUrl(data.application.source_url);
+    const applicationUrl = safeHttpUrl(data.application.application_url);
+    const freehire = String(data.application.source || "").startsWith("Freehire");
+    const link = $("prepSourceLink");
+    link.href = originalSourceUrl || applicationUrl || "#";
+    link.textContent = freehire && !originalSourceUrl ? "Open via Freehire ↗" : "Open source listing ↗";
+    const sourceUrl = originalSourceUrl || applicationUrl;
+    link.hidden = !sourceUrl;
+    link.onclick = sourceUrl ? () => markPrepFlag("source_opened", true) : null;
+    $("prepCoverLetter").value = data.cover_letter_draft || "";
+    $("prepGenerateButton").hidden = Boolean(data.cover_letter_draft);
+    $("prepRegenerateButton").hidden = !data.cover_letter_draft;
+    $("prepNotice").textContent = data.cover_letter_draft
+      ? "Your saved drafts are loaded. Changes are kept with this opportunity; regenerate only when you explicitly choose to replace the drafts."
+      : "Generate editable materials from your saved profile and resume. Your originals will not be changed.";
+    renderPrepSuggestions(data.resume_suggestions || [], data.skills_without_resume_evidence || [], data.candidate || {});
+    renderPrepAnswers(data.application_answers || []);
+    renderPreparationReadiness(data.readiness || {});
+    setFeedback("prepSaveFeedback", "");
+  } catch (error) {
+    empty.hidden = false;
+    workspace.hidden = true;
+    toast(error.message, "error");
+  }
+}
+
+function renderPrepSuggestions(suggestions, missingSkills, candidate) {
+  const root = $("prepResumeSuggestions");
+  const status = $("prepResumeStatus");
+  if (!candidate.resume_uploaded) {
+    root.innerHTML = '<div class="prep-placeholder"><strong>No resume uploaded yet.</strong><p>Upload a selectable-text PDF in My profile & CV to identify exact supporting excerpts. You can still prepare a cover letter and answers from your saved profile.</p><button class="secondary-button" onclick="showView(&#39;profile&#39;)">Open profile & CV</button></div>';
+    status.textContent = "Resume evidence unavailable.";
+    $("prepMissingSkills").innerHTML = "";
+    return;
+  }
+  if (!suggestions.length) {
+    root.innerHTML = '<div class="prep-placeholder">No exact resume excerpts were found for the skills identified in this posting. This does not mean you lack those skills; review your CV manually.</div>';
+    status.textContent = "No matching excerpts detected.";
+  } else {
+    root.innerHTML = suggestions.map(item => {
+      const id = escapeHtml(item.id);
+      const choice = ["pending", "prioritise", "ignore"].includes(item.decision) ? item.decision : "pending";
+      return '<article class="prep-evidence-item"><div class="prep-evidence-top"><strong>' + escapeHtml(item.requirement) + '</strong><select data-suggestion-id="' + id + '" aria-label="Decision for ' + escapeHtml(item.requirement) + ' evidence">' +
+        '<option value="pending" ' + (choice === "pending" ? "selected" : "") + '>Review later</option>' +
+        '<option value="prioritise" ' + (choice === "prioritise" ? "selected" : "") + '>Prioritise in CV</option>' +
+        '<option value="ignore" ' + (choice === "ignore" ? "selected" : "") + '>Do not use</option></select></div>' +
+        '<blockquote>' + escapeHtml(item.evidence_quote) + '</blockquote><p>' + escapeHtml(item.action) + '</p></article>';
+    }).join("");
+    status.textContent = suggestions.length + " evidence excerpt(s) found in your existing resume.";
+  }
+  $("prepMissingSkills").innerHTML = missingSkills.length
+    ? '<div class="prep-gap-note"><strong>Not found in this CV (not proof you lack the skill)</strong><p>' + missingSkills.map(escapeHtml).join(" · ") + '</p></div>'
+    : "";
+}
+
+function renderPrepAnswers(answers) {
+  const root = $("prepAnswers");
+  if (!answers.length) {
+    root.innerHTML = '<div class="prep-placeholder">Generate draft materials to create editable answers for common application questions.</div>';
+    return;
+  }
+  root.innerHTML = answers.map(item => {
+    const id = escapeHtml(item.id);
+    return '<article class="prep-answer-item"><label for="prep-answer-' + id + '">' + escapeHtml(item.question) + '</label>' +
+      '<textarea id="prep-answer-' + id + '" data-answer-id="' + id + '" rows="5">' + escapeHtml(item.answer) + '</textarea>' +
+      '<button class="answer-copy-button" onclick="copyText(&#39;prep-answer-' + id + '&#39;)">Copy answer</button>' +
+      (item.evidence?.length ? '<p class="prep-answer-evidence">Based on: ' + item.evidence.map(escapeHtml).join(" · ") + '</p>' : '') +
+      '</article>';
+  }).join("");
+}
+
+function renderPreparationReadiness(readiness) {
+  const items = readiness.items || [];
+  $("prepReadinessPercent").textContent = (readiness.percentage || 0) + "%";
+  $("prepReadinessBar").style.width = (readiness.percentage || 0) + "%";
+  $("prepChecklist").innerHTML = items.map(item => {
+    const control = item.manual
+      ? '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="markPrepFlag(&#39;' + escapeHtml(item.flag) + '&#39;,this.checked)" aria-label="' + escapeHtml(item.label) + '">'
+      : '<span class="prep-auto-state ' + (item.done ? "done" : "") + '">' + (item.done ? "✓" : "–") + '</span>';
+    return '<label class="prep-check-item ' + (item.done ? "complete" : "") + '">' + control +
+      '<span><strong>' + escapeHtml(item.label) + '</strong><small>' + escapeHtml(item.detail) + '</small></span></label>';
+  }).join("");
+}
+
+async function generatePreparation(regenerate = false) {
+  if (!preparationApplicationId) return;
+  if (regenerate && !window.confirm("Regenerate drafts from your current profile and resume? This replaces the saved cover letter and answer drafts for this opportunity.")) return;
+  const button = regenerate ? $("prepRegenerateButton") : $("prepGenerateButton");
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Preparing…";
+  setFeedback("prepSaveFeedback", "Building evidence-backed drafts…");
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ regenerate })
+    });
+    preparationData = data;
+    await loadPreparation(preparationApplicationId);
+    $("prepNotice").textContent = data.notice || "Drafts generated. Review and personalise every statement.";
+    toast("Draft materials are ready for your review.");
+  } catch (error) {
+    setFeedback("prepSaveFeedback", error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+async function savePreparation(quiet = false, requestedFlags = null) {
+  if (!preparationApplicationId || !preparationData) return;
+  const answers = [...document.querySelectorAll("[data-answer-id]")].map(input => ({
+    id: input.dataset.answerId,
+    answer: input.value
+  }));
+  const decisions = {};
+  document.querySelectorAll("[data-suggestion-id]").forEach(select => {
+    decisions[select.dataset.suggestionId] = select.value;
+  });
+  const coverLetter = $("prepCoverLetter").value;
+  const flags = { ...(preparationData.review_flags || {}) };
+  if (coverLetter !== (preparationData.cover_letter_draft || "")) flags.cover_letter_reviewed = false;
+  const previousAnswers = new Map((preparationData.application_answers || []).map(item => [item.id, item.answer]));
+  if (answers.some(item => previousAnswers.has(item.id) && previousAnswers.get(item.id) !== item.answer)) flags.answers_reviewed = false;
+  const previousDecisions = new Map((preparationData.resume_suggestions || []).map(item => [item.id, item.decision || "pending"]));
+  if (Object.entries(decisions).some(([id, decision]) => previousDecisions.has(id) && previousDecisions.get(id) !== decision)) flags.resume_suggestions_reviewed = false;
+  const effectiveFlags = requestedFlags || flags;
+  try {
+    const updated = await api("/api/applications/" + preparationApplicationId + "/preparation", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cover_letter_draft: coverLetter,
+        answer_updates: answers,
+        resume_suggestion_decisions: decisions,
+        review_flags: effectiveFlags
+      })
+    });
+    preparationData = updated;
+    renderPreparationReadiness(updated.readiness || {});
+    setFeedback("prepSaveFeedback", "Saved locally for this opportunity.", "success");
+    if (!quiet) toast("Preparation drafts saved.");
+    return true;
+  } catch (error) {
+    setFeedback("prepSaveFeedback", error.message, "error");
+    if (!quiet) toast(error.message, "error");
+    return false;
+  }
+}
+
+async function markPrepFlag(flag, checked) {
+  if (!preparationApplicationId || !preparationData) return;
+  const draftsSaved = await savePreparation(true);
+  if (!draftsSaved) return;
+  const flags = { ...(preparationData.review_flags || {}), [flag]: Boolean(checked) };
+  try {
+    const updated = await api("/api/applications/" + preparationApplicationId + "/preparation", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ review_flags: flags })
+    });
+    preparationData = updated;
+    renderPreparationReadiness(updated.readiness || {});
+    if (flag === "source_opened") toast("Source review marked.");
+  } catch (error) {
+    toast(error.message, "error");
   }
 }
 
@@ -768,7 +1027,8 @@ function renderPipeline(items) {
       '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "") + '</div>' +
       '<select aria-label="Update status for ' + escapeHtml(item.job_title) + '" onchange="updateApplication(' + item.id + ',this.value)">' +
       APPLICATION_STATUSES.map(status => '<option ' + (item.status === status ? "selected" : "") + '>' + status + '</option>').join("") +
-      '</select>' + (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
+      '</select><button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Prepare ↗</button>' +
+      (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
       '</article>';
   }).join("");
 }

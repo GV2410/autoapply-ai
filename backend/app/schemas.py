@@ -197,6 +197,8 @@ class ResumeSectionUpdate(BaseModel):
     heading: str = Field(min_length=1, max_length=100)
     paragraphs: list[str] = Field(default_factory=list, max_length=100)
     included: bool = True
+    matched_skills: list[str] = Field(default_factory=list, max_length=40)
+    relevance_score: int = Field(default=0, ge=0, le=100)
 
     @field_validator("heading")
     @classmethod

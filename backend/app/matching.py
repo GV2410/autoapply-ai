@@ -5,7 +5,7 @@ import re
 from typing import Optional
 
 from .job_intelligence import analyse_job_description
-from .skill_catalog import detect_skill_keys
+from .skill_catalog import detect_skill_keys, display_skill_labels
 
 
 STOP = {
@@ -147,8 +147,10 @@ def score_job(
     jd = f"{job_title or ''} {description}"
     candidate_skill_set = _detected_skills(resume)
     required_skill_set = _detected_skills(description)
-    matched_skills = sorted(candidate_skill_set & required_skill_set)
-    missing_skills = sorted(required_skill_set - candidate_skill_set)
+    matched_skill_keys = candidate_skill_set & required_skill_set
+    missing_skill_keys = required_skill_set - candidate_skill_set
+    matched_skills = display_skill_labels(matched_skill_keys)
+    missing_skills = display_skill_labels(missing_skill_keys)
 
     skill_score = (
         round(100 * len(matched_skills) / len(required_skill_set))

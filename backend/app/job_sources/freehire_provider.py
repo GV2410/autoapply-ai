@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from ..text_utils import clean_job_text
+
 BASE_URL = "https://freehire.me/api/v1/jobs/search"
 PROJECT_USER_AGENT = "AutoApplyAI/0.7 (+https://github.com/GV2410/autoapply-ai)"
 
@@ -51,7 +53,7 @@ def normalize_freehire_job(item: dict[str, Any]) -> dict[str, Any]:
         if isinstance(skills_value, list)
         else []
     )
-    description = _as_text(job.get("description") or job.get("summary"))
+    description = clean_job_text(_as_text(job.get("description") or job.get("summary")))
     if skills:
         description = (description + "\n\nSkills: " + ", ".join(skills)).strip()
 

@@ -6,6 +6,12 @@ AutoApply AI should not try to be another high-volume job scraper or an unattend
 
 The product principle is: **apply better, not blindly more.**
 
+## UI/UX refinement — v0.9
+
+The v0.8 visual system was audited against a 1920×1080 screenshot. The main issues were micro-typography, short controls, compressed filters, overly faint metadata and icon-only navigation at tablet widths. The v0.9 refinement increases type and control scales, gives filters more room, improves job-card hierarchy and uses a labelled bottom navigation on smaller screens.
+
+The full design specification, including audit table, tokens, responsive breakpoints, screen requirements, workflow states, accessibility and definition-of-done checklist, is in [docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md](UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md).
+
 ## Differentiators worth building
 
 ### 1. Eligibility Passport — P1

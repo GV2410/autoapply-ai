@@ -117,7 +117,11 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
 
     evidence_for_letter = [item["evidence_quote"] for item in evidence_suggestions[:2]]
     ordered_stories = _rank_stories(stories or [], required_skills or skills)
-    selected_story = ordered_stories[0] if ordered_stories else None
+    # Never insert an unrelated story merely because it is the newest saved example.
+    selected_story = next(
+        (story for story in ordered_stories if story.get("matched_skills")),
+        None,
+    )
 
     if selected_story:
         story_title = str(selected_story.get("title") or "an example from my experience")

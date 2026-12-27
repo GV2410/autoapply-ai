@@ -1668,3 +1668,7 @@ def list_demo_submissions(
         }
         for item in items
     ]
+
+
+from .batch_api import router as batch_automation_router
+app.include_router(batch_automation_router)

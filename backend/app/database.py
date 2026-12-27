@@ -19,20 +19,43 @@ _CANDIDATE_ADDITIVE_COLUMNS = {
     "github_url": "VARCHAR(300) NOT NULL DEFAULT ''",
     "portfolio_url": "VARCHAR(300) NOT NULL DEFAULT ''",
     "graduation_year": "VARCHAR(10) NOT NULL DEFAULT ''",
+    "degree_level": "VARCHAR(60) NOT NULL DEFAULT ''",
+    "discipline": "VARCHAR(120) NOT NULL DEFAULT ''",
+    "cgpa": "FLOAT NULL",
+    "cgpa_scale": "FLOAT NULL",
+}
+
+_JOB_ADDITIVE_COLUMNS = {
+    "eligible_degree_levels": "JSON NOT NULL DEFAULT '[]'",
+    "eligible_disciplines": "JSON NOT NULL DEFAULT '[]'",
+    "graduation_years": "JSON NOT NULL DEFAULT '[]'",
+    "min_cgpa": "FLOAT NULL",
+    "cgpa_scale": "FLOAT NULL",
 }
 
 def init_db():
     Base.metadata.create_all(bind=engine)
     inspector = inspect(engine)
-    if "candidates" not in inspector.get_table_names():
-        return
-    existing = {column["name"] for column in inspector.get_columns("candidates")}
+    existing_tables = set(inspector.get_table_names())
+
+    # Additive migrations preserve existing candidate, job and application rows.
+    # All identifiers and SQL definitions come from static constants above.
+    migrations = {
+        "candidates": _CANDIDATE_ADDITIVE_COLUMNS,
+        "jobs": _JOB_ADDITIVE_COLUMNS,
+    }
     with engine.begin() as connection:
-        for name, definition in _CANDIDATE_ADDITIVE_COLUMNS.items():
-            if name not in existing:
-                connection.execute(text(
-                    f'ALTER TABLE candidates ADD COLUMN "{name}" {definition}'
-                ))
+        for table_name, definitions in migrations.items():
+            if table_name not in existing_tables:
+                continue
+            existing_columns = {
+                column["name"] for column in inspector.get_columns(table_name)
+            }
+            for column_name, definition in definitions.items():
+                if column_name not in existing_columns:
+                    connection.execute(text(
+                        f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {definition}'
+                    ))
 
 def get_db():
     db = SessionLocal()

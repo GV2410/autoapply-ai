@@ -1,6 +1,7 @@
 import os
 from io import BytesIO
 from types import SimpleNamespace
+from docx import Document
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
@@ -178,6 +179,10 @@ def test_resume_version_generation_edit_export_and_original_preservation(client)
     assert docx_response.status_code == 200
     assert docx_response.content[:2] == b"PK"
     assert "application/vnd.openxmlformats-officedocument.wordprocessingml.document" in docx_response.headers["content-type"]
+    exported_docx = Document(BytesIO(docx_response.content))
+    docx_text = "\\n".join(paragraph.text for paragraph in exported_docx.paragraphs)
+    assert "Candidate-authored summary for this application." in docx_text
+    assert "BSc Data Science, expected 2027." not in docx_text
 
     pdf_response = client.get(
         f"/api/applications/{application_id}/resume-versions/{version['id']}/export.pdf"
@@ -185,6 +190,11 @@ def test_resume_version_generation_edit_export_and_original_preservation(client)
     assert pdf_response.status_code == 200
     assert pdf_response.content.startswith(b"%PDF")
     assert pdf_response.headers["content-type"] == "application/pdf"
+    pdf_document = fitz.open(stream=pdf_response.content, filetype="pdf")
+    pdf_text = "\\n".join(page.get_text() for page in pdf_document)
+    assert "Candidate-authored summary for this application." in pdf_text
+    assert "BSc Data Science, expected 2027." not in pdf_text
+    pdf_document.close()
 
     # The original extracted resume remains exactly the same after generation, editing and export.
     assert client.get("/api/candidate").json()["resume_text"] == original_resume_text

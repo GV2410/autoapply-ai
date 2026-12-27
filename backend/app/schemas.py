@@ -38,6 +38,15 @@ class JobIn(BaseModel):
     description: str = ""
     url: str = ""
     source: str = "Manual"
+    source_type: str = ""
+    source_url: str = ""
+    external_id: str = ""
+    posted_at: str = ""
+    application_deadline: str = ""
+    work_mode: str = ""
+    employment_type: str = ""
+    seniority: str = ""
+    skills: list[str] = Field(default_factory=list, max_length=100)
     eligible_degree_levels: list[str] = Field(default_factory=list, max_length=10)
     eligible_disciplines: list[str] = Field(default_factory=list, max_length=20)
     graduation_years: list[str] = Field(default_factory=list, max_length=20)

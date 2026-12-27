@@ -83,8 +83,6 @@ def normalize_himalayas_job(item: dict[str, Any]) -> dict[str, Any]:
         "salary_max": salary_max,
         "salary_currency": salary_currency,
         "salary_period": salary_period,
-        "himalayas_location_restrictions": restrictions,
-        "himalayas_open_to_india": open_to_india,
     }
 
 
@@ -147,8 +145,6 @@ def search_himalayas(
             continue
         normalized = normalize_himalayas_job(item)
         if not normalized["title"] or not normalized["url"]:
-            continue
-        if not normalized["himalayas_open_to_india"]:
             continue
         jobs.append(normalized)
     return jobs[:limit], {

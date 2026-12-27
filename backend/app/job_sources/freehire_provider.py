@@ -88,6 +88,7 @@ def search_freehire(
     employment_type: str = "full_time,internship",
     work_mode: str = "",
     posted_within_days: int | None = 30,
+    open_within_days: int | None = 30,
     experience_years_max: int | None = 1,
     include_unspecified_seniority: bool = True,
     include_unspecified_experience: bool = True,
@@ -115,6 +116,8 @@ def search_freehire(
         raise FreehireConfigurationError("offset plus limit must not exceed 10,000.")
     if posted_within_days is not None and not 1 <= posted_within_days <= 365:
         raise FreehireConfigurationError("posted_within_days must be between 1 and 365.")
+    if open_within_days is not None and not 1 <= open_within_days <= 365:
+        raise FreehireConfigurationError("open_within_days must be between 1 and 365.")
     if experience_years_max is not None and not 0 <= experience_years_max <= 20:
         raise FreehireConfigurationError("experience_years_max must be between 0 and 20.")
     if work_mode and work_mode not in {"remote", "hybrid", "onsite"}:
@@ -153,6 +156,8 @@ def search_freehire(
             params["experience_include_unspecified"] = "true"
     if posted_within_days is not None:
         params["posted_within_days"] = posted_within_days
+    if open_within_days is not None:
+        params["open_within_days"] = open_within_days
 
     headers = {"User-Agent": PROJECT_USER_AGENT, "Accept": "application/json"}
     api_key = os.getenv("FREEHIRE_API_KEY", "").strip()

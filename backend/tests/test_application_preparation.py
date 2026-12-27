@@ -83,8 +83,11 @@ def test_story_bank_example_is_used_instead_of_generic_role_fillers():
     about = materials["application_answers"][0]["answer"]
     why = materials["application_answers"][1]["answer"]
     cover = materials["cover_letter_draft"]
-    assert "Operations dashboard project" in about
-    assert "cleaned duplicate rows" in about
+    assert "Operations dashboard project" not in about
+    assert "Operations dashboard project" not in why
+    assert "Operations dashboard project" not in cover
+    assert "a student club tracked registrations" in about.lower()
+    assert "I combined the sheets" in about
     assert "Power BI dashboard" in why
     assert "committee could review registrations" in cover
     assert "I am writing to express my interest" not in cover
@@ -116,3 +119,26 @@ def test_resume_sentence_without_job_skill_does_not_become_a_suggestion():
 
     assert suggestions == []
     assert "SQL" in not_found
+
+
+
+def test_story_bank_action_fragments_are_turned_into_first_person_sentences():
+    candidate = _candidate()
+    story = {
+        "id": 99,
+        "category": "project",
+        "title": "Private working label - never paste this",
+        "situation": "A local team needed a weekly report from disconnected files.",
+        "actions": "Built a consolidated Excel tracker and checked duplicate records",
+        "result": "Reduced the time spent preparing the report",
+        "learning": "How to validate source data before sharing a dashboard",
+        "skills": ["Excel", "data cleaning"],
+    }
+    materials = build_application_materials(candidate, _job(), [story])
+    all_copy = materials["cover_letter_draft"] + " " + " ".join(
+        item["answer"] for item in materials["application_answers"]
+    )
+    assert "Private working label" not in all_copy
+    assert "I built a consolidated Excel tracker" in all_copy
+    assert "This reduced the time spent preparing the report" in all_copy
+    assert "I learned how to validate source data" in all_copy

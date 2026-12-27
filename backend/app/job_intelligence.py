@@ -1,24 +1,17 @@
 """Deterministic, evidence-backed job description extraction.
 
-This deliberately avoids inventing requirements. Only recognised phrases are
-returned, and callers must present extracted criteria for user confirmation.
+The analyser uses a shared curated skill dictionary and explicit evidence. It
+never treats its skill inventory as exhaustive; unrecognised requirements are
+surfaced for manual review.
 """
 from __future__ import annotations
 
 import re
 from typing import Any
 
+from .skill_catalog import SKILL_LABELS, ALL_SKILL_ALIASES, detect_skill_labels, is_known_skill_phrase
 from .text_utils import clean_job_text
 
-KNOWN_SKILLS = [
-    "Python", "SQL", "Excel", "Power BI", "Tableau", "Looker", "R",
-    "Java", "JavaScript", "C++", "Machine Learning", "Statistics",
-    "Financial Modelling", "Financial Analysis", "Accounting", "Valuation",
-    "Data Analysis", "Data Visualisation", "Data Visualization", "ETL",
-    "PowerPoint", "Google Sheets", "Salesforce", "HubSpot", "SAP",
-    "Market Research", "Business Analysis", "Stakeholder Management",
-    "Communication", "Project Management", "Agile", "Jira",
-]
 
 DISCIPLINES = [
     "Data Science", "Data Analytics", "Computer Science", "Information Technology",
@@ -26,6 +19,28 @@ DISCIPLINES = [
     "Business Administration", "Business Analytics", "Management", "Engineering",
     "Actuarial Science", "Operations Research",
 ]
+
+_IGNORED_REQUIREMENTS = {
+    "and", "or", "with", "in", "of", "the", "a", "an", "good", "strong",
+    "excellent", "effective", "written", "verbal", "communication", "skills",
+    "skill", "experience", "years", "year", "required", "preferred",
+    "proficiency", "proficient", "knowledge", "familiarity", "ability",
+    "problem solving", "problem-solving", "teamwork", "collaboration",
+    "stakeholder management", "attention to detail", "analytical thinking",
+    "bachelor degree", "bachelors degree", "masters degree", "degree",
+}
+_REQUIREMENT_LABEL = re.compile(
+    r"\b(?:technical\s+)?(?:skills?|technologies|tech(?:nology)?\s+stack|"
+    r"tools|frameworks|platforms|libraries|databases|programming\s+languages|"
+    r"must[- ]have|nice[- ]to[- ]have|required\s+skills?)\b\s*[:\-–]\s*(.*)",
+    flags=re.IGNORECASE,
+)
+_REQUIREMENT_PHRASE = re.compile(
+    r"\b(?:experience\s+with|proficien(?:t|cy)\s+in|hands[- ]on\s+with|"
+    r"knowledge\s+of|familiarity\s+with|must\s+have|nice\s+to\s+have)\s+"
+    r"([^.;\n]{2,160})",
+    flags=re.IGNORECASE,
+)
 
 
 def _unique(items: list[str]) -> list[str]:
@@ -43,6 +58,76 @@ def _context(text: str, match: re.Match[str], radius: int = 85) -> str:
     start = max(0, match.start() - radius)
     end = min(len(text), match.end() + radius)
     return re.sub(r"\s+", " ", text[start:end]).strip()
+
+
+def _looks_like_unmapped_technical_term(value: str) -> bool:
+    phrase = re.sub(r"\s+", " ", value.strip(" \t\r\n•*-:()[]{}"))
+    if not phrase or len(phrase) > 70:
+        return False
+    lowered = phrase.casefold()
+    if lowered in _IGNORED_REQUIREMENTS or is_known_skill_phrase(phrase):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z0-9+#./-]*", phrase)
+    if not words or len(words) > 6:
+        return False
+    if all(word.casefold() in _IGNORED_REQUIREMENTS for word in words):
+        return False
+    # In labelled technical lists, proper nouns, acronyms, camel-case tokens,
+    # versioned names and punctuation-bearing names are useful review signals.
+    return bool(
+        re.search(r"\d|[+#./]", phrase)
+        or re.search(r"[a-z][A-Z]", phrase)
+        or re.search(r"\b[A-Z]{2,}\b", phrase)
+        or (len(words) <= 4 and any(word[:1].isupper() for word in words))
+    )
+
+
+def _unparsed_requirements(text: str) -> list[str]:
+    candidates: list[str] = []
+    for line in text.splitlines():
+        clean_line = re.sub(r"\s+", " ", line).strip()
+        if not clean_line:
+            continue
+        candidate_text = ""
+        labelled = _REQUIREMENT_LABEL.search(clean_line)
+        if labelled:
+            candidate_text = labelled.group(1)
+        else:
+            explicit = _REQUIREMENT_PHRASE.search(clean_line)
+            if explicit:
+                candidate_text = explicit.group(1)
+        if not candidate_text:
+            continue
+        # Split common list separators without splitting names such as CI/CD.
+        parts = re.split(r"\s*[,;|•]\s*|\s+\band\b\s+|\s+\bor\b\s+", candidate_text, flags=re.I)
+        for part in parts:
+            phrase = re.sub(r"\s+", " ", part.strip(" \t\r\n•*-:()[]{}"))
+            if _looks_like_unmapped_technical_term(phrase):
+                candidates.append(phrase)
+    return _unique(candidates)[:20]
+
+
+def _extract_cgpa(text: str) -> tuple[float | None, float | None, re.Match[str] | None]:
+    score = r"(\d{1,2}(?:\.\d{1,2})?)"
+    scale = r"(10(?:\.0)?|4(?:\.0)?|5(?:\.0)?)"
+    patterns = [
+        # Indian wording: "minimum 7.5 CGPA on a 10 scale".
+        rf"\b(?:(?:minimum|min\.?|at least|not less than)\s*)?{score}\s*\+?\s*(?:cgpa|gpa)\s+on\s+(?:a\s+)?{scale}\s*(?:[- ]point)?\s*scale\b",
+        # Conventional wording: "minimum 3.5/4.0 GPA" or "7.5 CGPA out of 10".
+        rf"\b(?:minimum|min\.?|at least|not less than)?\s*{score}\s*\+?\s*(?:cgpa|gpa)?\s*(?:/|out of)\s*{scale}\b",
+        # Common Indian shorthand: "7.5+ CGPA".
+        rf"\b{score}\s*\+\s*(?:cgpa|gpa)\b",
+        rf"\b(?:minimum|min\.?|at least|not less than)\s*{score}\s*(?:cgpa|gpa)\b",
+        rf"\b(?:cgpa|gpa)\s*(?:of|:|>=|at least|minimum)?\s*{score}\s*\+?\b",
+    ]
+    for index, pattern in enumerate(patterns):
+        match = re.search(pattern, text, flags=re.IGNORECASE)
+        if not match:
+            continue
+        min_value = float(match.group(1))
+        scale_value = float(match.group(2)) if index in (0, 1) and match.lastindex and match.lastindex >= 2 and match.group(2) else None
+        return min_value, scale_value, match
+    return None, None, None
 
 
 def analyse_job_description(description: str) -> dict[str, Any]:
@@ -77,26 +162,14 @@ def analyse_job_description(description: str) -> dict[str, Any]:
             evidence.append({"field": "graduation_years", "text": line.strip()[:180]})
     graduation_years = _unique(graduation_years)
 
-    min_cgpa = None
-    cgpa_scale = None
-    cgpa_patterns = [
-        r"\b(?:minimum|min\.?|at least|not less than)\s*(\d(?:\.\d{1,2})?)\s*(?:cgpa|gpa)?\s*(?:/|out of)\s*(10|4|5)\b",
-        r"\b(?:minimum|min\.?|at least)\s*(\d(?:\.\d{1,2})?)\s*(?:cgpa|gpa)\b",
-        r"\b(?:cgpa|gpa)\s*(?:of|:|>=|at least|minimum)?\s*(\d(?:\.\d{1,2})?)\s*(?:/|out of)\s*(10|4|5)\b",
-    ]
-    for pattern in cgpa_patterns:
-        match = re.search(pattern, text, flags=re.I)
-        if match:
-            min_cgpa = float(match.group(1))
-            if match.lastindex and match.lastindex >= 2 and match.group(2):
-                cgpa_scale = float(match.group(2))
-            evidence.append({"field": "cgpa", "text": _context(text, match, 55)})
-            break
+    min_cgpa, cgpa_scale, cgpa_match = _extract_cgpa(text)
+    if cgpa_match:
+        evidence.append({"field": "cgpa", "text": _context(text, cgpa_match, 55)})
 
-    skills: list[str] = []
-    for skill in KNOWN_SKILLS:
-        if re.search(r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])", text, flags=re.I):
-            skills.append(skill)
+    skills = detect_skill_labels(text)
+    unparsed = _unparsed_requirements(text)
+    for item in unparsed[:6]:
+        evidence.append({"field": "unparsed_requirement", "text": item})
 
     experience = None
     experience_match = re.search(
@@ -145,10 +218,15 @@ def analyse_job_description(description: str) -> dict[str, Any]:
         "min_cgpa": min_cgpa,
         "cgpa_scale": cgpa_scale,
         "skills": _unique(skills),
+        "unparsed_requirements": unparsed,
+        "coverage_notice": (
+            "This is a curated local skill dictionary, not an exhaustive parser. "
+            "Compare the technical requirements with the employer's original description."
+        ),
         "experience_text": experience,
         "work_mode": work_mode,
         "employment_type": employment_type,
         "confidence": confidence,
-        "evidence": evidence[:12],
-        "notice": "Rule-based extraction, not an employer-verified interpretation. Review the evidence before applying these criteria.",
+        "evidence": evidence[:18],
+        "notice": "Rule-based extraction, not an employer-verified interpretation. Review the evidence and original listing before applying.",
     }

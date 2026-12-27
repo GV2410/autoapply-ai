@@ -61,7 +61,9 @@ def normalize_himalayas_job(item: dict[str, Any]) -> dict[str, Any]:
     salary_min = item.get("minSalary")
     salary_max = item.get("maxSalary")
     salary_currency = str(item.get("currency") or "").strip().upper()
-    salary_period = str(item.get("salaryPeriod") or "").strip().lower()
+    salary_period = str(
+        item.get("salaryPeriod") or ("annual" if salary_min is not None or salary_max is not None else "")
+    ).strip().lower()
 
     return {
         "title": title,

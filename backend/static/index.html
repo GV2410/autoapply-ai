@@ -1,113 +1,177 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AutoApply AI</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><header><div><span class="mark">A</span><strong>AutoApply AI</strong></div><span class="muted">Your job search copilot</span></header><main>
-<section class="hero"><div><p class="eyebrow">JOB SEARCH WORKSPACE</p><h1>Find the right role.<br><em>Apply with confidence.</em></h1><p class="muted">Match your resume, prepare applications and organise every opportunity.</p></div><div class="status"><span class="dot"></span> Local workspace active</div></section>
-<section class="grid">
-<article class="panel"><h2>01 · Candidate profile</h2>
-<label>Full name<input id="name" placeholder="Your name"></label><label>Email<input id="email" type="email" placeholder="you@example.com"></label><label>Preferred location<input id="location" placeholder="Mumbai, Pune, Bengaluru"></label><label>Target roles<input id="roles" placeholder="Business Analyst, Data Analyst"></label><label>Skills<input id="skills" placeholder="Python, SQL, Excel, Power BI"></label><label>Education<input id="education" placeholder="BSc Data Science"></label>
-<h3>Eligibility Passport</h3>
-<p class="muted">Add only confirmed details. CGPA is optional; leave it blank when a job does not require it.</p>
-<label>Degree level<select id="degree_level"><option value="">Not provided</option><option>Diploma</option><option>Undergraduate</option><option>Postgraduate</option><option>Doctorate</option></select></label>
-<label>Discipline / major<input id="discipline" placeholder="Data Science"></label>
-<label>CGPA / GPA (optional)<input id="cgpa" type="number" min="0" step="0.01" placeholder="Leave blank if not applicable"></label>
-<label>CGPA scale (optional)<input id="cgpa_scale" type="number" min="0.1" step="0.1" placeholder="For example, 10 or 4"></label>
-<label>Graduation year<input id="graduation_year" placeholder="2027"></label>
-<label>Phone<input id="phone" placeholder="+91 98XXXXXXXX"></label>
-<label>LinkedIn URL<input id="linkedin_url" placeholder="https://linkedin.com/in/your-profile"></label>
-<label>GitHub URL<input id="github_url" placeholder="https://github.com/username"></label>
-<label>Portfolio URL<input id="portfolio_url" placeholder="https://your-portfolio.example"></label>
-<button onclick="saveProfile()">Save profile</button><hr><label>Upload resume (PDF)<input id="resume" type="file" accept=".pdf"></label><button class="secondary" onclick="uploadResume()">Parse resume</button><p id="resumeMsg" class="muted"></p></article>
-<article class="panel"><h2>02 · Discover opportunities</h2><div class="search"><input id="q" placeholder="Search title, company or skills"><input id="locFilter" placeholder="Location"><button onclick="loadJobs()">Search</button></div>
-<div class="source-search india-search">
-<h3>India-first job search</h3>
-<p class="muted">Search India-wide or narrow to one city. The default search prioritises internships, junior roles, jobs with up to one year of experience, and listings posted and first seen in the last 30 days. Freehire read access is free for personal/non-commercial use.</p>
-<label>Role / skills<input id="indiaSearchQuery" value="Business Analyst" placeholder="Business Analyst, Data Analyst, Financial Analyst"></label>
-<div class="search-filters">
-<label>Location<select id="indiaSearchCity">
-<option value="">All India</option>
-<option>Ahmedabad</option><option>Bengaluru</option><option>Chennai</option><option>Delhi</option><option>Gurugram</option><option>Hyderabad</option><option>Kolkata</option><option>Mumbai</option><option>Noida</option><option>Pune</option>
-</select></label>
-<label>Role category<select id="indiaSearchCategory">
-<option value="">All categories</option>
-<option value="business_analysis">Business Analysis</option>
-<option value="data_analytics">Data Analytics</option>
-<option value="data_science">Data Science</option>
-<option value="finance,financial_services">Finance / Financial Services</option>
-<option value="operations">Operations</option>
-<option value="marketing">Marketing</option>
-<option value="sales">Sales</option>
-</select></label>
-<label>Employment type<select id="indiaSearchEmployment">
-<option value="full_time,internship">Full-time + internships</option>
-<option value="full_time">Full-time</option>
-<option value="internship">Internships</option>
-<option value="part_time">Part-time</option>
-<option value="contract">Contract</option>
-</select></label>
-<label>Work mode<select id="indiaSearchWorkMode">
-<option value="">Any work mode</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option>
-</select></label>
-<label>Posted within<select id="indiaSearchPosted"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
-<label>Experience maximum<select id="indiaSearchExperience"><option value="0">0 years</option><option value="1" selected>1 year</option><option value="2">2 years</option></select></label>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css?v=0.8.0">
+  <title>AutoApply AI — Career workspace</title>
+</head>
+<body>
+<div class="app-frame">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="AutoApply AI home">
+      <span class="brand-mark">A</span>
+      <span><strong>AutoApply</strong><small>CAREER WORKSPACE</small></span>
+    </a>
+    <div class="sidebar-label">WORKSPACE</div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-view="discover"><span class="nav-icon">⌕</span><span>Discover jobs</span><kbd>01</kbd></button>
+      <button class="nav-link" data-view="pipeline"><span class="nav-icon">▤</span><span>Application pipeline</span><kbd>02</kbd></button>
+      <button class="nav-link" data-view="profile"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>03</kbd></button>
+      <button class="nav-link" data-view="sources"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>04</kbd></button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-note">
+      <span class="note-icon">✦</span>
+      <strong>Apply with intent.</strong>
+      <p>Find relevant roles, check your fit, then keep every application organised.</p>
+    </div>
+    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.8</span></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><span>Workspace</span><span class="crumb-sep">/</span><strong id="topbarSection">Discover jobs</strong></div>
+      <div class="topbar-actions">
+        <span class="india-pill"><span>🇮🇳</span> INDIA-FIRST</span>
+        <button class="icon-button" onclick="showView('profile')" title="Open profile" aria-label="Open profile">◉</button>
+        <span class="avatar" id="avatarInitial">G</span>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="view active" id="view-discover">
+        <div class="page-heading discover-heading">
+          <div>
+            <p class="eyebrow">YOUR CAREER RADAR <span class="eyebrow-line"></span></p>
+            <h1>Find work that<br><span>moves you forward.</span></h1>
+            <p class="page-subtitle">One search across India. A clearer view of fit, freshness and what to do next.</p>
+          </div>
+          <div class="heading-aside">
+            <div class="live-indicator"><span class="pulse-dot"></span> Search workspace ready</div>
+            <p>Built for students, graduates<br>and early-career candidates.</p>
+          </div>
+        </div>
+
+        <div class="stat-strip">
+          <div class="stat-card"><span class="stat-icon violet">⌕</span><div><strong id="statJobs">0</strong><small>Jobs in workspace</small></div></div>
+          <div class="stat-card"><span class="stat-icon mint">▤</span><div><strong id="statSaved">0</strong><small>Saved opportunities</small></div></div>
+          <div class="stat-card"><span class="stat-icon amber">◎</span><div><strong id="statApplied">0</strong><small>Applications started</small></div></div>
+          <div class="stat-card profile-stat"><span class="stat-icon blue">✦</span><div><strong id="profileCompletion">—</strong><small>Profile readiness</small></div><button class="text-button" onclick="showView('profile')">Complete profile ↗</button></div>
+        </div>
+
+        <section class="search-panel">
+          <div class="search-panel-top">
+            <div><span class="section-kicker">01 / DISCOVER</span><h2>What role are you looking for?</h2></div>
+            <span class="source-badge"><span class="source-dot"></span> Freehire India catalogue</span>
+          </div>
+          <div class="primary-search-row">
+            <label class="search-field role-field"><span class="field-icon">⌕</span><span class="sr-only">Job title or skill</span><input id="indiaSearchQuery" value="Business Analyst" placeholder="Job title, skill or company" autocomplete="off" onkeydown="if(event.key==='Enter')searchIndiaJobs(0)"></label>
+            <label class="search-field city-field"><span class="field-icon">⌖</span><span class="sr-only">City</span><select id="indiaSearchCity">
+              <option value="">All India</option><option>Ahmedabad</option><option>Bengaluru</option><option>Chennai</option><option>Delhi</option><option>Gurugram</option><option>Hyderabad</option><option>Kolkata</option><option>Mumbai</option><option>Noida</option><option>Pune</option>
+            </select></label>
+            <button class="primary-button search-button" id="searchButton" onclick="searchIndiaJobs(0)"><span>Search jobs</span><span class="button-arrow">↗</span></button>
+          </div>
+          <div class="filter-row">
+            <label><span>Role family</span><select id="indiaSearchCategory">
+              <option value="">All categories</option><option value="business_analysis">Business Analysis</option><option value="data_analytics">Data Analytics</option><option value="data_science">Data Science</option><option value="finance,financial_services">Finance & Financial Services</option><option value="operations">Business Operations</option><option value="marketing">Marketing</option><option value="sales">Sales</option>
+            </select></label>
+            <label><span>Employment</span><select id="indiaSearchEmployment"><option value="full_time,internship">Full-time + Internship</option><option value="full_time">Full-time</option><option value="internship">Internship</option><option value="part_time">Part-time</option><option value="contract">Contract</option></select></label>
+            <label><span>Work mode</span><select id="indiaSearchWorkMode"><option value="">Any mode</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
+            <label><span>Freshness</span><select id="indiaSearchPosted"><option value="7">Past 7 days</option><option value="14">Past 14 days</option><option value="30" selected>Past 30 days</option><option value="60">Past 60 days</option><option value="90">Past 90 days</option></select></label>
+            <label><span>Experience</span><select id="indiaSearchExperience"><option value="0">0 years</option><option value="1">Up to 1 year</option><option value="2" selected>Up to 2 years</option><option value="3">Up to 3 years</option></select></label>
+          </div>
+          <div class="search-panel-bottom">
+            <label class="toggle-line"><input id="freshersMode" type="checkbox" checked><span class="toggle-track"></span><span>Prioritise fresher-friendly roles</span></label>
+            <span class="search-hint">Includes listings where experience is not specified; always verify the original posting.</span>
+          </div>
+          <div id="indiaSearchMsg" class="inline-feedback" role="status" aria-live="polite"></div>
+        </section>
+
+        <div class="results-toolbar">
+          <div><p class="section-kicker">02 / YOUR MATCHBOARD</p><h2>Opportunities <span id="resultCount" class="count-chip">0</span></h2></div>
+          <div class="results-tools">
+            <label class="compact-search"><span>⌕</span><input id="q" placeholder="Filter saved results" onkeydown="if(event.key==='Enter')loadJobs()"></label>
+            <select id="locFilter" aria-label="Filter saved results by location"><option value="">All locations</option><option>Ahmedabad</option><option>Mumbai</option><option>Bengaluru</option><option>Pune</option><option>Delhi</option><option>Hyderabad</option></select>
+            <button class="quiet-button" onclick="loadJobs()">Refresh</button>
+          </div>
+        </div>
+        <div id="searchSummary" class="search-summary"></div>
+        <div id="jobs" class="job-grid"><div class="empty-state"><span class="empty-icon">✦</span><h3>Your next opportunity starts here.</h3><p>Choose a role and click <strong>Search jobs</strong> to discover current India listings.</p></div></div>
+        <div class="pagination"><button class="quiet-button" id="indiaPrev" onclick="searchIndiaJobs(Math.max(0,indiaSearchOffset-50))" disabled>← Previous</button><span id="pageLabel">Page 1</span><button class="quiet-button" id="indiaNext" onclick="searchIndiaJobs(indiaSearchOffset+50)" disabled>Next 50 →</button></div>
+        <div class="quick-source-row"><span>Need more coverage?</span><button class="text-button" onclick="showView('sources')">Explore LinkedIn, Naukri, Indeed & more ↗</button></div>
+      </section>
+
+      <section class="view" id="view-pipeline">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">02 / APPLICATION MANAGEMENT</p><h1>Your application <span>pipeline.</span></h1><p class="page-subtitle">Keep every opportunity moving. Update a status as you progress.</p></div></div>
+        <div class="pipeline-stats" id="pipelineStats"></div>
+        <div class="pipeline-toolbar"><div><h2>All tracked opportunities</h2><p>Saved roles, applications, interviews and outcomes.</p></div><select id="pipelineFilter" onchange="loadApplications()" aria-label="Filter pipeline"><option value="">All statuses</option><option>Saved</option><option>Applied</option><option>Assessment</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select></div>
+        <div id="apps" class="pipeline-list"><div class="empty-state"><h3>Your pipeline is ready.</h3><p>Save a job from Discover to start tracking it here.</p></div></div>
+      </section>
+
+      <section class="view" id="view-profile">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">03 / YOUR CANDIDATE IDENTITY</p><h1>Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
+        <div class="profile-layout">
+          <section class="profile-main-card">
+            <div class="card-heading"><div><span class="section-kicker">CANDIDATE PROFILE</span><h2>Personal & professional details</h2></div><span class="secure-tag">◈ Stored locally</span></div>
+            <div class="form-grid">
+              <label>Full name<input id="name" placeholder="Your full name"></label>
+              <label>Email address<input id="email" type="email" placeholder="you@example.com"></label>
+              <label>Phone number<input id="phone" placeholder="+91 ..."></label>
+              <label>Preferred location<input id="location" placeholder="Ahmedabad, Mumbai, Bengaluru"></label>
+              <label>Target roles<input id="roles" placeholder="Business Analyst, Data Analyst"></label>
+              <label>Education<input id="education" placeholder="BSc Data Science"></label>
+              <label>Degree level<select id="degree_level"><option value="">Not provided</option><option>Diploma</option><option>Undergraduate</option><option>Postgraduate</option><option>Doctorate</option></select></label>
+              <label>Discipline / major<input id="discipline" placeholder="Data Science"></label>
+              <label>Expected graduation year<input id="graduation_year" placeholder="2027"></label>
+              <label>CGPA / GPA<input id="cgpa" type="number" min="0" step="0.01" placeholder="Optional"></label>
+              <label>Grading scale<input id="cgpa_scale" type="number" min="0.1" step="0.1" placeholder="10 or 4"></label>
+              <label class="full-span">Skills<input id="skills" placeholder="Python, SQL, Excel, Power BI"></label>
+              <label>LinkedIn URL<input id="linkedin_url" placeholder="https://linkedin.com/in/..."></label>
+              <label>GitHub URL<input id="github_url" placeholder="https://github.com/..."></label>
+              <label class="full-span">Portfolio URL<input id="portfolio_url" placeholder="https://..."></label>
+            </div>
+            <div class="form-actions"><span id="profileSaveMsg" class="inline-feedback"></span><button class="primary-button" onclick="saveProfile()">Save profile <span>↗</span></button></div>
+          </section>
+          <aside class="profile-side-card">
+            <div class="card-heading"><div><span class="section-kicker">RESUME WORKSPACE</span><h2>Your CV</h2></div><span class="resume-icon">▤</span></div>
+            <p class="muted-copy">Upload a text-based PDF. AutoApply extracts its content for role matching and evidence-based drafts.</p>
+            <label class="file-drop" for="resume"><span class="upload-icon">↑</span><strong>Choose your resume</strong><small>PDF only · Up to 5 MB</small><input id="resume" type="file" accept=".pdf"></label>
+            <button class="secondary-button full-button" onclick="uploadResume()">Parse resume</button>
+            <p id="resumeMsg" class="inline-feedback" role="status"></p>
+            <div class="profile-tip"><span>✦</span><div><strong>Accuracy over assumptions</strong><p>Only use achievements, grades and experience you can substantiate.</p></div></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-sources">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">04 / DISCOVERY NETWORK</p><h1>Search beyond <span>one source.</span></h1><p class="page-subtitle">Use supported catalogues and open native job-board searches. Each source keeps its own application process.</p></div></div>
+        <div class="source-status-panel"><span class="pulse-dot"></span><div><strong>Connector status</strong><p id="sourceStatus">Checking configured sources…</p></div></div>
+        <div class="source-layout">
+          <section class="source-card">
+            <div class="source-logo google-logo">G</div><div class="source-card-content"><span class="section-kicker">OPTIONAL CONNECTOR</span><h2>Google Jobs search</h2><p>Broader India discovery through SerpApi. Requires your own API key; results and free quota are governed by the provider.</p><label>Keywords<input id="googleJobsQuery" placeholder="Financial Analyst fresher"></label><label>Location<input id="googleJobsLocation" value="India"></label><button class="primary-button" onclick="searchGoogleJobs()">Search Google Jobs ↗</button><p id="googleJobsMsg" class="inline-feedback"></p></div>
+          </section>
+          <section class="source-card">
+            <div class="source-logo board-logo">↗</div><div class="source-card-content"><span class="section-kicker">NATIVE SEARCH</span><h2>Indian job boards</h2><p>Open searches directly on the source platform. Sign in and apply there; AutoApply does not scrape these sites.</p><label>Role / keywords<input id="platformQuery" value="Business Analyst fresher"></label><label>Location<input id="platformLocation" value="Ahmedabad, India"></label><button class="secondary-button" onclick="buildPlatformSearchLinks()">Generate search links</button><div id="platformSearchLinks" class="platform-links"></div></div>
+          </section>
+        </div>
+        <details class="advanced-panel"><summary>Advanced integrations & manual tools</summary>
+          <div class="advanced-grid">
+            <div><h3>Company career-board importer</h3><p>Read published listings from supported Greenhouse, Lever and Ashby public boards.</p><label>Careers board URL<input id="companyBoardUrl" placeholder="https://jobs.ashbyhq.com/company-token"></label><label>Optional keywords<input id="companyBoardQuery" placeholder="Data Analyst"></label><button class="secondary-button" onclick="discoverCompanyBoard()">Import company jobs</button><p id="companyBoardMsg" class="inline-feedback"></p></div>
+            <div><h3>Manual job entry</h3><label>Job title<input id="jobTitle"></label><label>Company<input id="company"></label><label>Location<input id="jobLocation"></label><label>Job URL<input id="jobUrl"></label><label>Description<textarea id="description"></textarea></label><button class="secondary-button" onclick="addJob()">Add listing</button></div>
+            <div><h3>CSV import</h3><p>Required columns: title, company. Optional: location, description, url and source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary-button" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="inline-feedback"></p></div>
+            <div><h3>JobSpy adapter</h3><p>Optional and disabled unless installed and explicitly allowlisted. LinkedIn, Naukri and Indeed require written authorisation for automated access.</p><label>Keywords<input id="discoverQuery" placeholder="Business Analyst"></label><label>Location<input id="discoverLocation" value="India"></label><label>Allowed source IDs<input id="discoverSites" placeholder="seek, glassdoor"></label><label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label><button class="secondary-button" onclick="discoverJobSources()">Search selected sources</button><p id="discoverMsg" class="inline-feedback"></p></div>
+          </div>
+        </details>
+      </section>
+      <footer class="app-footer"><span>AutoApply AI · Private local workspace</span><span>Made to help you apply with intent.</span></footer>
+    </main>
+  </div>
 </div>
-<p class="muted">Freshers mode also includes listings that do not state seniority or experience. The two freshness filters reduce older/reposted entries. Select All India or one city (not both); the upstream location filter treats country and city as alternatives. On the free public feed, the open link may route through Freehire; original employer links are available through its paid API plan.</p>
-<button onclick="searchIndiaJobs(0)">Search Indian jobs</button>
-<div id="indiaSearchMsg" class="muted" aria-live="polite"></div>
-<div class="row-actions">
-<button class="secondary" id="indiaPrev" onclick="searchIndiaJobs(Math.max(0,indiaSearchOffset-50))" disabled>Previous 50</button>
-<button class="secondary" id="indiaNext" onclick="searchIndiaJobs(indiaSearchOffset+50)" disabled>Next 50</button>
-</div>
-</div>
-<div class="source-search">
-<h3>Broader India search — Google Jobs</h3>
-<p class="muted">Optional structured Google Jobs results through SerpApi. Create a free SerpApi key and add it as SERPAPI_API_KEY in backend/.env; the provider advertises 250 free searches per month. No LinkedIn/Naukri/Indeed account access is used.</p>
-<label>Role / keywords<input id="googleJobsQuery" placeholder="Financial Analyst fresher"></label>
-<label>Location<input id="googleJobsLocation" value="India" placeholder="Ahmedabad, Gujarat, India"></label>
-<button class="secondary" onclick="searchGoogleJobs()">Search Google Jobs</button>
-<p id="googleJobsMsg" class="muted" aria-live="polite"></p>
-</div>
-<div class="source-search">
-<h3>Search major Indian job boards directly</h3>
-<p class="muted">These links open the job board or a site-scoped search in your browser. Sign in and apply on the source site; AutoApply does not scrape or automate these sites.</p>
-<label>Job title / keywords<input id="platformQuery" placeholder="Business Analyst fresher"></label>
-<label>Location<input id="platformLocation" value="Ahmedabad, Gujarat, India"></label>
-<button class="secondary" onclick="buildPlatformSearchLinks()">Generate platform search links</button>
-<div id="platformSearchLinks" class="platform-links"></div>
-</div>
-<div class="source-search">
-<h3>Import a company's public careers board</h3>
-<p class="muted">Enter ONE actual employer board URL copied from its careers page. The examples below are URL formats, not literal URLs—replace the board name with the employer’s real slug. AutoApply only reads public postings.</p>
-<label>Company careers URL<input id="companyBoardUrl" type="url" autocomplete="url" placeholder="https://jobs.ashbyhq.com/ramp"></label>
-<p class="muted">Test connection with this public Ashby demo board: <code>https://jobs.ashbyhq.com/ramp</code>. Leave keywords blank initially to import the board’s currently listed jobs.</p>
-<label>Optional search keywords<input id="companyBoardQuery" placeholder="data analyst, SQL, intern"></label>
-<button class="secondary" onclick="discoverCompanyBoard()">Import company jobs</button>
-<p id="companyBoardMsg" class="muted"></p>
-</div>
-<p id="sourceStatus" class="muted"></p>
-<div class="addjob"><h3>Add a listing</h3><label>Job title<input id="jobTitle" placeholder="Data Analyst Intern"></label><label>Company<input id="company" placeholder="Company name"></label><label>Location<input id="jobLocation" placeholder="Mumbai"></label><label>Job URL<input id="jobUrl" placeholder="https://company.com/careers/role"></label><label>Description<textarea id="description" placeholder="Paste the job description"></textarea></label>
-<details>
-<summary>Eligibility criteria (optional)</summary>
-<p class="muted">Enter only requirements stated by the employer. Leave any unknown criterion blank.</p>
-<label>Eligible degree levels (comma-separated)<input id="eligibleDegrees" placeholder="Undergraduate, Postgraduate"></label>
-<label>Eligible disciplines (comma-separated)<input id="eligibleDisciplines" placeholder="Data Science, Statistics, Computer Science"></label>
-<label>Eligible graduation years (comma-separated)<input id="eligibleYears" placeholder="2026, 2027"></label>
-<label>Minimum CGPA (optional)<input id="minimumCgpa" type="number" min="0" step="0.01" placeholder="For example, 7"></label>
-<label>CGPA scale (optional)<input id="jobCgpaScale" type="number" min="0.1" step="0.1" placeholder="For example, 10"></label>
-</details>
-<button class="secondary" onclick="addJob()">Add opportunity</button>
-<h3>Import jobs from CSV</h3><p class="muted">Required columns: title, company. Optional: location, description, url, source.</p><input id="csvFile" type="file" accept=".csv"><button class="secondary" onclick="importCSV()">Import CSV</button><p id="csvMsg" class="muted"></p></div><div class="source-search">
-<h3>Advanced: JobSpy source search (optional)</h3>
-<p class="source-warning"><strong>For India-wide job search, use the India-first search panel above.</strong> This separate advanced tool calls JobSpy and is not required for normal use. It returns a configuration error unless JobSpy is installed and every selected source is explicitly enabled in <code>JOBSPY_ALLOWED_SITES</code>. LinkedIn, Naukri and Indeed additionally require written permission from the platform.</p>
-<label>Search keywords<input id="discoverQuery" placeholder="Business Analyst fresher"></label>
-<label>Location<input id="discoverLocation" value="India"></label>
-<label>Enabled JobSpy source IDs<input id="discoverSites" placeholder="Only sources already enabled in backend/.env"></label>
-<label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label>
-<button class="secondary" onclick="discoverJobSources()">Search selected sources</button>
-<p id="discoverMsg" class="muted"></p>
-</div>
-<div id="jobs"></div></article>
-<article class="panel wide"><h2>03 · Application tracker</h2><button class="secondary" onclick="loadApplications()">Refresh applications</button><div id="apps"></div></article></section><article class="panel wide"><h2>04 · Local demo submissions</h2>
-<p class="muted">These are mock-form test records saved on this computer. They are separate from your real application tracker.</p>
-<button class="secondary" onclick="loadDemoSubmissions()">Refresh demo history</button>
-<div id="demoSubmissions"></div></article>
-<footer>AutoApply AI · MVP 0.7 · Review generated content before use.</footer></main><script src="/static/app.js"></script></body></html>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=0.8.0"></script>
+</body>
+</html>

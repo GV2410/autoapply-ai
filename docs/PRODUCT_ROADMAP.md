@@ -109,6 +109,16 @@ The initial rules engine now recognises common full-sentence variants of degree 
 
 The local mock form can now save an allowlisted set of candidate text fields to a separate `demo_submissions` table, return a confirmation ID, and show recent test records in the dashboard. It is loopback-only and does not contact employers. Passwords, uploaded files, checkboxes and the pre-filled company field are excluded. Demo records remain separate from the real application tracker.
 
+### Guided workspace and application pipeline — P0/P1 (MVP 0.8 implemented)
+
+The dashboard is now split into four focused work areas: Discover jobs, Application pipeline, My profile & CV, and Sources & tools. Manual imports and advanced connectors are moved out of the primary search path.
+
+A **Review role** action combines rule-based job-description analysis, Eligibility Passport checks and resume compatibility into one review card. Extracted requirements carry source wording as evidence and must be confirmed before use. The extraction is deterministic and intentionally conservative; it is not represented as a generative AI model or a hiring probability.
+
+The pipeline now prevents duplicate saved entries and supports status transitions: Saved, Applied, Assessment, Interview, Offer, Rejected and Withdrawn.
+
+Legacy HTML job descriptions are normalised in the provider and on API reads so existing local rows remain readable without re-import.
+
 ### 6. Interview Storybank — P2
 
 Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.
@@ -163,6 +173,7 @@ Recommended next build: let a user add a company careers URL, detect whether it 
 | Priority | Feature | Why it matters |
 | --- | --- | --- |
 | P0 | Preview-first extension, profile migration and form tests | Makes the application assistant usable while preserving user control |
+| P0/P1 | Focused workspace UX, HTML cleanup, guided job review and idempotent pipeline | Reduces manual navigation and makes job-to-application progress actionable |
 | P1 | Official ATS company-board connectors | Better job freshness and source quality with structured public listings |
 | P1 | Eligibility Passport (initial degree, discipline, graduation-year and CGPA rules implemented); Apply/Skip brief remains planned | Especially valuable for students and fresh graduates |
 | P1 | Evidence-backed CV tailoring | Differentiates AutoApply from keyword matchers and generic LLM wrappers |

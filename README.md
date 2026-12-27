@@ -86,6 +86,28 @@ The dashboard supports three routes:
 
 LinkedIn, Naukri and Indeed are not enabled as JobSpy scraping sources by default. Their automated access requires written permission from the relevant platform. The dashboard's direct-search links are the supported route without that permission. Never use proxies, CAPTCHA-solving, logged-in cookies or private endpoints to evade site restrictions.
 
+## Workspace v0.8 — guided job-to-application flow
+
+The dashboard is organised into four work areas: **Discover jobs**, **Application pipeline**, **My profile & CV**, and **Sources & tools**. The India-first search stays as the primary workflow; manual CSV entry, company-board import and JobSpy are kept under advanced tools rather than mixed into the main search screen.
+
+Each job card provides a one-click **Review role** action that:
+- Analyses the available job description using deterministic, evidence-backed phrase extraction.
+- Shows extracted degree, discipline, graduation-year, CGPA, skills, work-mode and employment facts where recognised.
+- Compares the saved Eligibility Passport against explicit criteria.
+- Calculates a heuristic resume fit when a resume is available.
+- Produces a next-step recommendation such as prioritise, review eligibility or check skill gaps.
+- Lets the candidate choose whether to apply detected criteria to the job. Existing manually entered criteria are never overwritten.
+
+The extractor is a transparent first-pass rules engine, not an LLM and not a guarantee of employer eligibility. It displays the wording used as evidence and does not invent missing requirements.
+
+### Application pipeline
+
+Saving a job is idempotent: the same job is not added multiple times. Pipeline statuses are **Saved**, **Applied**, **Assessment**, **Interview**, **Offer**, **Rejected** and **Withdrawn**. Status changes are stored via the API. AutoApply does not submit applications to employers; the user opens the source listing and completes the application there.
+
+### Job description cleanup
+
+Freehire descriptions are cleaned before storage. The jobs API also sanitises legacy descriptions already present in local SQLite databases, so older records that contained HTML tags are displayed as readable text without needing to re-import them.
+
 ## Chrome extension: previewed form assistance
 
 1. Start the FastAPI backend at `http://127.0.0.1:8000`.
@@ -109,4 +131,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.5 in progress. Job ingestion supports CSV/manual listings plus optional, disabled-by-default JobSpy and Freehire providers. The Chrome extension provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.8 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, profile/CV workspace and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

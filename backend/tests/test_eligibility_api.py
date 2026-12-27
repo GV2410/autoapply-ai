@@ -264,3 +264,115 @@ def test_source_status_reports_google_jobs_without_exposing_key(client, monkeypa
     assert response.status_code == 200
     assert response.json()["google_jobs"]["enabled"] is True
     assert "serpapi-test-secret" not in response.text
+
+
+
+def test_application_pipeline_is_idempotent_and_status_can_be_updated(client):
+    job = client.post(
+        "/api/jobs",
+        json={"title": "Business Analyst", "company": "Example Co", "location": "Ahmedabad"},
+    ).json()
+    first = client.post("/api/applications", json={"job_id": job["id"], "status": "Saved"})
+    second = client.post("/api/applications", json={"job_id": job["id"], "status": "Saved"})
+
+    assert first.status_code == 200
+    assert first.json()["duplicate"] is False
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert len(client.get("/api/applications").json()) == 1
+
+    updated = client.patch(
+        f"/api/applications/{first.json()['id']}",
+        json={"status": "Applied", "notes": "Submitted through employer website"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "Applied"
+    listed = client.get("/api/applications").json()
+    assert listed[0]["notes"] == "Submitted through employer website"
+
+
+def test_application_pipeline_rejects_unsupported_status(client):
+    job = client.post("/api/jobs", json={"title": "Analyst", "company": "Example"}).json()
+    response = client.post(
+        "/api/applications",
+        json={"job_id": job["id"], "status": "Maybe"},
+    )
+    assert response.status_code == 422
+
+
+def test_job_list_returns_clean_text_for_legacy_html_descriptions(client):
+    client.post(
+        "/api/jobs",
+        json={
+            "title": "Graduate Analyst",
+            "company": "Example Co",
+            "description": "<p><strong>Responsibilities:</strong> Analyse data &amp; build reports.</p>",
+        },
+    )
+
+    listed = client.get("/api/jobs").json()
+    assert listed[0]["description"] == "Responsibilities: Analyse data & build reports."
+    assert "<p>" not in listed[0]["description"]
+
+
+def test_job_analysis_returns_evidence_and_only_applies_when_requested(client):
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Graduate Business Analyst",
+            "company": "Example India",
+            "description": (
+                "<p>2027 Batch. Undergraduate degree in Data Science or Statistics.</p>"
+                "<p>Minimum 7.0 CGPA out of 10. Freshers welcome.</p>"
+                "<p>Skills: Excel, SQL and Power BI. Hybrid role.</p>"
+            ),
+        },
+    ).json()
+    job_id = created["id"]
+
+    preview = client.post(
+        f"/api/jobs/{job_id}/analyse",
+        json={"apply_suggestions": False},
+    )
+    assert preview.status_code == 200
+    preview_data = preview.json()
+    assert preview_data["applied_fields"] == []
+    assert "Undergraduate" in preview_data["extracted"]["degree_levels"]
+    assert "Data Science" in preview_data["extracted"]["disciplines"]
+    assert preview_data["extracted"]["graduation_years"] == ["2027"]
+    assert preview_data["extracted"]["min_cgpa"] == 7.0
+    assert preview_data["extracted"]["evidence"]
+
+    applied = client.post(
+        f"/api/jobs/{job_id}/analyse",
+        json={"apply_suggestions": True},
+    )
+    assert applied.status_code == 200
+    applied_data = applied.json()
+    assert {"degree_levels", "disciplines", "graduation_years", "cgpa", "skills"}.issubset(
+        set(applied_data["applied_fields"])
+    )
+
+    eligibility = client.get(f"/api/jobs/{job_id}/eligibility").json()
+    assert eligibility["overall_status"] == "needs_confirmation"
+
+
+def test_job_analysis_does_not_overwrite_manual_criteria(client):
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Analyst",
+            "company": "Example",
+            "description": "Undergraduate degree in Data Science. Python and SQL required.",
+            "eligible_degree_levels": ["Postgraduate"],
+        },
+    ).json()
+
+    result = client.post(
+        f"/api/jobs/{created['id']}/analyse",
+        json={"apply_suggestions": True},
+    )
+    assert result.status_code == 200
+    assert "degree_levels" not in result.json()["applied_fields"]
+    saved = client.get("/api/jobs").json()[0]
+    assert saved["eligible_degree_levels"] == ["Postgraduate"]

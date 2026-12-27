@@ -162,7 +162,8 @@ def test_resume_version_generation_edit_export_and_original_preservation(client)
 
     edited_sections = [dict(section) for section in version["sections"]]
     edited_sections[0]["paragraphs"] = ["This is a candidate-written summary."]
-    edited_sections[-1]["included"] = False
+    education_section = next(section for section in edited_sections if section["heading"] == "Education")
+    education_section["included"] = False
     updated = client.put(
         f"/api/applications/{application_id}/resume-versions/{version['id']}",
         json={
@@ -180,7 +181,7 @@ def test_resume_version_generation_edit_export_and_original_preservation(client)
     assert docx_response.content[:2] == b"PK"
     assert "application/vnd.openxmlformats-officedocument.wordprocessingml.document" in docx_response.headers["content-type"]
     exported_docx = Document(BytesIO(docx_response.content))
-    docx_text = "\\n".join(paragraph.text for paragraph in exported_docx.paragraphs)
+    docx_text = " ".join(paragraph.text for paragraph in exported_docx.paragraphs)
     assert "Candidate-authored summary for this application." in docx_text
     assert "BSc Data Science, expected 2027." not in docx_text
 
@@ -191,7 +192,7 @@ def test_resume_version_generation_edit_export_and_original_preservation(client)
     assert pdf_response.content.startswith(b"%PDF")
     assert pdf_response.headers["content-type"] == "application/pdf"
     pdf_document = fitz.open(stream=pdf_response.content, filetype="pdf")
-    pdf_text = "\\n".join(page.get_text() for page in pdf_document)
+    pdf_text = " ".join(page.get_text() for page in pdf_document)
     assert "Candidate-authored summary for this application." in pdf_text
     assert "BSc Data Science, expected 2027." not in pdf_text
     pdf_document.close()

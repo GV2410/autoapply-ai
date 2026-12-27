@@ -45,6 +45,10 @@ For demo records:
 python seed.py
 ```
 
+## Safely test the Chrome extension
+
+After starting the backend, open http://127.0.0.1:8000/test-application. This local mock form includes common candidate fields plus password, file, checkbox and pre-filled fields that the extension should leave alone. Use Preview, uncheck a field, fill selected fields, and test Undo. The demo form blocks submission and does not send data anywhere.
+
 ## Chrome extension: previewed form assistance
 
 1. Start the FastAPI backend at `http://127.0.0.1:8000`.

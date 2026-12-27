@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, Integer, ForeignKey
+from sqlalchemy import String, Text, DateTime, Integer, ForeignKey, Float, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -17,6 +17,10 @@ class Candidate(Base):
     github_url: Mapped[str] = mapped_column(String(300), default="")
     portfolio_url: Mapped[str] = mapped_column(String(300), default="")
     graduation_year: Mapped[str] = mapped_column(String(10), default="")
+    degree_level: Mapped[str] = mapped_column(String(60), default="")
+    discipline: Mapped[str] = mapped_column(String(120), default="")
+    cgpa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cgpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
     resume_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
@@ -29,6 +33,11 @@ class Job(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     url: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str] = mapped_column(String(100), default="Manual")
+    eligible_degree_levels: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    eligible_disciplines: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    graduation_years: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    min_cgpa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cgpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 class Application(Base):

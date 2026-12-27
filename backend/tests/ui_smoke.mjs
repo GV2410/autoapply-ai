@@ -128,12 +128,13 @@ try {
   ];
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    await page.locator(".nav-link[data-view='pipeline']").click();
-    await page.locator("#view-pipeline.active").waitFor();
-    if (viewport.width === 390) {
-      await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
-    }
-    const dimensions = await page.evaluate(() => {
+    for (const responsiveView of ["pipeline", "sources"]) {
+      await page.locator(".nav-link[data-view='" + responsiveView + "']").click();
+      await page.locator("#view-" + responsiveView + ".active").waitFor();
+      if (viewport.width === 390 && responsiveView === "pipeline") {
+        await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
+      }
+      const dimensions = await page.evaluate(() => {
       const overflows = [...document.querySelectorAll("body *")].map(element => {
         const rect = element.getBoundingClientRect();
         return {
@@ -157,10 +158,11 @@ try {
         overflows,
       };
     });
-    assert.ok(
-      dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
-      "Horizontal overflow at " + viewport.width + "px: " + JSON.stringify(dimensions),
-    );
+      assert.ok(
+        dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
+        "Horizontal overflow in " + responsiveView + " at " + viewport.width + "px: " + JSON.stringify(dimensions),
+      );
+    }
   }
 
   assert.deepEqual(pageErrors, [], "Browser runtime errors: " + pageErrors.join("; "));

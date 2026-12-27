@@ -9,12 +9,12 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
-from .database import Base, engine, get_db
+from .database import Base, engine, get_db, init_db
 from .models import Candidate, Job, Application
 from .schemas import CandidateIn, JobIn, ApplicationIn
 from .matching import score_job
 
-Base.metadata.create_all(bind=engine)
+init_db()
 app = FastAPI(title="AutoApply AI", version="0.2.0")
 
 class FreehireDiscoveryIn(BaseModel):
@@ -57,6 +57,28 @@ def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+@app.get("/api/extension/profile")
+def get_extension_profile(db: Session = Depends(get_db)):
+    """Return only the profile fields needed for user-triggered browser autofill."""
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Save your candidate profile in AutoApply AI first.")
+    return {
+        "profile": {
+            "full_name": candidate.full_name,
+            "email": candidate.email,
+            "phone": candidate.phone,
+            "location": candidate.location,
+            "skills": candidate.skills,
+            "education": candidate.education,
+            "graduation_year": candidate.graduation_year,
+            "linkedin_url": candidate.linkedin_url,
+            "github_url": candidate.github_url,
+            "portfolio_url": candidate.portfolio_url,
+        },
+        "notice": "Local profile data is provided only after the user opens the extension. Review each field before applying. No form is submitted.",
+    }
 
 @app.post("/api/resume")
 async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db)):

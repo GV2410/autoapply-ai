@@ -93,6 +93,7 @@ class ApplicationPreparation(Base):
     application_answers: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     skills_without_resume_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     review_flags: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    writing_method: Mapped[str] = mapped_column(String(32), default="fact_based")
     generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

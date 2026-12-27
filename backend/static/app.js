@@ -45,8 +45,17 @@ function setFeedback(id, message, type = "") {
 }
 
 function showView(name) {
-  document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + name));
-  document.querySelectorAll(".nav-link").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  document.querySelectorAll(".view").forEach(view => {
+    const active = view.id === "view-" + name;
+    view.classList.toggle("active", active);
+    view.setAttribute("aria-hidden", String(!active));
+  });
+  document.querySelectorAll(".nav-link").forEach(button => {
+    const active = button.dataset.view === name;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   const labels = {
     discover: "Discover jobs",
     pipeline: "Application pipeline",
@@ -55,7 +64,8 @@ function showView(name) {
     sources: "Sources & tools"
   };
   $("topbarSection").textContent = labels[name] || "Workspace";
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   if (name === "pipeline") loadApplications();
   if (name === "preparation") {
     loadPreparationList(preparationApplicationId);
@@ -433,21 +443,6 @@ function renderJobs(jobs) {
       applyLink + sourceAttribution +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
   }).join("");
-}
-
-async function refreshStats() {
-  try {
-    const [jobs, applications] = await Promise.all([
-      api("/api/jobs"),
-      api("/api/applications")
-    ]);
-    $("statJobs").textContent = jobs.length.toLocaleString();
-    $("statSaved").textContent = applications.filter(item => item.status === "Saved").length.toLocaleString();
-    $("statApplied").textContent = applications.filter(item => ["Applied", "Assessment", "Interview", "Offer"].includes(item.status)).length.toLocaleString();
-    trackedJobIds = new Set(applications.map(item => item.job_id));
-  } catch (error) {
-    console.warn("Could not refresh workspace counts:", error.message);
-  }
 }
 
 async function reviewJob(jobId) {
@@ -1192,34 +1187,6 @@ async function markPrepFlag(flag, checked) {
   }
 }
 
-async function loadApplications() {
-  try {
-    const items = await api("/api/applications");
-    trackedJobIds = new Set(items.map(item => item.job_id));
-    const allFilter = val("pipelineFilter");
-    const filtered = allFilter ? items.filter(item => item.status === allFilter) : items;
-    renderPipeline(filtered);
-    renderAppsCounts(items);
-    await refreshStats();
-  } catch (error) {
-    $("apps").innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
-  }
-}
-
-async function updateApplication(id, status) {
-  try {
-    await api("/api/applications/" + id, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status })
-    });
-    toast("Pipeline status updated.");
-    await loadApplications();
-  } catch (error) {
-    toast(error.message, "error");
-  }
-}
-
 async function addJob() {
   try {
     const result = await api("/api/jobs", {
@@ -1384,58 +1351,119 @@ function renderAppsCounts(items) {
 function renderPipeline(items) {
   const root = $("apps");
   if (!items.length) {
-    root.innerHTML = '<div class="pipeline-empty">No opportunities in this view yet. Save a role from Discover to start your pipeline.</div>';
+    root.innerHTML = '<div class="pipeline-empty"><strong>No applications in this view.</strong><p>Save a role from Discover to start tracking it, or change the status filter.</p><button class="secondary-button" onclick="showView(\'discover\')">Find opportunities</button></div>';
     return;
   }
   root.innerHTML = items.map(item => {
     const url = safeHttpUrl(item.job_url);
-    return '<article class="pipeline-item"><div class="pipeline-role"><strong>' + escapeHtml(item.job_title) + ' · ' + escapeHtml(item.company) +
+    const notesId = "application-notes-" + item.id;
+    const noteText = String(item.notes || "");
+    const currentStatus = String(item.status || "Saved");
+    return '<article class="pipeline-item" data-application-id="' + item.id + '">' +
+      '<div class="pipeline-role"><strong>' + escapeHtml(item.job_title) + ' · ' + escapeHtml(item.company) +
       '</strong><small>' + escapeHtml(item.location || "Location not specified") + ' · ' + escapeHtml(item.source || "Saved listing") + '</small></div>' +
-      '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "") + '</div>' +
-      '<select aria-label="Update status for ' + escapeHtml(item.job_title) + '" onchange="updateApplication(' + item.id + ',this.value)">' +
-      APPLICATION_STATUSES.map(status => '<option ' + (item.status === status ? "selected" : "") + '>' + status + '</option>').join("") +
-      '</select><button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Prepare ↗</button>' +
-      (url ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
+      '<div class="pipeline-source">' + (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "Date not recorded") + '</div>' +
+      '<label class="pipeline-status-label"><span class="sr-only">Application status</span><select aria-label="Update status for ' + escapeHtml(item.job_title) +
+      '" data-current-status="' + escapeHtml(currentStatus) + '" onchange="updateApplication(' + item.id + ',this.value,this)">' +
+      APPLICATION_STATUSES.map(status => '<option value="' + status + '" ' + (currentStatus === status ? "selected" : "") + '>' + status + '</option>').join("") +
+      '</select></label>' +
+      '<button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Open preparation</button>' +
+      (url ? '<a class="pipeline-source-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open employer listing ↗</a>' : '<span class="pipeline-source-link muted-copy">No employer URL</span>') +
+      '<details class="pipeline-notes"><summary>' + (noteText.trim() ? "View / edit notes" : "Add a note") + '</summary>' +
+      '<label class="sr-only" for="' + notesId + '">Notes for ' + escapeHtml(item.job_title) + '</label>' +
+      '<textarea id="' + notesId + '" maxlength="4000" rows="2" placeholder="Recruiter contact, follow-up date, interview notes…">' + escapeHtml(noteText) + '</textarea>' +
+      '<div class="pipeline-note-actions"><span class="pipeline-note-status" id="application-note-status-' + item.id + '" role="status"></span>' +
+      '<button class="secondary-button" onclick="saveApplicationNotes(' + item.id + ')">Save note</button></div></details>' +
       '</article>';
   }).join("");
 }
 
 async function loadApplications() {
+  const root = $("apps");
+  if (!root) return;
+  root.setAttribute("aria-busy", "true");
   try {
+    const items = await api("/api/applications");
     const filter = val("pipelineFilter");
-    const items = await api("/api/applications" + (filter ? "?status=" + encodeURIComponent(filter) : ""));
-    renderPipeline(items);
-    renderAppsCounts(items);
+    const filtered = filter ? items.filter(item => item.status === filter) : items;
     trackedJobIds = new Set(items.map(item => item.job_id));
+    renderPipeline(filtered);
+    renderAppsCounts(items);
     await refreshStats();
   } catch (error) {
-    $("apps").innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
+    root.innerHTML = '<div class="pipeline-empty" role="alert"><strong>Could not load your pipeline.</strong><p>' + escapeHtml(error.message) + '</p><button class="secondary-button" onclick="loadApplications()">Try again</button></div>';
+  } finally {
+    root.setAttribute("aria-busy", "false");
   }
 }
 
-async function updateApplication(id, status) {
+async function updateApplication(id, status, select = null) {
+  const previousStatus = select?.dataset.currentStatus || "";
+  if (status === "Applied" && previousStatus !== "Applied" &&
+      !window.confirm("Have you submitted this application on the employer's website? Choose OK only after you have submitted it.")) {
+    if (select) select.value = previousStatus;
+    return;
+  }
+  if (select) select.disabled = true;
   try {
     await api("/api/applications/" + id, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status })
     });
-    toast("Application status updated.");
+    if (select) select.dataset.currentStatus = status;
+    toast(status === "Applied" ? "Application marked as submitted." : "Application status updated.");
     await loadApplications();
   } catch (error) {
+    if (select) select.value = previousStatus;
     toast(error.message, "error");
+  } finally {
+    if (select) select.disabled = false;
+  }
+}
+
+async function saveApplicationNotes(id) {
+  const input = $("application-notes-" + id);
+  const status = $("application-note-status-" + id);
+  if (!input) return;
+  const button = status?.parentElement?.querySelector("button");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Saving…";
+  try {
+    await api("/api/applications/" + id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: input.value })
+    });
+    if (status) status.textContent = "Saved";
+    toast("Application note saved.");
+  } catch (error) {
+    if (status) status.textContent = error.message;
+    toast(error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
 async function refreshStats() {
   try {
-    const [jobs, applications] = await Promise.all([api("/api/jobs"), api("/api/applications")]);
-    $("statJobs").textContent = jobs.length.toLocaleString();
-    $("statSaved").textContent = applications.filter(item => item.status === "Saved").length.toLocaleString();
-    $("statApplied").textContent = applications.filter(item => ["Applied", "Assessment", "Interview", "Offer"].includes(item.status)).length.toLocaleString();
-    trackedJobIds = new Set(applications.map(item => item.job_id));
+    const summary = await api("/api/dashboard/summary");
+    $("statJobs").textContent = Number(summary.jobs_in_workspace || 0).toLocaleString();
+    $("statSaved").textContent = Number(summary.saved_opportunities || 0).toLocaleString();
+    $("statApplied").textContent = Number(summary.active_applications || 0).toLocaleString();
+    const completeness = summary.profile_completeness || {};
+    $("profileCompletion").textContent = Number.isFinite(Number(completeness.percentage))
+      ? Number(completeness.percentage) + "%"
+      : "—";
+    trackedJobIds = new Set(summary.tracked_job_ids || []);
+    return summary;
   } catch (error) {
     console.warn("Could not refresh dashboard metrics:", error.message);
+    ["statJobs", "statSaved", "statApplied", "profileCompletion"].forEach(id => {
+      const element = $(id);
+      if (element) element.textContent = "—";
+    });
+    return null;
   }
 }
 

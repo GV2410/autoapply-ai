@@ -59,6 +59,8 @@ The extension only requests the profile from the local backend after the user cl
 
 Existing SQLite databases are upgraded additively when the API starts; the new profile fields are added without deleting candidate/job/application data.
 
+See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated product concept, integration options and phased roadmap.
+
 ## Project layout
 - `backend/app`: FastAPI API, SQLAlchemy models, matching logic
 - `backend/static`: lightweight web UI

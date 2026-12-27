@@ -36,6 +36,6 @@ def test_location_mismatch_is_visible():
     assert result["breakdown"]["location"]["score"] == 0
 
 def test_unknown_dimensions_are_not_scored_as_zero():
-    result = score_job("Python SQL", "Communication and teamwork")
+    result = score_job("Python SQL", "Teamwork and a positive attitude")
     assert result["dimensions_scored"] == 0
     assert result["score"] == 0

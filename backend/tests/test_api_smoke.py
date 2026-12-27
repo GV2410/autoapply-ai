@@ -7,6 +7,11 @@ def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
 
     paths = {route.path for route in app.routes}
     assert "/api/jobs/discover" in paths
+    assert "/api/jobs/discover/india" in paths
+    assert "/api/candidate/stories" in paths
+    assert "/api/candidate/stories/{story_id}" in paths
+    assert "/api/ai/local-status" in paths
+    assert "/api/applications/{application_id}/preparation/humanize" in paths
     assert "/api/jobs/discover/freehire" in paths
     assert "/api/jobs/import-csv" in paths
     assert "/api/extension/profile" in paths

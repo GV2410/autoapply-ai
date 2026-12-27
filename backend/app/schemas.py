@@ -148,7 +148,8 @@ class PreparationUpdate(BaseModel):
             return value
         allowed = {
             "requirements_reviewed", "resume_suggestions_reviewed",
-            "cover_letter_reviewed", "answers_reviewed", "source_opened"
+            "cover_letter_reviewed", "answers_reviewed", "source_opened",
+            "resume_version_reviewed"
         }
         unknown = set(value) - allowed
         if unknown:
@@ -189,6 +190,67 @@ class IndiaAggregatedDiscoveryIn(BaseModel):
     include_unspecified_experience: bool = True
     limit: int = Field(default=20, ge=1, le=20)
     offset: int = Field(default=0, ge=0, le=500)
+
+
+class ResumeSectionUpdate(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    heading: str = Field(min_length=1, max_length=100)
+    paragraphs: list[str] = Field(default_factory=list, max_length=100)
+    included: bool = True
+    matched_skills: list[str] = Field(default_factory=list, max_length=40)
+    relevance_score: int = Field(default=0, ge=0, le=100)
+
+    @field_validator("heading")
+    @classmethod
+    def clean_resume_heading(cls, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("A resume section heading cannot be blank.")
+        return cleaned
+
+    @field_validator("paragraphs")
+    @classmethod
+    def bound_resume_paragraphs(cls, values):
+        if any(len(value) > 4000 for value in values):
+            raise ValueError("Each resume paragraph must be 4,000 characters or fewer.")
+        if sum(len(value) for value in values) > 24000:
+            raise ValueError("A resume section cannot exceed 24,000 characters.")
+        return values
+
+
+class ResumeVersionUpdate(BaseModel):
+    header: dict[str, str] | None = None
+    summary: str | None = Field(default=None, max_length=4000)
+    sections: list[ResumeSectionUpdate] | None = Field(default=None, max_length=30)
+
+    @field_validator("header")
+    @classmethod
+    def validate_resume_header(cls, value):
+        if value is None:
+            return value
+        allowed = {"full_name", "email", "phone", "location", "linkedin_url", "github_url", "portfolio_url"}
+        if set(value) - allowed:
+            raise ValueError("Unsupported resume header field.")
+        if any(len(str(item)) > 300 for item in value.values()):
+            raise ValueError("Resume header fields must be 300 characters or fewer.")
+        return {key: str(item).strip() for key, item in value.items()}
+
+    @field_validator("summary")
+    @classmethod
+    def strip_resume_summary(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def resume_section_ids_are_unique(self):
+        if self.sections is not None:
+            ids = [section.id for section in self.sections]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Resume section IDs must be unique.")
+        return self
+
+
+class ResumeVersionGenerateIn(BaseModel):
+    pass
 
 
 class DemoSubmissionIn(BaseModel):

@@ -126,6 +126,24 @@ To enable the optional local writer:
 
 The Qwen3 model is approximately 1.4 GB. It may be slow on older or lower-powered laptops, so it is optional. The fact-based Story Bank drafts work without Ollama. Read [docs/HUMAN_VOICE_AND_STORY_BANK.md](docs/HUMAN_VOICE_AND_STORY_BANK.md) for the research rationale, safeguards and limitations.
 
+## Resume Tailoring & Export v0.12
+
+The Preparation Studio can now create a separate resume version for each saved application:
+- Parses the uploaded selectable-text PDF into recognised sections.
+- Uses exact job-skill matches and candidate-approved CV priorities to rank whole sections.
+- Preserves paragraph order inside each section and reports matched terms plus terms not found in the extracted CV.
+- Lets the candidate edit the optional summary, section headings and text, or exclude a section.
+- Keeps a version history scoped to the application.
+- Exports locally to editable DOCX and PDF using python-docx and ReportLab.
+
+The original uploaded PDF and candidate resume text remain unchanged. AutoApply does not invent experience, metrics, dates or skills. The current release reorders whole sections only; it does not rewrite individual bullets or reproduce the original PDF's exact visual layout. Review page breaks and every statement before applying.
+
+The new export libraries are included in backend/requirements.txt. Update your active virtual environment with:
+
+    python -m pip install -r requirements.txt
+
+Full endpoint, versioning, export, validation and limitation details are in [docs/RESUME_TAILORING_AND_EXPORT_V1.md](docs/RESUME_TAILORING_AND_EXPORT_V1.md).
+
 ## Workspace v0.8 — guided job-to-application flow
 
 The dashboard is organised into four work areas: **Discover jobs**, **Application pipeline**, **My profile & CV**, and **Sources & tools**. The India-first search stays as the primary workflow; manual CSV entry, company-board import and JobSpy are kept under advanced tools rather than mixed into the main search screen.
@@ -185,4 +203,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.11 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.12 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

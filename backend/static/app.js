@@ -26,6 +26,7 @@ let toastTimer = null;
 let lastSearchPayload = null;
 let preparationData = null;
 let preparationApplicationId = null;
+let currentResumeVersionData = null;
 
 function toast(message, type = "success") {
   const element = $("toast");
@@ -792,11 +793,198 @@ async function loadPreparation(applicationId) {
     renderPrepAnswers(data.application_answers || []);
     renderPreparationReadiness(data.readiness || {});
     setFeedback("prepSaveFeedback", "");
+    await loadResumeVersions();
   } catch (error) {
     empty.hidden = false;
     workspace.hidden = true;
     toast(error.message, "error");
   }
+}
+
+async function loadResumeVersions(selectedId = null) {
+  if (!preparationApplicationId) return;
+  const select = $("resumeVersionSelect");
+  const empty = $("resumeVersionEmpty");
+  const workspace = $("resumeVersionWorkspace");
+  if (!select || !empty || !workspace) return;
+  try {
+    const result = await api("/api/applications/" + preparationApplicationId + "/resume-versions");
+    const versions = result.versions || [];
+    select.replaceChildren();
+    if (!versions.length) {
+      select.add(new Option("No tailored versions yet", ""));
+      empty.hidden = false;
+      workspace.hidden = true;
+      currentResumeVersionData = null;
+      return;
+    }
+    for (const item of versions) {
+      select.add(new Option(
+        "Version " + item.version_number + " · " + item.role_title + " · " + item.company,
+        String(item.id)
+      ));
+    }
+    const chosen = selectedId || (currentResumeVersionData && currentResumeVersionData.id) || versions[0].id;
+    select.value = String(chosen);
+    if (select.value !== String(chosen)) select.value = String(versions[0].id);
+    await loadResumeVersion(select.value);
+  } catch (error) {
+    select.replaceChildren(new Option("Could not load resume versions", ""));
+    empty.hidden = false;
+    workspace.hidden = true;
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  }
+}
+
+async function loadResumeVersion(versionId) {
+  if (!preparationApplicationId || !versionId) return;
+  try {
+    const data = await api(
+      "/api/applications/" + preparationApplicationId + "/resume-versions/" + Number(versionId)
+    );
+    currentResumeVersionData = data;
+    $("resumeVersionEmpty").hidden = true;
+    $("resumeVersionWorkspace").hidden = false;
+    $("resumeVersionTitle").textContent = "Version " + data.version_number + " · " + data.role_title;
+    $("resumeVersionMeta").textContent = data.company + " · Created " +
+      (data.created_at ? new Date(data.created_at).toLocaleString() : "just now");
+    $("resumeVersionSummary").value = data.summary || "";
+    renderResumeVersionSections(data.sections || []);
+    renderResumeTailoringNotes(data.tailoring_notes || {});
+    setFeedback("resumeVersionFeedback", "");
+  } catch (error) {
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  }
+}
+
+function renderResumeTailoringNotes(notes) {
+  const root = $("resumeTailoringNotes");
+  const matched = notes.matched_job_skills || [];
+  const missing = notes.skills_not_found_in_resume_text || [];
+  const prioritised = notes.candidate_prioritised_skills || [];
+  root.innerHTML =
+    '<div class="resume-note-line"><strong>Relevant terms found in your original CV</strong><div class="resume-keyword-list">' +
+      (matched.length ? matched.map(item => '<span class="resume-keyword-match">' + escapeHtml(item) + '</span>').join("") : '<span class="resume-note-muted">No exact keyword matches detected.</span>') +
+    '</div></div>' +
+    (prioritised.length ? '<div class="resume-note-line"><strong>You chose to prioritise</strong><div class="resume-keyword-list">' +
+      prioritised.map(item => '<span class="resume-keyword-priority">' + escapeHtml(item) + '</span>').join("") + '</div></div>' : '') +
+    (missing.length ? '<div class="resume-note-line"><strong>Not found in the extracted CV text — review manually</strong><div class="resume-keyword-list">' +
+      missing.map(item => '<span class="resume-keyword-missing">' + escapeHtml(item) + '</span>').join("") +
+    '</div><p class="resume-note-muted">This does not mean you lack these skills; they may be phrased differently or absent from the PDF text layer.</p></div>' : '') +
+    '<p class="resume-note-muted">AutoApply reorders complete sections only. It does not add new achievements or edit your original PDF.</p>';
+}
+
+function renderResumeVersionSections(sections) {
+  const root = $("resumeVersionSections");
+  if (!sections.length) {
+    root.innerHTML = '<div class="prep-placeholder">No text sections were extracted. Try uploading a text-based PDF with standard section headings.</div>';
+    return;
+  }
+  root.innerHTML = sections.map((section, index) => {
+    const id = escapeHtml(section.id);
+    const matches = (section.matched_skills || []).slice(0, 8);
+    return '<article class="resume-section-editor" data-resume-section="' + id + '">' +
+      '<div class="resume-section-toolbar"><label><input type="checkbox" data-resume-include="' + id + '" ' +
+      (section.included !== false ? "checked" : "") + '> Include this section</label>' +
+      '<span class="resume-section-relevance">' + matches.length + ' relevant term(s)</span></div>' +
+      '<label class="resume-edit-label">Section heading<input data-resume-heading="' + id + '" value="' + escapeHtml(section.heading) + '" maxlength="100"></label>' +
+      '<label class="resume-edit-label">Original content — edit only what you want to change<textarea data-resume-paragraphs="' + id + '" rows="' +
+      Math.min(12, Math.max(3, (section.paragraphs || []).join("\n").split("\n").length)) + '">' +
+      escapeHtml((section.paragraphs || []).join("\n")) + '</textarea></label>' +
+      (matches.length ? '<div class="resume-section-matches">' + matches.map(item => '<span>' + escapeHtml(item) + '</span>').join("") + '</div>' : '') +
+      '</article>';
+  }).join("");
+}
+
+async function refreshPreparationReadiness() {
+  if (!preparationApplicationId) return;
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation");
+    preparationData = data;
+    renderPreparationReadiness(data.readiness || {});
+  } catch (error) {
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  }
+}
+
+async function generateResumeVersion() {
+  if (!preparationApplicationId) return;
+  const button = $("generateResumeVersionButton");
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Building a separate copy…";
+  setFeedback("resumeVersionFeedback", "Reading the extracted CV text and ranking sections for this role…");
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/resume-versions", {
+      method: "POST"
+    });
+    currentResumeVersionData = data;
+    await loadResumeVersions(data.id);
+    await refreshPreparationReadiness();
+    setFeedback("resumeVersionFeedback", data.notice || "New tailored version created.", "success");
+    toast("Resume version " + data.version_number + " created. Your original CV is unchanged.");
+  } catch (error) {
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+async function saveResumeVersion() {
+  if (!preparationApplicationId || !currentResumeVersionData) return;
+  const sections = [...document.querySelectorAll("[data-resume-section]")].map(article => {
+    const id = article.dataset.resumeSection;
+    const original = (currentResumeVersionData.sections || []).find(item => item.id === id) || {};
+    return {
+      id,
+      heading: article.querySelector("[data-resume-heading]")?.value || "Section",
+      paragraphs: (article.querySelector("[data-resume-paragraphs]")?.value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      included: article.querySelector("[data-resume-include]")?.checked !== false,
+      matched_skills: original.matched_skills || [],
+      relevance_score: original.relevance_score || 0
+    };
+  });
+  const button = $("generateResumeVersionButton");
+  try {
+    const updated = await api(
+      "/api/applications/" + preparationApplicationId + "/resume-versions/" + currentResumeVersionData.id,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary: $("resumeVersionSummary").value,
+          sections
+        })
+      }
+    );
+    currentResumeVersionData = updated;
+    renderResumeVersionSections(updated.sections || []);
+    renderResumeTailoringNotes(updated.tailoring_notes || {});
+    await refreshPreparationReadiness();
+    setFeedback("resumeVersionFeedback", "Resume edits saved to this application only. The source CV remains unchanged.", "success");
+    toast("Tailored resume saved.");
+  } catch (error) {
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function downloadResumeExport(format) {
+  if (!preparationApplicationId || !currentResumeVersionData) {
+    toast("Create or select a tailored resume version first.", "error");
+    return;
+  }
+  if (!["docx", "pdf"].includes(format)) return;
+  const url = "/api/applications/" + preparationApplicationId +
+    "/resume-versions/" + currentResumeVersionData.id + "/export." + format;
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 function renderPrepSuggestions(suggestions, missingSkills, candidate) {

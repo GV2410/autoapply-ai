@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, Integer, ForeignKey, Float, JSON
+from sqlalchemy import String, Text, DateTime, Integer, ForeignKey, Float, JSON, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -95,6 +95,28 @@ class ApplicationPreparation(Base):
     review_flags: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     writing_method: Mapped[str] = mapped_column(String(32), default="fact_based")
     generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class ResumeVersion(Base):
+    __tablename__ = "resume_versions"
+    __table_args__ = (
+        UniqueConstraint("application_id", "version_number", name="uq_resume_version_application_number"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer)
+    role_title: Mapped[str] = mapped_column(String(200), default="")
+    company: Mapped[str] = mapped_column(String(200), default="")
+    header: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    sections: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    tailoring_notes: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    source_resume_hash: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 

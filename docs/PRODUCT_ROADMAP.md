@@ -155,6 +155,19 @@ An optional Ollama local writer can rewrite application drafts using only loopba
 
 Research and safety rationale: [HUMAN_VOICE_AND_STORY_BANK.md](HUMAN_VOICE_AND_STORY_BANK.md). The key design rule is to preserve the candidate's voice rather than produce generic or detector-evasion text.
 
+### Resume Tailoring & Export — P1 (v0.12 implemented)
+
+A saved application can now hold multiple independent resume versions. The first release:
+- Parses the uploaded selectable-text PDF into common resume sections.
+- Ranks whole sections by exact job-skill overlap and the candidate's explicit CV priorities.
+- Preserves source paragraphs and their order within sections.
+- Shows matched and not-found terms without treating missing text as proof of missing skill.
+- Lets candidates edit the optional summary, headings and section content or exclude a section.
+- Exports local DOCX and PDF files with open-source dependencies.
+- Keeps the master uploaded resume unchanged and versions scoped per application.
+
+This is not yet semantic bullet rewriting or a pixel-perfect clone of the uploaded PDF. Detailed implementation and guardrails are in [RESUME_TAILORING_AND_EXPORT_V1.md](RESUME_TAILORING_AND_EXPORT_V1.md).
+
 ### 6. Interview Storybank — P2
 
 Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.
@@ -211,6 +224,7 @@ Recommended next build: let a user add a company careers URL, detect whether it 
 | P0 | Preview-first extension, profile migration and form tests | Makes the application assistant usable while preserving user control |
 | P0/P1 | Focused workspace UX, HTML cleanup, guided job review and idempotent pipeline | Reduces manual navigation and makes job-to-application progress actionable |
 | P1 | Application Preparation Studio | Connects saved jobs to evidence-backed CV suggestions, editable cover letters, application answers and readiness checks |
+| P1 | Resume Tailoring & Export | Creates versioned, role-specific resume copies with reviewable section ordering and local DOCX/PDF export |
 | P1 | Official ATS company-board connectors | Better job freshness and source quality with structured public listings |
 | P1 | Eligibility Passport (initial degree, discipline, graduation-year and CGPA rules implemented); Apply/Skip brief remains planned | Especially valuable for students and fresh graduates |
 | P1 | Evidence-backed CV tailoring | Differentiates AutoApply from keyword matchers and generic LLM wrappers |

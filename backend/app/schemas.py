@@ -75,6 +75,10 @@ class JobIn(BaseModel):
     graduation_years: list[str] = Field(default_factory=list, max_length=20)
     min_cgpa: float | None = Field(default=None, ge=0)
     cgpa_scale: float | None = Field(default=None, gt=0)
+    salary_min: float | None = Field(default=None, ge=0)
+    salary_max: float | None = Field(default=None, ge=0)
+    salary_currency: str = Field(default="", max_length=10)
+    salary_period: str = Field(default="", max_length=20)
 
     @field_validator("eligible_degree_levels", "eligible_disciplines", "graduation_years")
     @classmethod

@@ -7,6 +7,11 @@ class CandidateIn(BaseModel):
     target_roles: str = ""
     skills: str = ""
     education: str = ""
+    phone: str = ""
+    linkedin_url: str = ""
+    github_url: str = ""
+    portfolio_url: str = ""
+    graduation_year: str = ""
 
 class JobIn(BaseModel):
     title: str

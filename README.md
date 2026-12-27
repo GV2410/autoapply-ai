@@ -92,7 +92,7 @@ The v0.9 visual refinement increases the type scale, control heights, spacing rh
 
 ## India multi-source discovery v0.11
 
-The main India search now combines independently configured providers through one backend endpoint and shows per-source success/errors, new listings, duplicates and source-check timestamps.
+The main India search now combines independently configured providers through one backend endpoint and shows per-source success/errors, new listings, duplicates and source-check timestamps. Search pagination loads the next provider batch of 20 into the local workspace; earlier results remain visible. Himalayas uses its last-updated timestamp (labelled “Updated”), while other providers may supply original posted dates.
 
 - **Himalayas:** built-in no-key remote job search for roles open to candidates in India. It is a remote-work source, not a city-specific onsite feed. AutoApply keeps the API's Apply URL unchanged, visibly links to Himalayas, and hides expired jobs from discovery.
 - **Adzuna India:** optional personal job-search connector. Register for a free developer app ID/key and add ADZUNA_APP_ID and ADZUNA_APP_KEY to backend/.env. Personal job search is permitted by Adzuna's current terms; review its licence before publishing a multi-user or login-gated service, especially if showing full descriptions or deriving analytics.

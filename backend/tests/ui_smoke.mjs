@@ -96,6 +96,27 @@ try {
   const pipelineRows = await pipelineReload.json();
   assert.equal(pipelineRows[0].notes, note, "Pipeline note should survive a status change");
 
+  // Run the new local-first batch workflow from the Sources screen.
+  await page.locator(".nav-link[data-view='sources']").click();
+  await page.locator("#batchIntegrationStatus").waitFor();
+  await page.locator("#batchOnlyUntracked").uncheck();
+  await page.locator("#batchRunBtn").click();
+  await page.locator("#batchAutomationResults .batch-result-row").first().waitFor();
+  const batchSelect = page.locator("#batchAutomationResults [data-batch-select]").first();
+  assert.equal(await batchSelect.isChecked(), true, "A high-fit job should be preselected for review");
+  assert.equal(await page.locator("#batchUseAiRelevance").isChecked(), false, "External AI must remain off by default");
+  assert.equal(await page.locator("#batchUseAiTailoring").isChecked(), false, "External AI tailoring must remain off by default");
+  await page.locator("#batchSaveBtn").click();
+  await page.waitForFunction(() => {
+    const message = document.querySelector("#batchAutomationFeedback");
+    return message && message.textContent.includes("1 selected job(s) saved or reused");
+  }, null, { timeout: 10000 });
+  const afterBatch = await page.request.get(baseUrl + "/api/applications");
+  assert.equal((await afterBatch.json()).length, 1, "Batch commit should reuse an existing application, not duplicate it");
+  const preparationAfterBatch = await page.request.get(baseUrl + "/api/applications/1/preparation");
+  assert.equal(preparationAfterBatch.status(), 200);
+  assert.match((await preparationAfterBatch.json()).cover_letter_draft, /Graduate Business Analyst/);
+
   // Verify visible layout at representative desktop, tablet and mobile widths.
   const viewports = [
     { width: 1920, height: 1080 },

@@ -39,8 +39,18 @@ How AutoApply integrates it:
 - Optional dependency only: install with pip install -r requirements-jobspy.txt.
 - A guarded provider lives in app/job_sources/jobspy_provider.py.
 - It is disabled by default. Each source must be explicitly added to JOBSPY_ALLOWED_SITES after its access terms and lawful use have been reviewed.
+- LinkedIn, Naukri and Indeed additionally require their site name in JOBSPY_AUTHORIZED_SITES, which must only be set after receiving written platform authorisation. They are not scrape-enabled by default; the product opens user-initiated platform search links instead.
 - No proxy parameter is configured, and no CAPTCHA/login/access-control bypass is implemented.
 - Results are normalised into our own Job schema and deduplicated before storage.
+
+## Discovery architecture (MVP 0.6)
+
+- **LinkedIn, Naukri and Indeed:** Search links open the platform's own job-search results with the user's keywords and location. The user browses and applies on the source site. AutoApply does not scrape listings, automate logins, or submit applications there.
+- **Greenhouse:** The read-only Job Board API returns published jobs and can include full job descriptions. Only its application-submission endpoint requires Basic Auth; AutoApply uses the public GET endpoint only.
+- **Lever:** The public Postings API returns published company postings. AutoApply retrieves one employer's board and filters the returned listings locally because Lever's public Postings API does not provide cross-company full-text search.
+- **Ashby:** The public Job Postings API returns currently published job postings. AutoApply uses the public job-board endpoint and excludes postings explicitly marked unlisted.
+- **Freehire:** Existing optional search remains disabled by default; a 400 response from the app means the local personal mode or API-plan key is not configured.
+- **Career-Ops:** Used as an architectural reference for fact-grounded vacancy evaluation, evidence-based matching and the principle that candidates press Submit; it is not imported as a runtime dependency.
 
 ## Licence and attribution
 

@@ -1,5 +1,6 @@
 import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from typing import Literal
 
 class CandidateIn(BaseModel):
     full_name: str = ""
@@ -71,10 +72,36 @@ class JobIn(BaseModel):
             raise ValueError("Minimum CGPA cannot be greater than the declared scale.")
         return self
 
+APPLICATION_STATUSES = {"Saved", "Applied", "Assessment", "Interview", "Offer", "Rejected", "Withdrawn"}
+
+
 class ApplicationIn(BaseModel):
     job_id: int
     status: str = "Saved"
     notes: str = ""
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value):
+        if value not in APPLICATION_STATUSES:
+            raise ValueError("Choose a supported application status.")
+        return value
+
+
+class ApplicationUpdate(BaseModel):
+    status: str | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value):
+        if value is not None and value not in APPLICATION_STATUSES:
+            raise ValueError("Choose a supported application status.")
+        return value
+
+
+class JobAnalysisIn(BaseModel):
+    apply_suggestions: bool = False
 
 
 class DemoSubmissionIn(BaseModel):

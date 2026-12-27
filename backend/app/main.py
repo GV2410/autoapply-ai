@@ -1,0 +1,183 @@
+from pathlib import Path
+import os
+import csv
+import io
+import fitz
+from fastapi import FastAPI, Depends, UploadFile, File, HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from .database import Base, engine, get_db
+from .models import Candidate, Job, Application
+from .schemas import CandidateIn, JobIn, ApplicationIn
+from .matching import score_job
+
+Base.metadata.create_all(bind=engine)
+app = FastAPI(title="AutoApply AI", version="0.2.0")
+STATIC = Path(__file__).resolve().parent.parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return (STATIC / "index.html").read_text(encoding="utf-8")
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.2.0"}
+
+@app.get("/api/candidate")
+def get_candidate(db: Session = Depends(get_db)):
+    return db.query(Candidate).first()
+
+@app.put("/api/candidate")
+def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        candidate = Candidate()
+        db.add(candidate)
+    for key, value in payload.model_dump().items():
+        setattr(candidate, key, value)
+    db.commit()
+    db.refresh(candidate)
+    return candidate
+
+@app.post("/api/resume")
+async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(400, "MVP supports PDF resumes only.")
+    raw = await file.read()
+    if len(raw) > int(os.getenv("MAX_UPLOAD_MB", "5")) * 1024 * 1024:
+        raise HTTPException(413, "Resume exceeds upload limit.")
+    try:
+        doc = fitz.open(stream=raw, filetype="pdf")
+        text = "\n".join(page.get_text() for page in doc).strip()
+    except Exception:
+        raise HTTPException(400, "Could not read this PDF.")
+    if not text:
+        raise HTTPException(400, "No selectable text found. Scanned PDFs are not supported yet.")
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        candidate = Candidate()
+        db.add(candidate)
+    candidate.resume_text = text
+    db.commit()
+    return {"filename": file.filename, "characters_extracted": len(text), "preview": text[:1200]}
+
+@app.post("/api/jobs")
+def create_job(payload: JobIn, db: Session = Depends(get_db)):
+    existing = None
+    if payload.url:
+        existing = db.query(Job).filter(Job.url == payload.url).first()
+    if not existing:
+        existing = db.query(Job).filter(
+            Job.title == payload.title, Job.company == payload.company,
+            Job.location == payload.location
+        ).first()
+    if existing:
+        return {"id": existing.id, "duplicate": True, "message": "This job is already saved."}
+    job = Job(**payload.model_dump())
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"id": job.id, "duplicate": False, "title": job.title, "company": job.company}
+
+@app.post("/api/jobs/import-csv")
+async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(400, "Upload a .csv file.")
+    raw = await file.read()
+    if len(raw) > 2 * 1024 * 1024:
+        raise HTTPException(413, "CSV exceeds the 2 MB upload limit.")
+    try:
+        text = raw.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+    except Exception:
+        raise HTTPException(400, "Could not read CSV. Save it as UTF-8.")
+    required = {"title", "company"}
+    headers = {h.strip().lower() for h in (reader.fieldnames or [])}
+    if not required.issubset(headers):
+        raise HTTPException(400, "CSV must include title and company columns.")
+    added, skipped = 0, 0
+    for row in reader:
+        normalized = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        title, company = normalized.get("title", ""), normalized.get("company", "")
+        if not title or not company:
+            skipped += 1
+            continue
+        url = normalized.get("url", "")
+        duplicate = db.query(Job).filter(
+            or_(Job.url == url, (Job.title == title) & (Job.company == company))
+        ).first() if url else db.query(Job).filter(
+            Job.title == title, Job.company == company,
+            Job.location == (normalized.get("location") or "Not specified")
+        ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(
+            title=title, company=company,
+            location=normalized.get("location") or "Not specified",
+            description=normalized.get("description", ""),
+            url=url, source=normalized.get("source") or "CSV import"
+        ))
+        added += 1
+    db.commit()
+    return {"added": added, "skipped": skipped, "message": "CSV import completed."}
+
+@app.get("/api/jobs")
+def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
+    query = db.query(Job)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(or_(Job.title.ilike(like), Job.company.ilike(like), Job.description.ilike(like)))
+    if location:
+        query = query.filter(Job.location.ilike(f"%{location}%"))
+    return query.order_by(Job.created_at.desc()).all()
+
+@app.get("/api/jobs/{job_id}/match")
+def match_job(job_id: int, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found")
+    if not candidate or not candidate.resume_text:
+        raise HTTPException(400, "Upload a resume first")
+    result = score_job(candidate.resume_text, " ".join([job.title, job.description, job.location]))
+    result["notice"] = "Explainable keyword heuristic; not a hiring probability or eligibility guarantee."
+    return result
+
+@app.post("/api/applications")
+def create_application(payload: ApplicationIn, db: Session = Depends(get_db)):
+    if not db.query(Job).filter(Job.id == payload.job_id).first():
+        raise HTTPException(404, "Job not found")
+    item = Application(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"id": item.id, "job_id": item.job_id, "status": item.status, "notes": item.notes}
+
+@app.get("/api/applications")
+def list_applications(db: Session = Depends(get_db)):
+    items = db.query(Application).order_by(Application.applied_at.desc()).all()
+    return [{"id": a.id, "job_id": a.job_id, "job_title": a.job.title,
+             "company": a.job.company, "status": a.status, "notes": a.notes} for a in items]
+
+@app.post("/api/jobs/{job_id}/cover-letter")
+def cover_letter(job_id: int, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found")
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile first")
+    skills = candidate.skills or "the skills listed in my resume"
+    name = candidate.full_name or "[Your name]"
+    body = (
+        f"Dear Hiring Team,\n\nI am writing to express my interest in the {job.title} "
+        f"opportunity at {job.company}. My background includes "
+        f"{candidate.education or 'relevant academic study'} and knowledge in {skills}.\n\n"
+        "I would welcome the opportunity to discuss how my background aligns with the role. "
+        f"Thank you for your time and consideration.\n\nSincerely,\n{name}"
+    )
+    return {"draft": body, "note": "Review and personalise; no unverified achievements were added."}

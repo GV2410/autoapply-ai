@@ -61,6 +61,7 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="indiaSearchCategory"',
         'id="indiaSourceBadge"',
         'id="apps"',
+        'pipeline-row-feedback',
         'id="application-notes-' ,
         'id="resumeVersionSelect"',
         'id="saveResumeVersionButton"',

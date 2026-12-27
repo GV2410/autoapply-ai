@@ -18,6 +18,8 @@ class CandidateIn(BaseModel):
     discipline: str = ""
     cgpa: float | None = Field(default=None, ge=0)
     cgpa_scale: float | None = Field(default=None, gt=0)
+    voice_preference: Literal["natural", "direct", "warm", "confident"] = "natural"
+    voice_sample: str = Field(default="", max_length=2000)
 
     @field_validator("cgpa", "cgpa_scale", mode="before")
     @classmethod
@@ -31,6 +33,26 @@ class CandidateIn(BaseModel):
         if self.cgpa is not None and self.cgpa_scale is not None and self.cgpa > self.cgpa_scale:
             raise ValueError("CGPA cannot be greater than its declared scale.")
         return self
+
+class CandidateStoryIn(BaseModel):
+    category: Literal["internship", "project", "leadership", "coursework", "freelance", "other"] = "project"
+    title: str = Field(min_length=3, max_length=160)
+    situation: str = Field(min_length=10, max_length=1800)
+    actions: str = Field(min_length=10, max_length=2400)
+    result: str = Field(default="", max_length=1200)
+    learning: str = Field(default="", max_length=800)
+    skills: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("title", "situation", "actions", "result", "learning", mode="before")
+    @classmethod
+    def strip_story_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("skills")
+    @classmethod
+    def clean_story_skills(cls, values):
+        return [value.strip() for value in values if value and value.strip()]
+
 
 class JobIn(BaseModel):
     title: str
@@ -53,6 +75,10 @@ class JobIn(BaseModel):
     graduation_years: list[str] = Field(default_factory=list, max_length=20)
     min_cgpa: float | None = Field(default=None, ge=0)
     cgpa_scale: float | None = Field(default=None, gt=0)
+    salary_min: float | None = Field(default=None, ge=0)
+    salary_max: float | None = Field(default=None, ge=0)
+    salary_currency: str = Field(default="", max_length=10)
+    salary_period: str = Field(default="", max_length=20)
 
     @field_validator("eligible_degree_levels", "eligible_disciplines", "graduation_years")
     @classmethod
@@ -144,6 +170,25 @@ class PreparationUpdate(BaseModel):
 
 class PreparationGenerateIn(BaseModel):
     regenerate: bool = False
+
+
+class HumanizePreparationIn(BaseModel):
+    confirm_local_processing: bool = False
+
+
+class IndiaAggregatedDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    country_code: str = Field(default="IN", min_length=2, max_length=2)
+    city: str = Field(default="", max_length=80)
+    seniority: str = Field(default="intern,junior", max_length=80)
+    employment_type: str = Field(default="full_time,internship", max_length=80)
+    work_mode: str = Field(default="", max_length=20)
+    posted_within_days: int = Field(default=30, ge=1, le=365)
+    experience_years_max: int | None = Field(default=2, ge=0, le=20)
+    include_unspecified_seniority: bool = True
+    include_unspecified_experience: bool = True
+    limit: int = Field(default=20, ge=1, le=20)
+    offset: int = Field(default=0, ge=0, le=500)
 
 
 class DemoSubmissionIn(BaseModel):

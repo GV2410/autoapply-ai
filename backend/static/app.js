@@ -56,8 +56,14 @@ function showView(name) {
   $("topbarSection").textContent = labels[name] || "Workspace";
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "pipeline") loadApplications();
-  if (name === "preparation") loadPreparationList(preparationApplicationId);
-  if (name === "profile") loadProfile();
+  if (name === "preparation") {
+    loadPreparationList(preparationApplicationId);
+    loadLocalWriterStatus();
+  }
+  if (name === "profile") {
+    loadProfile();
+    loadCandidateStories();
+  }
   if (name === "discover") loadJobs();
   if (name === "sources") loadSourceStatus();
 }
@@ -82,7 +88,9 @@ function profilePayload() {
     degree_level: val("degree_level"),
     discipline: val("discipline"),
     cgpa: optionalNumber("cgpa"),
-    cgpa_scale: optionalNumber("cgpa_scale")
+    cgpa_scale: optionalNumber("cgpa_scale"),
+    voice_preference: val("voice_preference") || "natural",
+    voice_sample: val("voice_sample")
   };
 }
 
@@ -111,7 +119,8 @@ async function loadProfile() {
       skills: "skills", education: "education", graduation_year: "graduation_year",
       phone: "phone", linkedin_url: "linkedin_url", github_url: "github_url",
       portfolio_url: "portfolio_url", degree_level: "degree_level",
-      discipline: "discipline", cgpa: "cgpa", cgpa_scale: "cgpa_scale"
+      discipline: "discipline", cgpa: "cgpa", cgpa_scale: "cgpa_scale",
+      voice_preference: "voice_preference", voice_sample: "voice_sample"
     };
     for (const [id, key] of Object.entries(fields)) {
       const input = $(id);
@@ -134,6 +143,79 @@ function updateProfileReadiness(profile) {
   const completed = checks.filter(Boolean).length;
   const percent = Math.round(completed / checks.length * 100);
   $("profileCompletion").textContent = percent + "%";
+}
+
+async function loadCandidateStories() {
+  const root = $("candidateStories");
+  if (!root) return;
+  try {
+    const stories = await api("/api/candidate/stories");
+    renderCandidateStories(stories);
+  } catch (error) {
+    root.innerHTML = '<div class="prep-placeholder">' + escapeHtml(error.message) + '</div>';
+  }
+}
+
+function renderCandidateStories(stories) {
+  const root = $("candidateStories");
+  if (!root) return;
+  if (!stories.length) {
+    root.innerHTML = '<div class="prep-placeholder"><strong>No stories added yet.</strong><p>Start with one internship or project. A few specific examples work better than a long generic biography.</p></div>';
+    return;
+  }
+  root.innerHTML = stories.map(story => {
+    const skills = (story.skills || []).map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("");
+    return '<article class="candidate-story"><div class="candidate-story-head"><div><span class="story-category">' +
+      escapeHtml(String(story.category || "project").replaceAll("_", " ")) + '</span><h3>' + escapeHtml(story.title) +
+      '</h3></div><button class="story-delete" onclick="deleteCandidateStory(' + story.id + ')" aria-label="Delete ' + escapeHtml(story.title) + '">Remove</button></div>' +
+      '<p><b>Context:</b> ' + escapeHtml(story.situation) + '</p><p><b>Your actions:</b> ' + escapeHtml(story.actions) + '</p>' +
+      (story.result ? '<p><b>Result:</b> ' + escapeHtml(story.result) + '</p>' : '') +
+      (story.learning ? '<p><b>Learning:</b> ' + escapeHtml(story.learning) + '</p>' : '') +
+      (skills ? '<div class="job-tags">' + skills + '</div>' : '') +
+      '</article>';
+  }).join("");
+}
+
+async function saveCandidateStory() {
+  const title = val("storyTitle");
+  const situation = val("storySituation");
+  const actions = val("storyActions");
+  if (title.length < 3 || situation.length < 10 || actions.length < 10) {
+    setFeedback("storySaveMsg", "Add a title, the context and what you personally did.", "error");
+    return;
+  }
+  try {
+    await api("/api/candidate/stories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: val("storyCategory") || "project",
+        title,
+        situation,
+        actions,
+        result: val("storyResult"),
+        learning: val("storyLearning"),
+        skills: commaList("storySkills")
+      })
+    });
+    ["storyTitle", "storySituation", "storyActions", "storyResult", "storyLearning", "storySkills"].forEach(id => { $(id).value = ""; });
+    setFeedback("storySaveMsg", "Story saved locally. It can now support role-specific answers.", "success");
+    await loadCandidateStories();
+    toast("Experience story added.");
+  } catch (error) {
+    setFeedback("storySaveMsg", error.message, "error");
+  }
+}
+
+async function deleteCandidateStory(storyId) {
+  if (!window.confirm("Remove this story from your private Story Bank?")) return;
+  try {
+    await api("/api/candidate/stories/" + storyId, { method: "DELETE" });
+    await loadCandidateStories();
+    toast("Story removed.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
 }
 
 async function uploadResume() {
@@ -182,25 +264,22 @@ async function searchIndiaJobs(offset = 0) {
     query,
     country_code: "IN",
     city: val("indiaSearchCity"),
-    category: val("indiaSearchCategory"),
     seniority: freshersMode ? "intern,junior" : "",
     employment_type: val("indiaSearchEmployment"),
     work_mode: val("indiaSearchWorkMode"),
     posted_within_days: freshnessDays,
-    open_within_days: freshnessDays,
     experience_years_max: freshersMode ? Number(val("indiaSearchExperience") || 2) : null,
     include_unspecified_seniority: freshersMode,
     include_unspecified_experience: freshersMode,
-    source_type: "",
-    limit: 50,
+    limit: 20,
     offset: Math.max(0, Number(offset) || 0)
   };
   lastSearchPayload = payload;
   setSearchButtonBusy(true);
-  message.textContent = "Searching India listings and checking duplicate records…";
+  message.textContent = "Searching India job sources in parallel…";
   message.className = "inline-feedback";
   try {
-    const result = await api("/api/jobs/discover/freehire", {
+    const result = await api("/api/jobs/discover/india", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -208,22 +287,27 @@ async function searchIndiaJobs(offset = 0) {
     indiaSearchOffset = payload.offset;
     $("q").value = query;
     $("locFilter").value = payload.city;
-    const total = Number.isInteger(result.meta?.total) ? result.meta.total.toLocaleString() : null;
-    let summary = result.found + " listings returned · " + result.added + " new · " + result.skipped + " already in your workspace";
-    if (total) summary += " · " + total + " catalogue matches";
-    if (result.meta?.ignored_params?.length) {
-      summary += " · Provider ignored: " + result.meta.ignored_params.map(item => item.param || item).join(", ");
-    }
+    const sourceSummary = Object.entries(result.sources || {}).map(([name, item]) => {
+      if (item.status === "success") {
+        return name + ": " + item.found + " found, " + item.added + " new";
+      }
+      if (item.status === "error") return name + ": unavailable";
+      if (item.status === "filtered") return name + ": filtered";
+      return name + ": not configured";
+    });
+    const summary = result.found + " listings returned · " + result.added +
+      " new · " + result.skipped + " duplicates. " + sourceSummary.join(" | ");
     message.textContent = summary;
-    message.className = "inline-feedback success";
-    $("searchSummary").textContent = "Showing saved workspace records for “" + query + "”" +
-      (payload.city ? " in " + payload.city : " across India") + ". Open the original source before applying.";
-    $("pageLabel").textContent = "Page " + (Math.floor(indiaSearchOffset / 50) + 1);
-    $("indiaPrev").disabled = indiaSearchOffset === 0;
-    $("indiaNext").disabled = result.page?.has_more === false || result.found === 0;
+    const successes = Object.values(result.sources || {}).filter(item => item.status === "success").length;
+    message.className = successes ? "inline-feedback success" : "inline-feedback error";
+    $("searchSummary").textContent = "Showing local workspace matches for “" + query + "”" +
+      (payload.city ? " in " + payload.city + " plus India-eligible remote roles" : " across India") +
+      ". Sources are checked independently; open the original employer listing before applying.";
+    $("pageLabel").textContent = "Source batch " + (Math.floor(indiaSearchOffset / 20) + 1);
+    $("indiaNext").disabled = result.page?.has_more === false;
     await loadJobs();
     await refreshStats();
-    toast(result.added ? result.added + " new opportunities added." : "Search complete. Existing matches are shown below.");
+    toast(result.added ? result.added + " new opportunities added from " + successes + " sources." : "Source search complete. No new unique listings were added.");
   } catch (error) {
     message.textContent = error.message;
     message.className = "inline-feedback error";
@@ -272,15 +356,16 @@ function sourceLabel(job) {
   return source;
 }
 
-function postedLabel(value) {
+function postedLabel(value, source = "") {
   if (!value) return "Date not supplied";
   const raw = String(value);
   const parsed = new Date(raw);
-  if (!Number.isNaN(parsed.getTime()) && /^(19|20)\d{2}-\d{2}-\d{2}/.test(raw)) {
+  const prefix = source === "Himalayas" ? "Updated" : "Posted";
+  if (!Number.isNaN(parsed.getTime())) {
     const days = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86400000));
-    if (days === 0) return "Posted today";
-    if (days === 1) return "Posted yesterday";
-    return "Posted " + days + " days ago";
+    if (days === 0) return prefix + " today";
+    if (days === 1) return prefix + " yesterday";
+    return prefix + " " + days + " days ago";
   }
   return raw.length > 42 ? raw.slice(0, 39) + "…" : raw;
 }
@@ -300,31 +385,51 @@ function renderJobs(jobs) {
     const description = String(job.description || "").trim();
     const preview = description.length > 230 ? description.slice(0, 230).trim() + "…" : description;
     const skills = (Array.isArray(job.skills) ? job.skills : []).slice(0, 6);
+    const salaryKnown = (job.salary_min !== null && job.salary_min !== undefined) || (job.salary_max !== null && job.salary_max !== undefined);
+    const money = value => Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    const salaryLabel = salaryKnown
+      ? (job.salary_currency || "") + " " + [job.salary_min, job.salary_max].filter(value => value !== null && value !== undefined).map(money).join("–") +
+        (job.salary_period ? " / " + job.salary_period : " · period not supplied")
+      : "";
     const meta = [
       job.location || "Location not specified",
       job.work_mode,
       job.employment_type?.replaceAll("_", " "),
-      job.seniority
+      job.seniority,
+      salaryLabel
     ].filter(Boolean);
+    const checkedText = job.source_checked_at
+      ? "Source checked " + new Date(job.source_checked_at).toLocaleString()
+      : job.last_seen_at ? "Seen " + new Date(job.last_seen_at).toLocaleString() : "";
     const tracked = trackedJobIds.has(job.id);
-    const originalLink = sourceUrl && sourceUrl !== jobUrl
-      ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>'
-      : "";
+    const sourceAttribution = job.source === "Adzuna"
+      ? '<a class="adzuna-attribution" href="' + escapeHtml(sourceUrl || "https://www.adzuna.in/") + '" target="_blank" rel="noopener noreferrer" aria-label="Adzuna source">Adzuna</a>'
+      : job.source === "Himalayas"
+        ? '<a class="himalayas-attribution" href="' + escapeHtml(sourceUrl || "https://himalayas.app") + '" target="_blank" rel="noopener noreferrer" aria-label="Himalayas source">Himalayas ↗</a>'
+        : sourceUrl && sourceUrl !== jobUrl
+          ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>'
+          : "";
+    const applyLabel = freehire
+      ? "Open via Freehire ↗"
+      : job.source === "Himalayas"
+        ? "Open via Himalayas ↗"
+        : "Open listing ↗";
     const applyLink = jobUrl
-      ? '<a href="' + escapeHtml(jobUrl) + '" target="_blank" rel="noopener noreferrer">' + (freehire ? "Open via Freehire ↗" : "Open listing ↗") + '</a>'
+      ? '<a href="' + escapeHtml(jobUrl) + '" target="_blank" rel="noopener noreferrer">' + applyLabel + '</a>'
       : "";
     return '<article class="job-card" id="job-' + job.id + '">' +
-      '<div class="job-card-top"><div class="company-identity"><div class="company-monogram">' + escapeHtml((job.company || "?").trim().charAt(0).toUpperCase()) + '</div><div class="job-title-wrap"><h3 class="job-title">' + escapeHtml(job.title) + '</h3><p class="job-company">' + escapeHtml(job.company) + ' · ' + escapeHtml(source) + '</p></div></div><span class="job-age">' + escapeHtml(postedLabel(job.posted_at)) + '</span></div>' +
+      '<div class="job-card-top"><div class="company-identity"><div class="company-monogram">' + escapeHtml((job.company || "?").trim().charAt(0).toUpperCase()) + '</div><div class="job-title-wrap"><h3 class="job-title">' + escapeHtml(job.title) + '</h3><p class="job-company">' + escapeHtml(job.company) + ' · ' + escapeHtml(source) + '</p></div></div><span class="job-age">' + escapeHtml(postedLabel(job.posted_at, source)) + '</span></div>' +
       '<div class="job-meta">' + meta.map((item, index) => '<span class="meta-pill ' + (index === 0 ? "location" : "") + '">' + escapeHtml(item) + '</span>').join("") + '</div>' +
       (skills.length ? '<div class="job-tags">' + skills.map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("") + '</div>' : "") +
       (preview ? '<p class="job-description">' + escapeHtml(preview) + '</p>' : '<p class="job-description">The source did not provide a readable description. Open the original listing for complete details.</p>') +
+      (checkedText ? '<p class="job-freshness">' + escapeHtml(checkedText) + '</p>' : '') +
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +
       '<button class="primary-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
       '<button class="soft-mini" onclick="prepareJob(' + job.id + ')">Prepare application ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +
-      applyLink + originalLink +
+      applyLink + sourceAttribution +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
   }).join("");
 }
@@ -752,6 +857,67 @@ function renderPreparationReadiness(readiness) {
   }).join("");
 }
 
+let localWriterAvailable = false;
+
+async function loadLocalWriterStatus() {
+  const statusEl = $("localWriterStatus");
+  const consent = $("prepLocalConsent");
+  const button = $("humanizeButton");
+  if (!statusEl || !button) return;
+  try {
+    const status = await api("/api/ai/local-status");
+    localWriterAvailable = Boolean(status.available);
+    statusEl.textContent = status.available
+      ? "Ready · " + status.provider + " · " + status.model + ". Drafts stay on this computer."
+      : status.detail || "Local model is not ready. Your existing drafts remain available.";
+    statusEl.className = "local-writer-status " + (status.available ? "ready" : "unavailable");
+  } catch (error) {
+    localWriterAvailable = false;
+    statusEl.textContent = "Could not check the local model: " + error.message;
+    statusEl.className = "local-writer-status unavailable";
+  }
+  updateHumanizeButtonState();
+}
+
+function updateHumanizeButtonState() {
+  const button = $("humanizeButton");
+  if (!button) return;
+  button.disabled = !localWriterAvailable || !$("prepLocalConsent")?.checked;
+}
+
+async function humanizePreparation() {
+  if (!preparationApplicationId) return;
+  if (!$("prepLocalConsent")?.checked) {
+    toast("Confirm local processing first.", "error");
+    return;
+  }
+  const saved = await savePreparation(true);
+  if (saved === false) return;
+  const button = $("humanizeButton");
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Rewriting on this PC…";
+  setFeedback("prepSaveFeedback", "Sending only this application's current drafts and selected story details to local Ollama…");
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation/humanize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm_local_processing: true })
+    });
+    preparationData = data;
+    await loadPreparation(preparationApplicationId);
+    $("prepNotice").textContent = data.notice || "Rewritten locally. Read every sentence before using it.";
+    toast("Drafts rewritten by your local model. Review them carefully.");
+  } catch (error) {
+    setFeedback("prepSaveFeedback", error.message, "error");
+    toast(error.message, "error");
+    await loadLocalWriterStatus();
+  } finally {
+    button.textContent = original;
+    updateHumanizeButtonState();
+  }
+}
+
 async function generatePreparation(regenerate = false) {
   if (!preparationApplicationId) return;
   if (regenerate && !window.confirm("Regenerate drafts from your current profile and resume? This replaces the saved cover letter and answer drafts for this opportunity.")) return;
@@ -994,14 +1160,27 @@ async function discoverJobSources() {
 async function loadSourceStatus() {
   try {
     const status = await api("/api/jobs/sources");
-    const parts = [
-      status.freehire.enabled ? "Freehire enabled" : "Freehire disabled",
-      status.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional",
-      status.jobspy?.installed ? "JobSpy installed" : "JobSpy optional"
+    const sources = status.india_search?.sources || {};
+    const summary = [
+      sources.himalayas?.enabled ? "Himalayas remote ready" : "Himalayas unavailable",
+      sources.adzuna?.enabled ? "Adzuna configured" : "Adzuna needs API keys",
+      sources.freehire?.enabled ? "Freehire enabled" : "Freehire optional",
+      sources.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional"
     ];
-    $("sourceStatus").textContent = parts.join(" · ") + ". LinkedIn, Naukri and Indeed open as native searches.";
+    $("sourceStatus").textContent = summary.join(" · ") +
+      ". LinkedIn, Naukri and Indeed remain direct searches unless written automated-access permission is available.";
   } catch (error) {
     $("sourceStatus").textContent = "Could not read source status: " + error.message;
+  }
+  try {
+    const local = await api("/api/ai/local-status");
+    const target = $("ollamaSourceStatus");
+    if (target) target.textContent = local.available
+      ? "Ready · " + local.model + " · local processing only."
+      : (local.detail || "Not configured. Install Ollama and pull a small local model.");
+  } catch (error) {
+    const target = $("ollamaSourceStatus");
+    if (target) target.textContent = "Could not check local model: " + error.message;
   }
 }
 
@@ -1076,5 +1255,7 @@ async function loadEverything() {
   await loadProfile();
   await Promise.all([loadJobs(), refreshStats(), loadSourceStatus()]);
 }
+
+$("prepLocalConsent")?.addEventListener("change", updateHumanizeButtonState);
 
 loadEverything();

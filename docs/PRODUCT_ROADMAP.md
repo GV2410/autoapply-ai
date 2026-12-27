@@ -136,6 +136,25 @@ A saved job now opens a dedicated preparation workspace linked to its Applicatio
 
 The first release is deterministic and does not fabricate achievements or qualifications. Draft regeneration requires explicit user confirmation; saved edits are preserved by default. Custom employer questions and submission remain manual. The detailed design and API contract are in [docs/APPLICATION_PREPARATION_STUDIO_V1.md](APPLICATION_PREPARATION_STUDIO_V1.md).
 
+### India multi-source discovery — P1 (v0.11 implemented)
+
+The primary India search now combines enabled providers through one endpoint:
+- Himalayas public remote-job API (no key) with India-eligibility filtering, unchanged Apply URL, Himalayas attribution and expiry filtering.
+- Adzuna India API using optional free developer credentials for personal job search.
+- Existing optional Freehire personal/non-commercial or licensed provider.
+- Existing optional Google Jobs via SerpApi.
+- Direct LinkedIn/Naukri/Indeed browser search links remain the normal supported path without written platform permission for automated access.
+
+The endpoint isolates provider failures, deduplicates records, updates last-seen/source-checked timestamps and returns per-source status. Provider terms and source coverage are documented in [INDIA_JOB_SOURCES_AND_OPEN_SOURCE_RESEARCH.md](INDIA_JOB_SOURCES_AND_OPEN_SOURCE_RESEARCH.md).
+
+### Human Voice & Story Bank — P1 (v0.11 implemented)
+
+Candidate-confirmed internship, project, leadership, coursework and freelance stories now feed application answers. The generator ranks stories by overlap with role skills and uses the candidate's actual context, actions and results. Candidate writing preference and an optional writing sample are saved to the profile.
+
+An optional Ollama local writer can rewrite application drafts using only loopback/localhost. Explicit consent is required. Existing drafts remain unchanged if the model is unavailable or returns invalid output. A small local model is optional and may be slow on lower-powered machines.
+
+Research and safety rationale: [HUMAN_VOICE_AND_STORY_BANK.md](HUMAN_VOICE_AND_STORY_BANK.md). The key design rule is to preserve the candidate's voice rather than produce generic or detector-evasion text.
+
 ### 6. Interview Storybank — P2
 
 Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.

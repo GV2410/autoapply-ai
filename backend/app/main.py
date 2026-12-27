@@ -3,7 +3,8 @@ import importlib.util
 import os
 from ipaddress import ip_address
 from uuid import uuid4
-from datetime import datetime
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import io
 import fitz
@@ -12,17 +13,17 @@ from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, and_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, Job, Application, ApplicationPreparation, DemoSubmission
-from .schemas import CandidateIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, DemoSubmissionIn
+from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, DemoSubmission
+from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.8.0")
+app = FastAPI(title="AutoApply AI", version="0.11.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -73,7 +74,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.8.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.11.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -90,6 +91,68 @@ def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+@app.get("/api/candidate/stories")
+def list_candidate_stories(db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        return []
+    items = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    return [
+        {
+            "id": item.id,
+            "category": item.category,
+            "title": item.title,
+            "situation": item.situation,
+            "actions": item.actions,
+            "result": item.result,
+            "learning": item.learning,
+            "skills": item.skills or [],
+            "created_at": item.created_at.isoformat() if item.created_at else "",
+        }
+        for item in items
+    ]
+
+
+@app.post("/api/candidate/stories")
+def create_candidate_story(payload: CandidateStoryIn, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before adding experience stories.")
+    story = CandidateStory(candidate_id=candidate.id, **payload.model_dump())
+    db.add(story)
+    db.commit()
+    db.refresh(story)
+    return {
+        "id": story.id,
+        "category": story.category,
+        "title": story.title,
+        "situation": story.situation,
+        "actions": story.actions,
+        "result": story.result,
+        "learning": story.learning,
+        "skills": story.skills or [],
+        "created_at": story.created_at.isoformat() if story.created_at else "",
+    }
+
+
+@app.delete("/api/candidate/stories/{story_id}")
+def delete_candidate_story(story_id: int, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Candidate profile not found.")
+    story = db.query(CandidateStory).filter(
+        CandidateStory.id == story_id,
+        CandidateStory.candidate_id == candidate.id,
+    ).first()
+    if not story:
+        raise HTTPException(404, "Experience story not found.")
+    db.delete(story)
+    db.commit()
+    return {"deleted": True, "id": story_id}
+
 
 @app.get("/api/extension/profile")
 def get_extension_profile(db: Session = Depends(get_db)):
@@ -263,6 +326,254 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
     }
 
 
+def _store_provider_jobs(found: list[dict], db: Session) -> dict:
+    """Persist normalised provider data, deduplicate and refresh last-seen metadata."""
+    now = datetime.utcnow()
+    allowed = set(Job.__table__.columns.keys())
+    added = 0
+    skipped = 0
+    invalid = 0
+
+    for raw in found:
+        item = {key: value for key, value in raw.items() if key in allowed}
+        title = str(item.get("title") or "").strip()
+        company = str(item.get("company") or "").strip()
+        url = str(item.get("url") or "").strip()
+        if not title or not company or not url:
+            invalid += 1
+            continue
+
+        external_id = str(item.get("external_id") or "").strip()
+        source = str(item.get("source") or "").strip()
+        existing = None
+        if external_id:
+            existing = db.query(Job).filter(
+                Job.external_id == external_id,
+                Job.source == source,
+            ).first()
+        if not existing:
+            existing = db.query(Job).filter(Job.url == url).first()
+        if not existing:
+            existing = db.query(Job).filter(
+                Job.title.ilike(title),
+                Job.company.ilike(company),
+                Job.location.ilike(str(item.get("location") or "Not specified")),
+            ).first()
+
+        if existing:
+            existing.last_seen_at = now
+            existing.source_checked_at = now
+            skipped += 1
+            continue
+
+        item["last_seen_at"] = now
+        item["source_checked_at"] = now
+        db.add(Job(**item))
+        added += 1
+
+    db.commit()
+    return {"added": added, "duplicates": skipped, "invalid": invalid}
+
+
+@app.post("/api/jobs/discover/india")
+def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depends(get_db)):
+    """Combine permitted India-focused providers; one provider failure never hides the others."""
+    from .job_sources.adzuna_provider import adzuna_enabled, search_adzuna
+    from .job_sources.freehire_provider import freehire_enabled, search_freehire
+    from .job_sources.google_jobs_provider import google_jobs_enabled, search_google_jobs
+    from .job_sources.himalayas_provider import search_himalayas
+
+    query = payload.query.strip()
+    city = payload.city.strip()
+    limit = min(payload.limit, 20)
+    offset = payload.offset
+    providers: dict[str, dict] = {}
+    tasks = {}
+
+    if freehire_enabled():
+        def run_freehire():
+            return search_freehire(
+                query=query,
+                country_code=payload.country_code,
+                city=city,
+                seniority=payload.seniority,
+                employment_type=payload.employment_type,
+                work_mode=payload.work_mode,
+                posted_within_days=payload.posted_within_days,
+                open_within_days=payload.posted_within_days,
+                experience_years_max=payload.experience_years_max,
+                include_unspecified_seniority=payload.include_unspecified_seniority,
+                include_unspecified_experience=payload.include_unspecified_experience,
+                limit=limit,
+                offset=offset,
+            )
+        tasks["Freehire"] = run_freehire
+    else:
+        providers["Freehire"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Enable FREEHIRE_PERSONAL_MODE=true for local personal/non-commercial use, or configure an API plan key.",
+        }
+
+    if adzuna_enabled():
+        def run_adzuna():
+            page = (offset // limit) + 1
+            return search_adzuna(
+                query=query,
+                city=city,
+                country_code=payload.country_code.lower(),
+                page=page,
+                limit=limit,
+                max_days_old=payload.posted_within_days,
+            )
+        tasks["Adzuna"] = run_adzuna
+    else:
+        providers["Adzuna"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Add ADZUNA_APP_ID and ADZUNA_APP_KEY to backend/.env to enable Adzuna India search.",
+        }
+
+    if payload.work_mode in {"", "remote"}:
+        def run_himalayas():
+            employment = []
+            if "full_time" in payload.employment_type:
+                employment.append("Full Time")
+            if "internship" in payload.employment_type:
+                employment.append("Intern")
+            employment_types = ",".join(employment) or "Full Time,Intern"
+            seniority = "Entry-level" if payload.seniority else ""
+            return search_himalayas(
+                query=query,
+                country_code=payload.country_code,
+                city=city,
+                seniority=seniority,
+                employment_types=employment_types,
+                limit=limit,
+                page=(offset // 20) + 1,
+                updated_within_days=payload.posted_within_days,
+            )
+        tasks["Himalayas"] = run_himalayas
+    else:
+        providers["Himalayas"] = {
+            "status": "filtered",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Himalayas supplies remote roles only; skipped for this work-mode filter.",
+        }
+
+    if google_jobs_enabled() and offset == 0:
+        def run_google():
+            location = city + ", India" if city else "India"
+            return search_google_jobs(query=query, location=location, limit=min(limit, 50))
+        tasks["Google Jobs"] = run_google
+    elif not google_jobs_enabled():
+        providers["Google Jobs"] = {
+            "status": "not_configured",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Optional: configure SERPAPI_API_KEY to include Google Jobs.",
+        }
+    else:
+        providers["Google Jobs"] = {
+            "status": "not_paginated",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Google Jobs connector currently exposes its first page only; it is skipped on later pages.",
+        }
+
+    results: dict[str, tuple[list[dict], dict]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, len(tasks))) as executor:
+        futures = {executor.submit(fn): name for name, fn in tasks.items()}
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                found, meta = future.result()
+                results[name] = (found, meta or {})
+            except Exception as exc:
+                providers[name] = {
+                    "status": "error",
+                    "found": 0,
+                    "added": 0,
+                    "duplicates": 0,
+                    "detail": str(exc)[:350],
+                }
+
+    for name in ("Freehire", "Adzuna", "Himalayas", "Google Jobs"):
+        if name not in results:
+            continue
+        found, meta = results[name]
+        persisted = _store_provider_jobs(found, db)
+        providers[name] = {
+            "status": "success",
+            "found": len(found),
+            "added": persisted["added"],
+            "duplicates": persisted["duplicates"],
+            "invalid": persisted["invalid"],
+            "detail": (
+                f"{meta.get('provider', name)} · "
+                f"{meta.get('count', meta.get('total', meta.get('total_results', len(found))))} source matches"
+            ),
+            "meta": {
+                key: value for key, value in meta.items()
+                if key in {"count", "total", "total_results", "page", "page_has_results", "country", "remote_only"}
+            },
+        }
+
+    total_found = sum(item["found"] for item in providers.values())
+    has_more = False
+    for name, item in providers.items():
+        if item.get("status") != "success":
+            continue
+        meta = item.get("meta") or {}
+        if name == "Himalayas":
+            has_more = has_more or bool(meta.get("page_has_results"))
+        elif name == "Adzuna":
+            count = meta.get("count")
+            page = meta.get("page", 1)
+            per_page = meta.get("results_per_page", limit)
+            try:
+                has_more = has_more or int(page) * int(per_page) < int(count)
+            except (TypeError, ValueError):
+                has_more = has_more or item.get("found", 0) >= limit
+        elif name == "Freehire":
+            total = meta.get("total", meta.get("total_results"))
+            try:
+                has_more = has_more or offset + item.get("found", 0) < int(total)
+            except (TypeError, ValueError):
+                has_more = has_more or item.get("found", 0) >= limit
+
+    
+    total_added = sum(item["added"] for item in providers.values())
+    total_duplicates = sum(item["duplicates"] for item in providers.values())
+    successful_sources = [name for name, item in providers.items() if item["status"] == "success"]
+    return {
+        "provider": "AutoApply India multi-source search",
+        "query": query,
+        "country": payload.country_code.upper(),
+        "city": city or None,
+        "found": total_found,
+        "added": total_added,
+        "skipped": total_duplicates,
+        "successful_sources": successful_sources,
+        "sources": providers,
+        "last_checked_at": datetime.utcnow().isoformat() + "Z",
+        "page": {
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+        },
+        "notice": "Results come from independent providers and may overlap. Confirm the employer's original listing and current availability before applying.",
+    }
+
+
 @app.post("/api/jobs/discover/google")
 def discover_google_jobs(payload: GoogleJobsDiscoveryIn, db: Session = Depends(get_db)):
     from .job_sources.google_jobs_provider import GoogleJobsConfigurationError, search_google_jobs
@@ -340,7 +651,8 @@ def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)
 
 @app.get("/api/jobs/sources")
 def list_job_source_status():
-    """Expose configuration state without revealing API keys or secrets."""
+    """Expose provider configuration without returning secrets."""
+    from .job_sources.adzuna_provider import adzuna_enabled
     from .job_sources.freehire_provider import freehire_enabled
     from .job_sources.google_jobs_provider import google_jobs_enabled
     from .job_sources.jobspy_provider import configured_sites
@@ -355,7 +667,18 @@ def list_job_source_status():
     return {
         "company_board_apis": ["Greenhouse", "Lever", "Ashby"],
         "direct_platform_search": ["LinkedIn", "Naukri", "Indeed"],
+        "india_search": {
+            "endpoint": "/api/jobs/discover/india",
+            "sources": {
+                "himalayas": {"enabled": True, "api_key_required": False, "scope": "Remote jobs restricted to or open to India", "attribution_required": True},
+                "adzuna": {"enabled": adzuna_enabled(), "api_key_required": True, "scope": "India listings"},
+                "freehire": {"enabled": freehire_enabled(), "api_key_required": False, "scope": "Personal/non-commercial API use unless a paid plan is configured"},
+                "google_jobs": {"enabled": google_jobs_enabled(), "api_key_required": True, "scope": "Google Jobs via SerpApi"},
+            },
+        },
         "google_jobs": {"enabled": google_jobs_enabled(), "provider": "SerpApi"},
+        "adzuna": {"enabled": adzuna_enabled(), "provider": "Adzuna"},
+        "himalayas": {"enabled": True, "provider": "Himalayas", "scope": "Remote; India-eligible"},
         "freehire": {
             "enabled": freehire_enabled(),
             "mode": "personal_noncommercial" if personal_mode else ("api_plan" if os.getenv("FREEHIRE_API_KEY", "").strip() else "disabled"),
@@ -365,8 +688,14 @@ def list_job_source_status():
             "allowed_sites": jobspy_allowed,
             "authorized_sites": jobspy_authorized,
         },
-        "notice": "LinkedIn, Naukri and Indeed are opened as direct platform searches. Automated access is not enabled without the platforms' written permission.",
+        "notice": "LinkedIn, Naukri and Indeed are opened as direct platform searches. Automated access is not enabled without written platform permission. Himalayas results are remote and require visible source attribution.",
     }
+
+
+@app.get("/api/ai/local-status")
+def local_ai_status():
+    from .ollama_writer import local_writer_status
+    return local_writer_status()
 
 
 @app.post("/api/jobs/discover/company-board")
@@ -408,6 +737,19 @@ def discover_company_board_listings(payload: CompanyBoardDiscoveryIn, db: Sessio
     }
 
 
+def _himalayas_listing_expired(job: Job, now: datetime | None = None) -> bool:
+    if job.source != "Himalayas" or not job.application_deadline:
+        return False
+    try:
+        expiry = datetime.fromisoformat(str(job.application_deadline).replace("Z", "+00:00"))
+        if expiry.tzinfo is not None:
+            expiry = expiry.astimezone(timezone.utc).replace(tzinfo=None)
+        return expiry <= (now or datetime.utcnow())
+    except (TypeError, ValueError, OverflowError):
+        # If the provider sends an unparseable expiry, do not silently delete the listing.
+        return False
+
+
 @app.get("/api/jobs")
 def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
     query = db.query(Job)
@@ -419,9 +761,16 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             Job.description.ilike(like),
         ))
     if location:
-        query = query.filter(Job.location.ilike(f"%{location}%"))
+        query = query.filter(or_(
+            Job.location.ilike(f"%{location}%"),
+            and_(Job.work_mode == "remote", Job.location.ilike("%India eligible%")),
+        ))
 
     items = query.order_by(Job.created_at.desc()).limit(500).all()
+    # Himalayas API terms require expired remote listings to be removed from discovery.
+    # Keep the underlying Job row so any candidate's existing pipeline remains intact.
+    now = datetime.utcnow()
+    items = [job for job in items if not _himalayas_listing_expired(job, now)]
     return [
         {
             "id": job.id,
@@ -445,6 +794,12 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             "graduation_years": job.graduation_years or [],
             "min_cgpa": job.min_cgpa,
             "cgpa_scale": job.cgpa_scale,
+            "salary_min": job.salary_min,
+            "salary_max": job.salary_max,
+            "salary_currency": job.salary_currency,
+            "salary_period": job.salary_period,
+            "last_seen_at": job.last_seen_at.isoformat() + "Z" if job.last_seen_at else "",
+            "source_checked_at": job.source_checked_at.isoformat() + "Z" if job.source_checked_at else "",
             "created_at": job.created_at.isoformat() if job.created_at else "",
         }
         for job in items
@@ -748,6 +1103,7 @@ def _preparation_response(
         "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
         "application_answers": preparation.application_answers or [],
         "review_flags": preparation.review_flags or {},
+        "writing_method": preparation.writing_method or "fact_based",
         "readiness": checklist,
         "generated_at": preparation.generated_at.isoformat() if preparation.generated_at else "",
         "updated_at": preparation.updated_at.isoformat() if preparation.updated_at else "",
@@ -788,7 +1144,10 @@ def generate_application_preparation(
         result["notice"] = "Existing drafts were preserved. Choose regenerate explicitly to replace them."
         return result
 
-    materials = build_application_materials(candidate, application.job)
+    stories = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    materials = build_application_materials(candidate, application.job, stories)
     existing_decisions = {
         item.get("id"): item.get("decision", "pending")
         for item in (preparation.resume_suggestions or [])
@@ -800,6 +1159,7 @@ def generate_application_preparation(
     preparation.resume_suggestions = materials["resume_suggestions"]
     preparation.skills_without_resume_evidence = materials["skills_without_resume_evidence"]
     preparation.application_answers = materials["application_answers"]
+    preparation.writing_method = "fact_based"
     flags = dict(preparation.review_flags or {})
     flags["resume_suggestions_reviewed"] = False
     flags["cover_letter_reviewed"] = False
@@ -812,6 +1172,110 @@ def generate_application_preparation(
     result = _preparation_response(application, preparation, candidate)
     result["preserved_existing_drafts"] = False
     result["notice"] = materials["notice"]
+    result["story_bank_count"] = materials.get("story_bank_count", 0)
+    result["selected_story_id"] = materials.get("selected_story_id")
+    result["voice_note"] = materials.get("voice_note")
+    return result
+
+
+@app.post("/api/applications/{application_id}/preparation/humanize")
+def humanize_saved_application(
+    application_id: int,
+    payload: HumanizePreparationIn,
+    db: Session = Depends(get_db),
+):
+    from .application_preparation import build_application_materials
+    from .ollama_writer import LocalWriterError, humanize_application_materials
+
+    if not payload.confirm_local_processing:
+        raise HTTPException(
+            400,
+            "Confirm that the current drafts and selected Story Bank details may be sent to your local Ollama server.",
+        )
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before rewriting drafts.")
+
+    stories = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    story_payload = [
+        {
+            "category": item.category,
+            "title": item.title,
+            "situation": item.situation,
+            "actions": item.actions,
+            "result": item.result,
+            "learning": item.learning,
+            "skills": item.skills or [],
+        }
+        for item in stories
+    ]
+
+    preparation = _get_or_create_preparation(application, db)
+    if preparation.cover_letter_draft:
+        base_materials = {
+            "cover_letter_draft": preparation.cover_letter_draft,
+            "application_answers": preparation.application_answers or [],
+            "resume_suggestions": preparation.resume_suggestions or [],
+            "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
+        }
+    else:
+        base_materials = build_application_materials(candidate, application.job, stories)
+
+    candidate_payload = {
+        "full_name": candidate.full_name or "",
+        "education": candidate.education or "",
+        "graduation_year": candidate.graduation_year or "",
+        "skills": candidate.skills or "",
+        "voice_preference": candidate.voice_preference or "natural",
+        "voice_sample": candidate.voice_sample or "",
+    }
+    job_payload = {
+        "title": application.job.title,
+        "company": application.job.company,
+        "location": application.job.location,
+        "description": clean_job_text(application.job.description or ""),
+        "skills": application.job.skills or [],
+        "employment_type": application.job.employment_type or "",
+        "work_mode": application.job.work_mode or "",
+    }
+
+    try:
+        rewritten = humanize_application_materials(
+            candidate=candidate_payload,
+            job=job_payload,
+            stories=story_payload,
+            materials=base_materials,
+        )
+    except LocalWriterError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    # Persist only after the local model has returned a complete, validated packet.
+    preparation.cover_letter_draft = rewritten["cover_letter_draft"]
+    preparation.application_answers = rewritten["application_answers"]
+    if not preparation.resume_suggestions:
+        preparation.resume_suggestions = base_materials.get("resume_suggestions", [])
+    if not preparation.skills_without_resume_evidence:
+        preparation.skills_without_resume_evidence = base_materials.get("skills_without_resume_evidence", [])
+    preparation.writing_method = "local_ollama"
+    preparation.generated_at = datetime.utcnow()
+    flags = dict(preparation.review_flags or {})
+    flags["cover_letter_reviewed"] = False
+    flags["answers_reviewed"] = False
+    preparation.review_flags = flags
+    db.commit()
+    db.refresh(preparation)
+
+    result = _preparation_response(application, preparation, candidate)
+    result["writing_method"] = rewritten["writing_method"]
+    result["model"] = rewritten["model"]
+    result["notice"] = rewritten["notice"]
+    result["story_bank_count"] = len(story_payload)
     return result
 
 

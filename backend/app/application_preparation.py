@@ -1,8 +1,8 @@
-"""Evidence-grounded material preparation for a saved job application.
+"""Grounded application material preparation.
 
-The first implementation is intentionally deterministic. It may reorder or
-surface facts already present in the candidate profile/resume, but it never
-creates an achievement, qualification, project or employment claim.
+The default writer is deterministic and uses candidate-confirmed stories.
+An optional local Ollama model can rewrite the drafts in the candidate's
+voice. No remote LLM endpoint is used.
 """
 from __future__ import annotations
 
@@ -37,6 +37,38 @@ def _unique(values: list[str]) -> list[str]:
     return result
 
 
+def _story_value(story: Any, key: str) -> Any:
+    if isinstance(story, dict):
+        return story.get(key)
+    return getattr(story, key, None)
+
+
+def _story_dict(story: Any) -> dict[str, Any]:
+    return {
+        key: _story_value(story, key)
+        for key in ("id", "category", "title", "situation", "actions", "result", "learning", "skills")
+    }
+
+
+def _rank_stories(stories: list[Any], role_skills: list[str]) -> list[dict[str, Any]]:
+    ranked = []
+    for story in stories:
+        item = _story_dict(story)
+        story_skills = [str(value) for value in (item.get("skills") or [])]
+        searchable = " ".join([
+            str(item.get("title") or ""),
+            str(item.get("situation") or ""),
+            str(item.get("actions") or ""),
+            str(item.get("result") or ""),
+            " ".join(story_skills),
+        ])
+        overlap = [skill for skill in role_skills if _contains_term(searchable, skill)]
+        item["matched_skills"] = overlap
+        ranked.append((len(overlap), item))
+    ranked.sort(key=lambda pair: (pair[0], bool(pair[1].get("result")), bool(pair[1].get("learning"))), reverse=True)
+    return [item for _, item in ranked]
+
+
 def build_resume_evidence(candidate: Any, job: Any) -> tuple[list[dict[str, str]], list[str]]:
     """Find exact resume excerpts that support job skills; never invent bullets."""
     resume = clean_job_text(candidate.resume_text or "", max_chars=30000)
@@ -53,7 +85,7 @@ def build_resume_evidence(candidate: Any, job: Any) -> tuple[list[dict[str, str]
                 "id": "skill-" + re.sub(r"[^a-z0-9]+", "-", skill.casefold()).strip("-"),
                 "requirement": skill,
                 "evidence_quote": match[:420],
-                "action": "Consider moving this existing evidence closer to the top of your CV for this application. Keep the wording factual.",
+                "action": "This is already in your CV. Consider moving it nearer to the top if it is relevant to this role.",
                 "decision": "pending",
             })
         else:
@@ -62,14 +94,12 @@ def build_resume_evidence(candidate: Any, job: Any) -> tuple[list[dict[str, str]
     return suggestions, not_found
 
 
-def build_application_materials(candidate: Any, job: Any) -> dict[str, Any]:
-    """Create editable drafts using only user/profile/resume facts already recorded."""
+def build_application_materials(candidate: Any, job: Any, stories: list[Any] | None = None) -> dict[str, Any]:
+    """Create candidate-specific, editable material from profile, resume and story-bank facts."""
     name = (candidate.full_name or "").strip() or "[Your name]"
     education = (candidate.education or "").strip()
     graduation = (candidate.graduation_year or "").strip()
     skills = [part.strip() for part in re.split(r"[,;\n]", candidate.skills or "") if part.strip()]
-    resume = clean_job_text(candidate.resume_text or "", max_chars=30000)
-    resume_sentences = _sentences(resume)
     evidence_suggestions, not_found = build_resume_evidence(candidate, job)
 
     education_phrase = education or "[Add your degree / education]"
@@ -77,59 +107,113 @@ def build_application_materials(candidate: Any, job: Any) -> dict[str, Any]:
         education_phrase += f", expected graduation {graduation}"
 
     skill_phrase = ", ".join(skills[:8]) if skills else "the skills detailed in my resume"
+    required_skills = _unique(list(job.skills or []) + list(analyse_job_description(job.description or "").get("skills") or []))
     role_overlap = [
-        skill for skill in (job.skills or [])
+        skill for skill in required_skills
         if any(_contains_term(skill, candidate_skill) or _contains_term(candidate_skill, skill) for candidate_skill in skills)
     ]
     role_overlap = _unique(role_overlap)[:6]
-    aligned_phrase = ", ".join(role_overlap or skills[:4]) or "my academic background and relevant skills"
+    aligned_phrase = ", ".join(role_overlap or skills[:4]) or "the skills I have been developing"
 
-    evidence_for_letter = [
-        item["evidence_quote"] for item in evidence_suggestions[:2]
-    ]
-    evidence_sentence = ""
-    if evidence_for_letter:
-        evidence_sentence = (
-            "\n\nExamples already documented in my resume include:\n"
-            + "\n".join(f"- {quote}" for quote in evidence_for_letter)
+    evidence_for_letter = [item["evidence_quote"] for item in evidence_suggestions[:2]]
+    ordered_stories = _rank_stories(stories or [], required_skills or skills)
+    # Never insert an unrelated story merely because it is the newest saved example.
+    selected_story = next(
+        (story for story in ordered_stories if story.get("matched_skills")),
+        None,
+    )
+
+    if selected_story:
+        story_title = str(selected_story.get("title") or "an example from my experience")
+        situation = str(selected_story.get("situation") or "").strip()
+        actions = str(selected_story.get("actions") or "").strip()
+        outcome = str(selected_story.get("result") or "").strip()
+        learning = str(selected_story.get("learning") or "").strip()
+        story_skills = _unique(
+            [str(value) for value in (selected_story.get("skills") or [])]
+            + [str(value) for value in selected_story.get("matched_skills", [])]
         )
+        story_skill_phrase = ", ".join(story_skills[:5]) or aligned_phrase
+        action_sentence = actions.strip()
+        if action_sentence and not action_sentence.lower().startswith(("i ", "we ")):
+            action_sentence = "I " + action_sentence[0].lower() + action_sentence[1:]
+        if action_sentence and action_sentence[-1] not in ".!?":
+            action_sentence += "."
+        situation_sentence = situation.strip()
+        if situation_sentence and situation_sentence[-1] not in ".!?":
+            situation_sentence += "."
+        outcome_sentence = outcome.strip()
+        if outcome_sentence:
+            if outcome_sentence[-1] not in ".!?":
+                outcome_sentence += "."
+            outcome_sentence = outcome_sentence[0].upper() + outcome_sentence[1:]
+        learning_sentence = learning.strip()
+        if learning_sentence:
+            lowered = learning_sentence[0].lower() + learning_sentence[1:]
+            if learning_sentence.lower().startswith(("i learned", "i developed", "this taught", "i realised", "i realized")):
+                learning_sentence = learning_sentence[0].upper() + learning_sentence[1:]
+            elif lowered.startswith(("how ", "that ", "why ", "when ", "what ", "where ")):
+                learning_sentence = "I learned " + lowered
+            else:
+                learning_sentence = "One thing I took from it was " + lowered
+            if learning_sentence[-1] not in ".!?":
+                learning_sentence += "."
+        story_context = " ".join(
+            part for part in (situation_sentence, action_sentence, outcome_sentence, learning_sentence) if part
+        )
+        about_answer = (
+            f"I'm completing {education_phrase}. One useful example from my experience is {story_title}. "
+            f"{story_context} I have also been building my skills in {skill_phrase}. "
+            f"I'm now looking for an early-career role where I can use that experience in a practical setting."
+        )
+        why_answer = (
+            f"The {job.title} role at {job.company} interests me because it involves work related to {aligned_phrase}. "
+            f"In {story_title}, {action_sentence or situation_sentence} "
+            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
+            f"That example gives me something concrete to build on in this role."
+        )
+        skill_answer = (
+            f"A relevant example is {story_title}. {situation_sentence} {action_sentence} "
+            f"{outcome_sentence + ' ' if outcome_sentence else ''}"
+            f"I used {story_skill_phrase} in that work. "
+            f"{learning_sentence if learning_sentence else 'I can talk through the steps I took.'}"
+        ).strip()
+        if skill_answer and skill_answer[-1] not in ".!?":
+            skill_answer += "."
+        story_letter = f"{story_title}: {story_context}".strip()
+        story_evidence = [story_title, situation, actions, outcome, learning, story_skill_phrase]
+    else:
+        about_answer = (
+            f"I'm completing {education_phrase}. My current focus is {skill_phrase}. "
+            f"I'm looking for a first or early-career opportunity where I can apply those skills to real business problems, "
+            f"learn from the team and build stronger practical experience."
+        )
+        why_answer = (
+            f"The {job.title} role at {job.company} caught my attention because it connects with the areas I have been studying "
+            f"and the skills I am developing, particularly {aligned_phrase}. "
+            f"I would like to understand the work the team is doing and where someone at my stage could contribute."
+        )
+        skill_answer = (
+            f"My profile lists {skill_phrase}. My uploaded CV may contain examples of some of these skills; "
+            f"I have not added a separate project or work story to my Story Bank yet. "
+            f"I would rather add a specific example I can explain properly than claim experience without context."
+        )
+        story_letter = ""
+        story_evidence = []
 
+    resume_evidence_line = (
+        "One relevant example already in my CV is: " + evidence_for_letter[0]
+        if evidence_for_letter else ""
+    )
     cover_letter = (
-        "Dear Hiring Team,\n\n"
-        f"I am writing to express my interest in the {job.title} opportunity at {job.company}. "
-        f"My background includes {education_phrase}, and my profile lists skills such as {skill_phrase}.\n\n"
-        f"I am interested in this role because it would allow me to apply and continue developing "
-        f"my capabilities in areas relevant to {job.title}. The skills from my background that appear "
-        f"most relevant to this opportunity include {aligned_phrase}."
-        f"{evidence_sentence}\n\n"
-        "I would welcome the opportunity to discuss how my background aligns with the requirements "
-        "of the role. Thank you for your time and consideration.\n\n"
-        f"Sincerely,\n{name}"
-    )
-
-    about_answer = (
-        f"I am {name}. My educational background is {education_phrase}. "
-        f"My profile lists skills including {skill_phrase}. "
-        "I am looking to apply these skills in an early-career role where I can contribute, learn "
-        "and build practical experience."
-    )
-
-    why_answer = (
-        f"I am interested in the {job.title} role at {job.company} because it aligns with my interest "
-        f"in this area and provides an opportunity to apply skills relevant to the position. "
-        f"The areas from my current background that appear most relevant are {aligned_phrase}. "
-        "I would like to understand the team's expectations and how I could contribute."
-    )
-
-    skill_answer = (
-        f"The skills listed in my profile that are relevant to this role include {skill_phrase}. "
-        + (
-            "My resume contains the following supporting examples: "
-            + " | ".join(evidence_for_letter)
-            if evidence_for_letter else
-            "I have not yet identified a matching resume excerpt for the specific requirements; "
-            "I will review my resume and add a verified example before using this answer."
-        )
+        f"Hello,\n\n"
+        f"I'm applying for the {job.title} role at {job.company}. I'm completing {education_phrase}, "
+        f"and the parts of my background most relevant to this opening are {aligned_phrase}.\n\n"
+        f"{story_letter if story_letter else 'I have been building these skills through my studies and the work described in my CV. ' + about_answer}\n\n"
+        f"{resume_evidence_line}\n\n"
+        f"I have included the details I can currently support from my profile and CV. "
+        f"I would be glad to discuss how they connect with the work your team needs done.\n\n"
+        f"Regards,\n{name}"
     )
 
     answers = [
@@ -137,29 +221,39 @@ def build_application_materials(candidate: Any, job: Any) -> dict[str, Any]:
             "id": "tell-us-about-yourself",
             "question": "Tell us about yourself.",
             "answer": about_answer,
-            "evidence": [education_phrase, skill_phrase],
+            "evidence": [education_phrase, skill_phrase] + story_evidence[:3],
         },
         {
             "id": "why-this-role",
             "question": f"Why are you interested in the {job.title} role?",
             "answer": why_answer,
-            "evidence": [job.title, job.company, aligned_phrase],
+            "evidence": [job.title, job.company, aligned_phrase] + story_evidence[:3],
         },
         {
             "id": "relevant-skills",
             "question": "What relevant skills and experience would you bring?",
             "answer": skill_answer,
-            "evidence": evidence_for_letter or [skill_phrase],
+            "evidence": story_evidence[:5] or [skill_phrase],
         },
     ]
+
+    voice_note = {
+        "natural": "Natural wording based on the candidate's own details and examples.",
+        "direct": "Direct and concise wording. Avoid lengthy introductions.",
+        "warm": "Warm, approachable wording without exaggerated enthusiasm.",
+        "confident": "Confident and specific wording without overclaiming.",
+    }.get(getattr(candidate, "voice_preference", "natural"), "Natural wording.")
 
     return {
         "cover_letter_draft": cover_letter,
         "resume_suggestions": evidence_suggestions,
         "skills_without_resume_evidence": not_found,
         "application_answers": answers,
+        "selected_story_id": selected_story.get("id") if selected_story else None,
+        "story_bank_count": len(stories or []),
+        "voice_note": voice_note,
         "notice": (
-            "Drafts use only your saved profile and resume text. Check every statement, edit the wording "
-            "to your voice, and remove anything you cannot personally verify before using it."
+            "These drafts use your saved profile, exact CV excerpts and the experience stories you entered. "
+            "Review the detail, edit the wording so it sounds like you, and remove anything you cannot verify."
         ),
     }

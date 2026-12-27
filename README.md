@@ -90,6 +90,42 @@ LinkedIn, Naukri and Indeed are not enabled as JobSpy scraping sources by defaul
 
 The v0.9 visual refinement increases the type scale, control heights, spacing rhythm and responsive navigation so the workspace remains readable at desktop, tablet and phone widths. The full screenshot audit, design tokens, layout rules, screen-by-screen requirements, accessibility standards and visual QA checklist are documented in [docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md](docs/UI_UX_AUDIT_AND_DESIGN_SPEC_V0_9.md).
 
+## India multi-source discovery v0.11
+
+The main India search now combines independently configured providers through one backend endpoint and shows per-source success/errors, new listings, duplicates and source-check timestamps. Search pagination loads the next provider batch of 20 into the local workspace; earlier results remain visible. Himalayas uses its last-updated timestamp (labelled “Updated”), while other providers may supply original posted dates.
+
+- **Himalayas:** built-in no-key remote job search for roles open to candidates in India. It is a remote-work source, not a city-specific onsite feed. AutoApply keeps the API's Apply URL unchanged, visibly links to Himalayas, and hides expired jobs from discovery.
+- **Adzuna India:** optional personal job-search connector. Register for a free developer app ID/key and add ADZUNA_APP_ID and ADZUNA_APP_KEY to backend/.env. Personal job search is permitted by Adzuna's current terms; review its licence before publishing a multi-user or login-gated service, especially if showing full descriptions or deriving analytics.
+- **Freehire:** remains optional and subject to its personal/non-commercial vs API-plan boundaries.
+- **Google Jobs via SerpApi:** remains optional and subject to account quota.
+- **LinkedIn, Naukri and Indeed:** remain direct user-initiated searches unless written automated-access permission is available.
+
+The source research, licence comparison, public GitHub projects reviewed and provider boundaries are documented in [docs/INDIA_JOB_SOURCES_AND_OPEN_SOURCE_RESEARCH.md](docs/INDIA_JOB_SOURCES_AND_OPEN_SOURCE_RESEARCH.md).
+
+### Adzuna setup
+
+1. Register at https://developer.adzuna.com/
+2. Add credentials to backend/.env:
+   - ADZUNA_APP_ID=your_app_id
+   - ADZUNA_APP_KEY=your_app_key
+3. Restart the backend and use the India-first search.
+
+Do not commit credentials. The local personal-search use is not permission to turn this data into a public commercial job feed.
+
+## Human Voice & Story Bank v0.11
+
+Candidate answers can now use real examples saved in the **Story Bank** under My profile & CV. Add internship, project, leadership, coursework or freelance examples with context, your own actions, results and learning. The deterministic writer selects the best skill-overlap example and uses it in the cover letter and answer drafts.
+
+The profile also stores a writing preference and an optional sample you wrote yourself. An optional local Ollama editor can rewrite the current application drafts in that style without calling a cloud model.
+
+To enable the optional local writer:
+1. Install Ollama: https://ollama.com/download/windows
+2. Run in PowerShell: ollama pull qwen3:1.7b
+3. Keep Ollama running at localhost.
+4. In Preparation Studio, review the local status, check the local-processing consent box and choose Rewrite locally in my voice.
+
+The Qwen3 model is approximately 1.4 GB. It may be slow on older or lower-powered laptops, so it is optional. The fact-based Story Bank drafts work without Ollama. Read [docs/HUMAN_VOICE_AND_STORY_BANK.md](docs/HUMAN_VOICE_AND_STORY_BANK.md) for the research rationale, safeguards and limitations.
+
 ## Workspace v0.8 — guided job-to-application flow
 
 The dashboard is organised into four work areas: **Discover jobs**, **Application pipeline**, **My profile & CV**, and **Sources & tools**. The India-first search stays as the primary workflow; manual CSV entry, company-board import and JobSpy are kept under advanced tools rather than mixed into the main search screen.
@@ -149,4 +185,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.10 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, profile/CV workspace and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.11 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

@@ -21,6 +21,8 @@ class Candidate(Base):
     discipline: Mapped[str] = mapped_column(String(120), default="")
     cgpa: Mapped[float | None] = mapped_column(Float, nullable=True)
     cgpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
+    voice_preference: Mapped[str] = mapped_column(String(24), default="natural")
+    voice_sample: Mapped[str] = mapped_column(Text, default="")
     resume_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
@@ -47,6 +49,26 @@ class Job(Base):
     graduation_years: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     min_cgpa: Mapped[float | None] = mapped_column(Float, nullable=True)
     cgpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
+    salary_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+    salary_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    salary_currency: Mapped[str] = mapped_column(String(10), default="")
+    salary_period: Mapped[str] = mapped_column(String(20), default="")
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    source_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+class CandidateStory(Base):
+    __tablename__ = "candidate_stories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str] = mapped_column(String(32), default="project")
+    title: Mapped[str] = mapped_column(String(160))
+    situation: Mapped[str] = mapped_column(Text)
+    actions: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(Text, default="")
+    learning: Mapped[str] = mapped_column(Text, default="")
+    skills: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 class Application(Base):
@@ -71,6 +93,7 @@ class ApplicationPreparation(Base):
     application_answers: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     skills_without_resume_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     review_flags: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    writing_method: Mapped[str] = mapped_column(String(32), default="fact_based")
     generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

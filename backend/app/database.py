@@ -23,6 +23,12 @@ _CANDIDATE_ADDITIVE_COLUMNS = {
     "discipline": "VARCHAR(120) NOT NULL DEFAULT ''",
     "cgpa": "FLOAT NULL",
     "cgpa_scale": "FLOAT NULL",
+    "voice_preference": "VARCHAR(24) NOT NULL DEFAULT 'natural'",
+    "voice_sample": "TEXT NOT NULL DEFAULT ''",
+}
+
+_PREPARATION_ADDITIVE_COLUMNS = {
+    "writing_method": "VARCHAR(32) NOT NULL DEFAULT 'fact_based'",
 }
 
 _JOB_ADDITIVE_COLUMNS = {
@@ -40,6 +46,12 @@ _JOB_ADDITIVE_COLUMNS = {
     "graduation_years": "JSON NOT NULL DEFAULT '[]'",
     "min_cgpa": "FLOAT NULL",
     "cgpa_scale": "FLOAT NULL",
+    "salary_min": "FLOAT NULL",
+    "salary_max": "FLOAT NULL",
+    "salary_currency": "VARCHAR(10) NOT NULL DEFAULT ''",
+    "salary_period": "VARCHAR(20) NOT NULL DEFAULT ''",
+    "last_seen_at": "DATETIME NULL",
+    "source_checked_at": "DATETIME NULL",
 }
 
 def init_db():
@@ -52,6 +64,7 @@ def init_db():
     migrations = {
         "candidates": _CANDIDATE_ADDITIVE_COLUMNS,
         "jobs": _JOB_ADDITIVE_COLUMNS,
+        "application_preparations": _PREPARATION_ADDITIVE_COLUMNS,
     }
     with engine.begin() as connection:
         for table_name, definitions in migrations.items():

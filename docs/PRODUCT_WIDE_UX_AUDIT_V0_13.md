@@ -36,6 +36,12 @@ This release connects the existing workflows and makes the current vanilla-JS/Fa
 | P1-07 | The local-writer 503 was surfaced as a generic request error. | Users were not told what to check after Ollama was unavailable. | API errors now retain HTTP status; 503 guidance says to start Ollama/check the configured model and confirms fact-based drafts remain unchanged. |
 | P1-08 | “Filter saved results” described the wrong dataset: the control filters all imported/discovered workspace jobs. | Users could assume it showed only pipeline-saved jobs. | Renamed to “Filter workspace jobs”. |
 
+### P1 — Preparation loading-state clarity
+
+| ID | Finding | Impact | Resolution |
+|---|---|---|---|
+| P1-09 | Preparation Studio initially showed its empty-state card while the selected opportunity was still being fetched. | A saved application could appear alongside an “application studio is ready” empty message, creating a confusing transition. | Added an explicit loading state; the empty state appears only when the pipeline is genuinely empty or the request fails. The Chromium test waits for the selected workspace to become visible. |
+
 ### P2 — Readability, consistency and accessibility
 
 | ID | Finding | Impact | Resolution |
@@ -52,6 +58,8 @@ This release connects the existing workflows and makes the current vanilla-JS/Fa
 ## Design system applied
 
 The visual approach follows the useful baseline principles in UI Skills without importing its web app:
+
+Chromium screenshots were inspected during this pass. That review found a serif fallback on headings after the remote font dependency was removed and an empty/loading-state collision in Preparation Studio; both have been fixed.
 - Neutral page and surface colours; one primary accent per view.
 - Clear type hierarchy and larger operational text.
 - Sentence-case controls and labels.

@@ -30,6 +30,8 @@ let lastSearchPayload = null;
 let preparationData = null;
 let preparationApplicationId = null;
 let currentResumeVersionData = null;
+let lastAutomationBatchRun = null;
+let automationIntegrationStatus = null;
 
 function toast(message, type = "success") {
   const element = $("toast");
@@ -79,7 +81,10 @@ function showView(name) {
     loadCandidateStories();
   }
   if (name === "discover") loadJobs();
-  if (name === "sources") loadSourceStatus();
+  if (name === "sources") {
+    loadSourceStatus();
+    loadAutomationIntegrationStatus();
+  }
 }
 
 document.querySelectorAll(".nav-link").forEach(button => {
@@ -1585,3 +1590,304 @@ async function loadEverything() {
 $("prepLocalConsent")?.addEventListener("change", updateHumanizeButtonState);
 
 loadEverything();
+
+
+async function loadAutomationIntegrationStatus() {
+  const status = $("batchIntegrationStatus");
+  if (!status) return;
+  status.textContent = "Checking optional integrations…";
+  try {
+    automationIntegrationStatus = await api("/api/integrations/status");
+    const openai = automationIntegrationStatus.openai || {};
+    const google = automationIntegrationStatus.google_workspace || {};
+    status.textContent =
+      "Local batch review: ready · OpenAI: " +
+      (openai.enabled ? "configured (metered API)" : "disabled") +
+      " · Google Workspace: " + (google.enabled ? "configured" : "disabled") +
+      ". No keys or access tokens are shown here.";
+    status.className = "automation-status";
+    const aiControls = ["batchUseAiRelevance", "batchUseAiTailoring"];
+    aiControls.forEach(id => {
+      const control = $(id);
+      if (control) {
+        control.disabled = !openai.enabled;
+        control.title = openai.enabled
+          ? "OpenAI is configured. Enabling this sends the resume and selected job descriptions externally."
+          : "Configure OPENAI_ENABLED and OPENAI_API_KEY in backend/.env to enable this optional feature.";
+      }
+    });
+    ["batchExportDocs", "batchImportDocBtn", "batchSyncSheetBtn"].forEach(id => {
+      const control = $(id);
+      if (control) {
+        const ready = Boolean(google.enabled);
+        control.disabled = !ready || control.dataset.batchBusy === "true";
+        control.title = ready
+          ? "Google Workspace is configured."
+          : "Configure GOOGLE_WORKSPACE_ENABLED and GOOGLE_ACCESS_TOKEN in backend/.env.";
+      }
+    });
+  } catch (error) {
+    automationIntegrationStatus = null;
+    status.textContent = "Could not check optional integrations: " + error.message;
+    status.className = "automation-status error";
+  }
+  updateAutomationBatchButtons();
+}
+
+function updateAutomationBatchButtons() {
+  const hasRun = Boolean(lastAutomationBatchRun?.run_id);
+  const hasSelection = Boolean(document.querySelector("#batchAutomationResults [data-batch-select]:checked"));
+  const save = $("batchSaveBtn");
+  const sync = $("batchSyncSheetBtn");
+  if (save) save.disabled = !hasRun || !hasSelection;
+  if (sync) {
+    const googleReady = Boolean(automationIntegrationStatus?.google_workspace?.enabled);
+    sync.disabled = !hasRun || !hasSelection || !googleReady;
+  }
+}
+
+function selectedAutomationJobIds() {
+  return [...document.querySelectorAll("#batchAutomationResults [data-batch-select]:checked")]
+    .map(input => Number(input.dataset.batchSelect))
+    .filter(id => Number.isInteger(id) && id > 0);
+}
+
+function renderAutomationBatchResults(record) {
+  const root = $("batchAutomationResults");
+  const summary = $("batchAutomationSummary");
+  if (!root || !summary) return;
+  const results = Array.isArray(record.results) ? record.results : [];
+  summary.textContent =
+    record.processed + " / " + record.total + " reviewed · " +
+    (record.prioritise || 0) + " prioritise · " +
+    (record.consider || 0) + " consider · " +
+    (record.review || 0) + " manual review · " +
+    (record.skip || 0) + " skip · " +
+    (record.errors || 0) + " errors.";
+  const external = record.external_ai_notice || "";
+  const rows = results.map(item => {
+    const decision = String(item.decision || "review");
+    const canSave = ["prioritise", "consider", "review"].includes(decision);
+    const checked = decision === "prioritise";
+    const ai = item.ai_relevance
+      ? '<p class="batch-ai-note">OpenAI: ' + escapeHtml(item.ai_relevance.verdict ? "aligned" : "review signal") +
+        ' · ' + escapeHtml(item.ai_relevance.reason || "") + '</p>'
+      : "";
+    const tailored = item.ai_tailoring
+      ? '<span class="batch-ai-tag">AI resume draft available</span>'
+      : "";
+    const score = Number.isFinite(Number(item.score)) ? Math.round(Number(item.score)) + "/100" : "Not scored";
+    const matched = Array.isArray(item.matched_skills) ? item.matched_skills.join(", ") : "";
+    const missing = Array.isArray(item.missing_skills) ? item.missing_skills.join(", ") : "";
+    return '<article class="batch-result-row">' +
+      '<label class="batch-result-select" title="' + (canSave ? "Select this job to save it" : "This job has a known eligibility mismatch or cannot be saved") + '">' +
+      '<input type="checkbox" data-batch-select="' + Number(item.job_id) + '" ' +
+      (canSave ? "" : "disabled ") + (checked ? "checked " : "") + '>' +
+      '<span class="sr-only">Select ' + escapeHtml(item.title) + '</span></label>' +
+      '<div class="batch-result-main"><div class="batch-result-title"><strong>' +
+      escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.company) + '</span></div>' +
+      '<div class="batch-result-meta">' + escapeHtml(item.location || "Location not specified") +
+      ' · ' + escapeHtml(item.source || "Saved job") + ' · Batch ' + Number(item.batch || 1) + '</div>' +
+      '<p class="batch-result-reason">' + escapeHtml(item.decision_reason || "") + '</p>' +
+      '<div class="batch-result-skills">' +
+      (matched ? '<span><b>Matched:</b> ' + escapeHtml(matched) + '</span>' : '') +
+      (missing ? '<span><b>Missing:</b> ' + escapeHtml(missing) + '</span>' : '') +
+      '</div>' + ai + (item.error ? '<p class="batch-error">' + escapeHtml(item.error) + '</p>' : '') +
+      tailored + '</div>' +
+      '<div class="batch-result-side"><span class="batch-decision ' + escapeHtml(decision) + '">' + escapeHtml(decision) + '</span>' +
+      '<strong>' + escapeHtml(score) + '</strong>' +
+      (item.job_url ? '<a href="' + escapeHtml(safeHttpUrl(item.job_url) || "#") + '" target="_blank" rel="noopener noreferrer">Original listing ↗</a>' : '') +
+      '</div></article>';
+  }).join("");
+  root.innerHTML = external ? '<p class="automation-external-notice">' + escapeHtml(external) + '</p>' : "";
+  root.innerHTML += rows || '<div class="pipeline-empty">No batch results were returned.</div>';
+  root.querySelectorAll("[data-batch-select]").forEach(input => {
+    input.addEventListener("change", updateAutomationBatchButtons);
+  });
+  updateAutomationBatchButtons();
+}
+
+async function runAutomationBatch() {
+  const button = $("batchRunBtn");
+  const feedback = $("batchAutomationFeedback");
+  if (!button || !feedback) return;
+  const useAiRelevance = $("batchUseAiRelevance")?.checked === true;
+  const useAiTailoring = $("batchUseAiTailoring")?.checked === true;
+  const consent = $("batchExternalAiConsent")?.checked === true;
+  if ((useAiRelevance || useAiTailoring) && !consent) {
+    feedback.textContent = "Tick the external-processing consent box before enabling OpenAI for this run.";
+    feedback.className = "inline-feedback error";
+    return;
+  }
+  const payload = {
+    max_items: Math.max(1, Math.min(50, Number(val("batchMaxJobs") || 20))),
+    batch_size: Math.max(1, Math.min(5, Number(val("batchSize") || 5))),
+    only_untracked: $("batchOnlyUntracked")?.checked !== false,
+    use_ai_relevance: useAiRelevance,
+    use_ai_tailoring: useAiTailoring,
+    confirm_external_ai_processing: consent
+  };
+  button.disabled = true;
+  button.textContent = "Reviewing saved jobs…";
+  feedback.textContent = "Scoring saved jobs in local batches. Nothing is being submitted.";
+  feedback.className = "inline-feedback";
+  $("batchAutomationSummary").textContent = "";
+  $("batchAutomationResults").innerHTML = "";
+  lastAutomationBatchRun = null;
+  updateAutomationBatchButtons();
+  try {
+    const result = await api("/api/pipeline/batch-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    lastAutomationBatchRun = result;
+    renderAutomationBatchResults(result);
+    feedback.textContent = "Batch review complete. Select the roles you want to add to your pipeline.";
+    feedback.className = "inline-feedback success";
+  } catch (error) {
+    feedback.textContent = error.message;
+    feedback.className = "inline-feedback error";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Run local batch review";
+    updateAutomationBatchButtons();
+  }
+}
+
+async function saveAutomationSelection() {
+  const ids = selectedAutomationJobIds();
+  const feedback = $("batchAutomationFeedback");
+  if (!lastAutomationBatchRun || !ids.length) {
+    if (feedback) {
+      feedback.textContent = "Select at least one prioritised, considered or manual-review job.";
+      feedback.className = "inline-feedback error";
+    }
+    return;
+  }
+  const button = $("batchSaveBtn");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Saving selected jobs…";
+  }
+  try {
+    const result = await api("/api/pipeline/batch-commit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        run_id: lastAutomationBatchRun.run_id,
+        job_ids: ids,
+        create_preparation_drafts: $("batchCreatePreparation")?.checked !== false,
+        create_resume_versions: $("batchCreateResume")?.checked !== false,
+        export_google_docs: $("batchExportDocs")?.checked === true
+      })
+    });
+    if (feedback) {
+      feedback.textContent = result.committed + " selected job(s) saved or reused in your pipeline. Existing statuses were preserved; no applications were submitted.";
+      feedback.className = "inline-feedback success";
+    }
+    const savedIds = new Set(result.results.map(item => item.job_id));
+    document.querySelectorAll("#batchAutomationResults [data-batch-select]").forEach(input => {
+      if (savedIds.has(Number(input.dataset.batchSelect))) {
+        input.checked = false;
+        input.disabled = true;
+        input.closest(".batch-result-row")?.classList.add("batch-result-saved");
+      }
+    });
+    await refreshStats();
+    updateAutomationBatchButtons();
+  } catch (error) {
+    if (feedback) {
+      feedback.textContent = error.message;
+      feedback.className = "inline-feedback error";
+    }
+  } finally {
+    if (button) {
+      button.textContent = "Save selected jobs to pipeline";
+      updateAutomationBatchButtons();
+    }
+  }
+}
+
+async function syncAutomationSelection() {
+  const ids = selectedAutomationJobIds();
+  const feedback = $("batchAutomationFeedback");
+  if (!lastAutomationBatchRun || !ids.length) {
+    if (feedback) {
+      feedback.textContent = "Select one or more jobs before syncing to Google Sheets.";
+      feedback.className = "inline-feedback error";
+    }
+    return;
+  }
+  const button = $("batchSyncSheetBtn");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Syncing selected rows…";
+  }
+  try {
+    const result = await api("/api/integrations/google-sheets/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_ids: ids,
+        spreadsheet_id_or_url: val("batchGoogleSheetId"),
+        sheet_range: val("batchGoogleSheetRange") || "Sheet1!A:M",
+        run_id: lastAutomationBatchRun.run_id
+      })
+    });
+    if (feedback) {
+      feedback.textContent = result.synced + " row(s) appended to Google Sheets using RAW values.";
+      feedback.className = "inline-feedback success";
+    }
+  } catch (error) {
+    if (feedback) {
+      feedback.textContent = error.message;
+      feedback.className = "inline-feedback error";
+    }
+  } finally {
+    if (button) {
+      button.textContent = "Sync selected jobs to Sheets";
+      updateAutomationBatchButtons();
+    }
+  }
+}
+
+async function importResumeFromGoogleDocs() {
+  const feedback = $("batchAutomationFeedback");
+  const doc = val("batchGoogleResumeDoc");
+  if (doc.length < 15) {
+    if (feedback) {
+      feedback.textContent = "Paste a Google Docs URL or document ID first.";
+      feedback.className = "inline-feedback error";
+    }
+    return;
+  }
+  if ($("batchConfirmReplaceResume")?.checked &&
+      !window.confirm("Replace the resume text currently saved in AutoApply with the text from this Google Doc? The original Google Doc will not be changed.")) {
+    return;
+  }
+  const button = $("batchImportDocBtn");
+  if (button) button.disabled = true;
+  try {
+    const result = await api("/api/integrations/google-docs/import-resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        document_id_or_url: doc,
+        confirm_replace_existing_resume: $("batchConfirmReplaceResume")?.checked === true
+      })
+    });
+    if (feedback) {
+      feedback.textContent = "Imported " + result.characters.toLocaleString() + " characters from “" + result.document_title + "” into your local profile.";
+      feedback.className = "inline-feedback success";
+    }
+  } catch (error) {
+    if (feedback) {
+      feedback.textContent = error.message;
+      feedback.className = "inline-feedback error";
+    }
+  } finally {
+    if (button) button.disabled = !automationIntegrationStatus?.google_workspace?.enabled;
+  }
+}
+

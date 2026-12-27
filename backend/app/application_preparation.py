@@ -257,25 +257,39 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
             f"and the skills I am developing, particularly {aligned_phrase}. "
             f"I would like to understand the work the team is doing and where someone at my stage could contribute."
         )
-        skill_answer = (
-            f"My profile lists {skill_phrase}. My uploaded CV may contain examples of some of these skills; "
-            f"I have not added a separate project or work story to my Story Bank yet. "
-            f"I would rather add a specific example I can explain properly than claim experience without context."
-        )
+        has_resume = bool((candidate.resume_text or "").strip())
+        if has_resume:
+            skill_answer = (
+                f"My profile lists {skill_phrase}. My uploaded CV may contain relevant examples; "
+                f"I have not added a separate experience story to my Story Bank yet. "
+                f"I would rather discuss a specific example I can explain properly than claim experience without context."
+            )
+        else:
+            skill_answer = (
+                f"My profile lists {skill_phrase}. I have not added a separate project or work story to my Story Bank yet. "
+                f"I would rather give a specific example I can explain properly than claim experience without context."
+            )
         story_letter = ""
         story_evidence = []
 
+    has_resume = bool((candidate.resume_text or "").strip())
     resume_evidence_line = (
         "One relevant example already in my CV is: " + evidence_for_letter[0]
         if evidence_for_letter else ""
     )
+    fallback_cover_paragraph = (
+        "I have been developing these skills through my studies and the work described in my CV."
+        if has_resume else
+        f"My current focus is building a stronger foundation in {aligned_phrase} through my studies. "
+        "I am keen to apply these skills in a practical setting and continue learning from an experienced team."
+    )
     cover_letter = (
         f"Dear Hiring Team,\n\n"
         f"I'm applying for the {job.title} role at {job.company}. I'm completing {education_phrase}, "
-        f"and my background has helped me build a foundation in {aligned_phrase}.\n\n"
-        f"{story_letter if story_letter else 'I have been developing these skills through my studies and the work described in my CV.'}\n\n"
+        f"and my current profile highlights {aligned_phrase}.\n\n"
+        f"{story_letter if story_letter else fallback_cover_paragraph}\n\n"
         f"{resume_evidence_line}\n\n"
-        f"I would welcome the opportunity to discuss how my experience and current skills could support your team.\n\n"
+        f"I would welcome the opportunity to discuss how my current skills and experience could support your team.\n\n"
         f"Regards,\n{name}"
     )
 
@@ -316,7 +330,10 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
         "story_bank_count": len(stories or []),
         "voice_note": voice_note,
         "notice": (
-            "These drafts use your saved profile, exact CV excerpts and the experience stories you entered. "
+            (
+            "These drafts use your saved profile and the experience stories you entered. "
+            + ("Exact CV excerpts are included where relevant. " if has_resume else "No CV was uploaded, so no CV-based experience is claimed. ")
+        )
             "Review the detail, edit the wording so it sounds like you, and remove anything you cannot verify."
         ),
     }

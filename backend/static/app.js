@@ -162,6 +162,8 @@ async function loadJobs(){
       const skillList=Array.isArray(j.skills)?j.skills.slice(0,12).join(', '):'';
       const jobUrl=safeHttpUrl(j.url);
       const sourceUrl=safeHttpUrl(j.source_url);
+      const isFreehire=String(j.source||'').startsWith('Freehire');
+      const primaryLinkLabel=isFreehire?'Open via Freehire ↗':'Open application link ↗';
       const originalLink=sourceUrl&&sourceUrl!==jobUrl
         ?' <a target="_blank" rel="noopener noreferrer" href="'+esc(sourceUrl)+'">Source page ↗</a>'
         :'';
@@ -174,7 +176,7 @@ async function loadJobs(){
         '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
         '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
         '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
-        (jobUrl?' <a target="_blank" rel="noopener noreferrer" href="'+esc(jobUrl)+'">Apply / open listing ↗</a>':'')+
+        (jobUrl?' <a target="_blank" rel="noopener noreferrer" href="'+esc(jobUrl)+'">'+primaryLinkLabel+'</a>':'')+
         originalLink+
         '</div><div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>';
     }).join('')||'<p class="muted">No jobs yet. Run an India search, add a listing or import a CSV.</p>';

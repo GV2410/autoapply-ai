@@ -1140,14 +1140,27 @@ async function discoverJobSources() {
 async function loadSourceStatus() {
   try {
     const status = await api("/api/jobs/sources");
-    const parts = [
-      status.freehire.enabled ? "Freehire enabled" : "Freehire disabled",
-      status.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional",
-      status.jobspy?.installed ? "JobSpy installed" : "JobSpy optional"
+    const sources = status.india_search?.sources || {};
+    const summary = [
+      sources.himalayas?.enabled ? "Himalayas remote ready" : "Himalayas unavailable",
+      sources.adzuna?.enabled ? "Adzuna configured" : "Adzuna needs API keys",
+      sources.freehire?.enabled ? "Freehire enabled" : "Freehire optional",
+      sources.google_jobs?.enabled ? "Google Jobs enabled" : "Google Jobs optional"
     ];
-    $("sourceStatus").textContent = parts.join(" · ") + ". LinkedIn, Naukri and Indeed open as native searches.";
+    $("sourceStatus").textContent = summary.join(" · ") +
+      ". LinkedIn, Naukri and Indeed remain direct searches unless written automated-access permission is available.";
   } catch (error) {
     $("sourceStatus").textContent = "Could not read source status: " + error.message;
+  }
+  try {
+    const local = await api("/api/ai/local-status");
+    const target = $("ollamaSourceStatus");
+    if (target) target.textContent = local.available
+      ? "Ready · " + local.model + " · local processing only."
+      : (local.detail || "Not configured. Install Ollama and pull a small local model.");
+  } catch (error) {
+    const target = $("ollamaSourceStatus");
+    if (target) target.textContent = "Could not check local model: " + error.message;
   }
 }
 

@@ -664,3 +664,37 @@ select,input,textarea{font-size:14px}
 
 .answer-copy-button{border:0;background:transparent;color:#675fda;font-size:10px;font-weight:750;padding:7px 0 0;cursor:pointer}
 .answer-copy-button:hover{text-decoration:underline}
+
+/* v0.11 — personal Story Bank and local writing controls */
+.story-bank-card{margin-top:18px;background:#fff;border:1px solid #e5e9f1;border-radius:16px;padding:25px;box-shadow:0 4px 18px rgba(32,46,72,.03)}
+.story-bank-card>.muted-copy{font-size:12px;line-height:1.65;max-width:900px;margin:0 0 18px}
+.story-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px}
+.story-form-grid label{font-size:11px;font-weight:700;color:#68768e;display:flex;flex-direction:column;gap:6px}
+.story-form-grid input,.story-form-grid select,.story-form-grid textarea{width:100%;border:1px solid #e1e6ef;border-radius:9px;padding:11px 12px;background:#fcfcff;color:#34435b;font:12px/1.55 'DM Sans',sans-serif;min-width:0}
+.story-form-grid input,.story-form-grid select{height:43px}
+.story-form-grid textarea{resize:vertical;min-height:65px}
+.story-form-grid .full-span{grid-column:1/-1}
+.story-bank-card .form-actions{margin-top:15px}
+.candidate-stories-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.candidate-story{border:1px solid #e7ebf2;border-radius:11px;padding:14px;background:#fcfcff;min-width:0}
+.candidate-story-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:9px}
+.story-category{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#7770d7;font-weight:800}
+.candidate-story h3{font:750 13px Manrope;color:#31405a;margin:4px 0 0;overflow-wrap:anywhere}
+.candidate-story p{font-size:10px;line-height:1.6;color:#758198;margin:7px 0}
+.candidate-story p b{color:#526079}
+.story-delete{border:0;background:#fff1f2;color:#b45160;border-radius:7px;padding:6px 8px;font-size:9px;font-weight:750;cursor:pointer;flex:none}
+.story-delete:hover{background:#ffe3e6}
+.local-writer-panel{border:1px solid #e5e4fa;background:#f8f7ff;border-radius:10px;padding:13px;margin:12px 0}
+.local-writer-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.local-writer-heading strong{font:750 12px Manrope;color:#4b4a92}
+.local-only-pill{font-size:8px;font-weight:850;letter-spacing:.7px;color:#25876e;background:#e6f7f0;border-radius:20px;padding:5px 8px}
+.local-writer-status{font-size:10px;line-height:1.6;color:#777f9c;margin:7px 0}
+.local-writer-status.ready{color:#21866d;font-weight:700}
+.local-writer-status.unavailable{color:#9b7240}
+.local-writer-consent{display:flex;align-items:flex-start;gap:8px;font-size:9px;line-height:1.55;color:#69758d;margin:9px 0}
+.local-writer-consent input{flex:none;margin:2px 0 0;accent-color:#6d67e8}
+.local-writer-panel button{font-size:10px;padding:9px 12px}
+.local-writer-help{font-size:9px;line-height:1.5;color:#9299ad;margin:8px 0 0}
+.local-model-sources{margin-top:16px}
+@media(max-width:800px){.candidate-stories-list{grid-template-columns:1fr}.story-bank-card{padding:17px}}
+@media(max-width:600px){.story-form-grid{grid-template-columns:1fr}.story-form-grid .full-span{grid-column:auto}.candidate-story{padding:12px}}

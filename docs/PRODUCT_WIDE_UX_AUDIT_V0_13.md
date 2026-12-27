@@ -49,6 +49,12 @@ This release connects the existing workflows and makes the current vanilla-JS/Fa
 |---|---|---|---|
 | P1-09 | Preparation Studio initially showed its empty-state card while the selected opportunity was still being fetched. | A saved application could appear alongside an “application studio is ready” empty message, creating a confusing transition. | Added an explicit loading state; the empty state appears only when the pipeline is genuinely empty or the request fails. The Chromium test waits for the selected workspace to become visible. |
 
+### P1 — Contextual pipeline feedback
+
+| ID | Finding | Impact | Resolution |
+|---|---|---|---|
+| P1-12 | Pipeline success toasts appeared over the application card and bottom navigation. | Feedback obscured the very record the candidate was updating. | Status and note saves now show confirmations inside the relevant application row; error notifications remain available. |
+
 ### P2 — Mobile feedback visibility
 
 | ID | Finding | Impact | Resolution |

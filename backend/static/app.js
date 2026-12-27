@@ -9,7 +9,42 @@ async function addJob(){try{await api('/api/jobs',{method:'POST',headers:{'Conte
 async function importCSV(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('Choose a CSV');const fd=new FormData();fd.append('file',f);try{const d=await api('/api/jobs/import-csv',{method:'POST',body:fd});document.getElementById('csvMsg').textContent='Imported '+d.added+' jobs; skipped '+d.skipped+' duplicates/invalid rows.';loadJobs()}catch(e){alert(e.message)}}
 async function discoverFreehire(){try{document.getElementById('freehireMsg').textContent='Searching Freehire...';const d=await api('/api/jobs/discover/freehire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('freehireQuery'),country_code:val('freehireCountry')||'IN',category:val('freehireCategory'),seniority:val('freehireSeniority'),limit:20})});document.getElementById('freehireMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';if(d.meta?.ignored_params?.length)document.getElementById('freehireMsg').textContent+=' Ignored filters: '+d.meta.ignored_params.join(', ');loadJobs()}catch(e){document.getElementById('freehireMsg').textContent=e.message}}
 async function discoverJobSources(){const sites=val('discoverSites').split(',').map(x=>x.trim()).filter(Boolean);if(!sites.length)return alert('Enter one or more sources enabled by the server');try{document.getElementById('discoverMsg').textContent='Searching selected job sources...';const d=await api('/api/jobs/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('discoverQuery'),location:val('discoverLocation')||'India',sites,results_wanted:10,hours_old:Number(val('discoverHours')||72)})});document.getElementById('discoverMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';loadJobs()}catch(e){document.getElementById('discoverMsg').textContent=e.message}}
-async function loadJobs(){try{const p=new URLSearchParams({q:val('q'),location:val('locFilter')});const jobs=await api('/api/jobs?'+p);document.getElementById('jobs').innerHTML=jobs.map(j=>`<div class="job"><h3>${esc(j.title)} · ${esc(j.company)}</h3><span class="tag">${esc(j.location)} · ${esc(j.source)}</span><p>${esc(j.description.slice(0,230))}</p><button onclick="match(${j.id})">Match resume</button><button class="secondary" onclick="draft(${j.id})">Cover letter</button><button class="secondary" onclick="track(${j.id})">Track</button>${j.url?` <a target="_blank" rel="noopener" href="${esc(j.url)}">Open listing ↗</a>`:''}<div id="result-${j.id}"></div></div>`).join('')||'<p class="muted">No jobs yet. Add a listing or import a CSV.</p>'}catch(e){alert(e.message)}}
+async function loadJobs(){
+  try{
+    const p=new URLSearchParams({q:val('q'),location:val('locFilter')});
+    const jobs=await api('/api/jobs?'+p);
+    document.getElementById('jobs').innerHTML=jobs.map(j=>
+      '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
+      '<span class="tag">'+esc(j.location)+' · '+esc(j.source)+'</span>'+
+      '<p>'+esc((j.description||'').slice(0,230))+'</p>'+
+      '<button onclick="checkEligibility('+j.id+')">Check eligibility</button>'+
+      '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
+      '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
+      '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
+      (j.url?' <a target="_blank" rel="noopener" href="'+esc(j.url)+'">Open listing ↗</a>':'')+
+      '<div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>'
+    ).join('')||'<p class="muted">No jobs yet. Add a listing or import a CSV.</p>';
+  }catch(e){alert(e.message)}
+}
+async function checkEligibility(id){
+  const root=document.getElementById('eligibility-'+id);
+  if(!root)return;
+  root.innerHTML='<div class="match-card">Checking saved candidate facts against the job criteria...</div>';
+  try{
+    const d=await api('/api/jobs/'+id+'/eligibility');
+    const rows=(d.checks||[]).map(item=>{
+      const state=item.result==='match'?'MATCH':item.result==='mismatch'?'MISMATCH':'UNCONFIRMED';
+      return '<div><strong>'+esc(item.key.replaceAll('_',' '))+' · '+state+'</strong>'+
+        '<p>'+esc(item.explanation)+'</p>'+
+        '<span class="tag">Requirement: '+esc(item.requirement)+'</span>'+
+        (item.candidate_value!==null?'<span class="tag">Your record: '+esc(String(item.candidate_value))+'</span>':'')+
+        '</div>';
+    }).join('');
+    root.innerHTML='<div class="match-card"><p><strong>'+esc(d.label)+'</strong></p><p>'+esc(d.summary)+'</p>'+
+      (rows||'<p>No structured eligibility criteria were entered for this job.</p>')+
+      '<p class="muted">'+esc(d.disclaimer)+'</p></div>';
+  }catch(e){root.textContent='Could not assess eligibility: '+e.message}
+}
 async function match(id){try{const d=await api('/api/jobs/'+id+'/match');const rows=Object.entries(d.breakdown||{}).map(([name,item])=>`<div><strong>${esc(name)}:</strong> ${item.score===null?'Not enough data':item.score+'%'} <span class="tag">(weight ${item.weight}%)</span></div>`).join('');document.getElementById('result-'+id).innerHTML=`<div class="match-card"><p><span class="score">${d.score}% compatibility</span> · ${d.dimensions_scored} dimensions scored</p>${rows}<p>Matched skills: ${esc((d.matched_skills||[]).join(', ')||'None detected')}<br>Missing skills: ${esc((d.missing_skills||[]).join(', ')||'None detected')}</p><span class="tag">${esc(d.notice)}</span></div>`}catch(e){alert(e.message)}}
 async function draft(id){try{const d=await api('/api/jobs/'+id+'/cover-letter',{method:'POST'});const w=window.open('','_blank');w.document.write('<pre style="white-space:pre-wrap;font:15px Arial;padding:25px">'+esc(d.draft)+'</pre>')}catch(e){alert(e.message)}}
 async function track(id){try{await api('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_id:id,status:'Saved'})});loadApplications()}catch(e){alert(e.message)}}

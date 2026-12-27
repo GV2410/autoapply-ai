@@ -4,6 +4,7 @@ import os
 from ipaddress import ip_address
 from uuid import uuid4
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import io
 import fitz
@@ -14,8 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, Job, Application, ApplicationPreparation, DemoSubmission
-from .schemas import CandidateIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, DemoSubmissionIn
+from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, DemoSubmission
+from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
@@ -90,6 +91,68 @@ def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+@app.get("/api/candidate/stories")
+def list_candidate_stories(db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        return []
+    items = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    return [
+        {
+            "id": item.id,
+            "category": item.category,
+            "title": item.title,
+            "situation": item.situation,
+            "actions": item.actions,
+            "result": item.result,
+            "learning": item.learning,
+            "skills": item.skills or [],
+            "created_at": item.created_at.isoformat() if item.created_at else "",
+        }
+        for item in items
+    ]
+
+
+@app.post("/api/candidate/stories")
+def create_candidate_story(payload: CandidateStoryIn, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before adding experience stories.")
+    story = CandidateStory(candidate_id=candidate.id, **payload.model_dump())
+    db.add(story)
+    db.commit()
+    db.refresh(story)
+    return {
+        "id": story.id,
+        "category": story.category,
+        "title": story.title,
+        "situation": story.situation,
+        "actions": story.actions,
+        "result": story.result,
+        "learning": story.learning,
+        "skills": story.skills or [],
+        "created_at": story.created_at.isoformat() if story.created_at else "",
+    }
+
+
+@app.delete("/api/candidate/stories/{story_id}")
+def delete_candidate_story(story_id: int, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Candidate profile not found.")
+    story = db.query(CandidateStory).filter(
+        CandidateStory.id == story_id,
+        CandidateStory.candidate_id == candidate.id,
+    ).first()
+    if not story:
+        raise HTTPException(404, "Experience story not found.")
+    db.delete(story)
+    db.commit()
+    return {"deleted": True, "id": story_id}
+
 
 @app.get("/api/extension/profile")
 def get_extension_profile(db: Session = Depends(get_db)):

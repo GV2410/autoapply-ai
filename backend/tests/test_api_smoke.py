@@ -5,7 +5,7 @@ def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
     from app.main import app
 
-    paths = {route.path for route in app.routes}
+    paths = {route.path for route in app.routes if hasattr(route, "path")}
     assert "/api/jobs/discover" in paths
     assert "/api/jobs/discover/india" in paths
     assert "/api/candidate/stories" in paths

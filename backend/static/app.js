@@ -768,7 +768,10 @@ async function prepareJob(jobId) {
     preparationApplicationId = result.id;
     await refreshStats();
     showView("preparation");
-    toast(result.duplicate ? "Opening your existing preparation workspace." : "Opportunity added to your pipeline. Let's prepare it.");
+    const prepNotice = $("prepNotice");
+    if (prepNotice) prepNotice.textContent = result.duplicate
+      ? "This opportunity was already in your pipeline. Your existing preparation materials have been opened."
+      : "Opportunity added to your pipeline. Review its requirements and prepare your application materials below.";
   } catch (error) {
     toast(error.message, "error");
   }
@@ -1473,6 +1476,7 @@ function renderPipeline(items) {
       '</select></label>' +
       '<button class="soft-mini" onclick="prepareExistingApplication(' + item.id + ')">Open preparation</button>' +
       (url ? '<a class="pipeline-source-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open employer listing ↗</a>' : '<span class="pipeline-source-link muted-copy">No employer URL</span>') +
+      '<span class="pipeline-row-feedback" id="application-feedback-' + item.id + '" role="status" aria-live="polite"></span>' +
       '<details class="pipeline-notes"><summary>' + (noteText.trim() ? "View / edit notes" : "Add a note") + '</summary>' +
       '<label class="sr-only" for="' + notesId + '">Notes for ' + escapeHtml(item.job_title) + '</label>' +
       '<textarea id="' + notesId + '" maxlength="4000" rows="2" placeholder="Recruiter contact, follow-up date, interview notes…">' + escapeHtml(noteText) + '</textarea>' +
@@ -1516,8 +1520,11 @@ async function updateApplication(id, status, select = null) {
       body: JSON.stringify({ status })
     });
     if (select) select.dataset.currentStatus = status;
-    toast(status === "Applied" ? "Application marked as submitted." : "Application status updated.");
     await loadApplications();
+    const feedback = $("application-feedback-" + id);
+    if (feedback) feedback.textContent = status === "Applied"
+      ? "Application marked as submitted."
+      : "Status updated to " + status + ".";
   } catch (error) {
     if (select) select.value = previousStatus;
     toast(error.message, "error");
@@ -1540,7 +1547,6 @@ async function saveApplicationNotes(id) {
       body: JSON.stringify({ notes: input.value })
     });
     if (status) status.textContent = "Saved";
-    toast("Application note saved.");
   } catch (error) {
     if (status) status.textContent = error.message;
     toast(error.message, "error");

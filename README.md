@@ -117,8 +117,8 @@ Freehire descriptions are cleaned before storage. The jobs API also sanitises le
 A saved opportunity can be opened in the **Preparation Studio**. It creates editable, per-application materials and a readiness checklist:
 
 - **CV alignment:** identify exact resume excerpts that contain skills named in the job description. Suggestions quote existing text and never invent new achievements.
-- **Cover letter:** generate an editable profile-grounded draft using saved name, education, graduation year, skills and matching resume excerpts.
-- **Application answers:** generate editable starting points for common questions such as “Tell us about yourself”, “Why this role?” and “What relevant skills do you bring?”
+- **Cover letter:** generate an editable profile-grounded draft using saved name, education, graduation year, skills and matching resume excerpts; copy or download it as a text file.
+- **Application answers:** generate editable starting points for common questions such as “Tell us about yourself”, “Why this role?” and “What relevant skills do you bring?”; copy answers individually.
 - **Readiness checklist:** track profile/resume availability and candidate-confirmed review of job requirements, CV evidence, cover letter, answers and original source.
 - **Extension handoff:** open the employer listing and use the existing preview-first Chrome extension for supported profile fields. Copy reviewed cover letters and custom answers manually.
 

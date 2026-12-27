@@ -13,8 +13,8 @@ def test_skill_matching_reports_missing_skills():
         candidate_roles="Data Analyst",
     )
     assert result["score"] > 0
-    assert "python" in result["matched_skills"]
-    assert "power bi" in result["missing_skills"]
+    assert "Python" in result["matched_skills"]
+    assert "Power BI" in result["missing_skills"]
     assert result["breakdown"]["skills"]["score"] == 75
 
 def test_role_score_rewards_matching_target_role():
@@ -57,8 +57,8 @@ def test_data_engineering_stack_reports_missing_skills_not_zero_missing():
         job_title="Associate Analytics Engineer",
     )
     assert result["status"] == "scored"
-    assert set(result["matched_skills"]) >= {"python", "sql"}
-    assert {"dbt", "snowflake", "apache spark", "apache kafka", "kubernetes", "terraform"} <= set(result["missing_skills"])
+    assert set(result["matched_skills"]) >= {"Python", "SQL"}
+    assert {"dbt", "Snowflake", "Apache Spark", "Apache Kafka", "Kubernetes", "Terraform"} <= set(result["missing_skills"])
     assert result["breakdown"]["skills"]["score"] < 50
 
 

@@ -260,23 +260,53 @@ def quick_prep_job(job_id: int, db: Session = Depends(get_db)):
 def integration_status():
     from .openai_assistant import openai_status
     from .google_workspace_sync import google_workspace_status
+    from .ollama_writer import local_writer_status
+
+    local_writer = local_writer_status()
+    openai = openai_status()
+    google = google_workspace_status()
     return {
         "local_batch_review": {
             "enabled": True,
-            "detail": "Free local review of saved jobs using your profile, explainable matching and explicit eligibility rules.",
+            "cost": "free_local",
+            "detail": "Review saved jobs using your profile, the shared skill catalogue, explainable matching and eligibility rules.",
         },
-        "openai": openai_status(),
-        "google_workspace": google_workspace_status(),
+        "local_resume_export": {
+            "enabled": True,
+            "cost": "free_local",
+            "formats": ["DOCX", "PDF"],
+            "detail": "Generate tailored resume files locally. The original resume is preserved.",
+        },
+        "local_tracker_csv": {
+            "enabled": True,
+            "cost": "free_local",
+            "detail": "Download a spreadsheet-safe CSV tracker without Google Sheets.",
+        },
+        "local_ollama": {
+            **local_writer,
+            "cost": "free_local",
+            "detail": local_writer.get("detail") or "Optional local rewriting. No cloud API fee.",
+        },
+        "openai": {
+            **openai,
+            "cost": "paid_metered_api",
+            "free_alternative": "local_ollama",
+        },
+        "google_workspace": {
+            **google,
+            "cost": "user_account_and_oauth",
+            "free_alternative": "local_resume_export_and_tracker_csv",
+        },
         "linkedin_scraping": {
             "enabled": False,
+            "cost": "not_available",
             "detail": "The ZIP's Apify LinkedIn scraper is intentionally excluded. Use native LinkedIn search or an officially authorised integration.",
         },
         "application_submission": {
             "enabled": False,
-            "detail": "The batch workflow never submits applications. You remain in control of each employer submission.",
+            "detail": "The workflow never submits employer applications. Candidates review and submit themselves.",
         },
     }
-
 
 @router.get("/api/pipeline/batch-runs")
 def list_batch_runs():

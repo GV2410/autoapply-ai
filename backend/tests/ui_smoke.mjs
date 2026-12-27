@@ -73,7 +73,8 @@ try {
   await row.locator("details.pipeline-notes summary").click();
   await row.locator("textarea[id^='application-notes-']").fill(note);
   await row.getByRole("button", { name: "Save note" }).click();
-  await row.getByText("Saved", { exact: true }).waitFor();
+  await row.locator(".pipeline-note-status").waitFor();
+  assert.equal(await row.locator(".pipeline-note-status").textContent(), "Saved");
 
   page.once("dialog", dialog => dialog.accept());
   await row.locator("select").selectOption("Applied");

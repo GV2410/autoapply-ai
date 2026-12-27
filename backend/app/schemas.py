@@ -148,7 +148,8 @@ class PreparationUpdate(BaseModel):
             return value
         allowed = {
             "requirements_reviewed", "resume_suggestions_reviewed",
-            "cover_letter_reviewed", "answers_reviewed", "source_opened"
+            "cover_letter_reviewed", "answers_reviewed", "source_opened",
+            "resume_version_reviewed"
         }
         unknown = set(value) - allowed
         if unknown:

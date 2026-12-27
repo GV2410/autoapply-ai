@@ -330,10 +330,8 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
         "story_bank_count": len(stories or []),
         "voice_note": voice_note,
         "notice": (
-            (
             "These drafts use your saved profile and the experience stories you entered. "
             + ("Exact CV excerpts are included where relevant. " if has_resume else "No CV was uploaded, so no CV-based experience is claimed. ")
-        )
-            "Review the detail, edit the wording so it sounds like you, and remove anything you cannot verify."
+            + "Review the detail, edit the wording so it sounds like you, and remove anything you cannot verify."
         ),
     }

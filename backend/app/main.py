@@ -1053,6 +1053,7 @@ def _preparation_response(
         "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
         "application_answers": preparation.application_answers or [],
         "review_flags": preparation.review_flags or {},
+        "writing_method": preparation.writing_method or "fact_based",
         "readiness": checklist,
         "generated_at": preparation.generated_at.isoformat() if preparation.generated_at else "",
         "updated_at": preparation.updated_at.isoformat() if preparation.updated_at else "",
@@ -1093,7 +1094,10 @@ def generate_application_preparation(
         result["notice"] = "Existing drafts were preserved. Choose regenerate explicitly to replace them."
         return result
 
-    materials = build_application_materials(candidate, application.job)
+    stories = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    materials = build_application_materials(candidate, application.job, stories)
     existing_decisions = {
         item.get("id"): item.get("decision", "pending")
         for item in (preparation.resume_suggestions or [])
@@ -1105,6 +1109,7 @@ def generate_application_preparation(
     preparation.resume_suggestions = materials["resume_suggestions"]
     preparation.skills_without_resume_evidence = materials["skills_without_resume_evidence"]
     preparation.application_answers = materials["application_answers"]
+    preparation.writing_method = "fact_based"
     flags = dict(preparation.review_flags or {})
     flags["resume_suggestions_reviewed"] = False
     flags["cover_letter_reviewed"] = False
@@ -1117,6 +1122,110 @@ def generate_application_preparation(
     result = _preparation_response(application, preparation, candidate)
     result["preserved_existing_drafts"] = False
     result["notice"] = materials["notice"]
+    result["story_bank_count"] = materials.get("story_bank_count", 0)
+    result["selected_story_id"] = materials.get("selected_story_id")
+    result["voice_note"] = materials.get("voice_note")
+    return result
+
+
+@app.post("/api/applications/{application_id}/preparation/humanize")
+def humanize_saved_application(
+    application_id: int,
+    payload: HumanizePreparationIn,
+    db: Session = Depends(get_db),
+):
+    from .application_preparation import build_application_materials
+    from .ollama_writer import LocalWriterError, humanize_application_materials
+
+    if not payload.confirm_local_processing:
+        raise HTTPException(
+            400,
+            "Confirm that the current drafts and selected Story Bank details may be sent to your local Ollama server.",
+        )
+
+    application = db.query(Application).filter(Application.id == application_id).first()
+    if not application:
+        raise HTTPException(404, "Application pipeline entry not found.")
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before rewriting drafts.")
+
+    stories = db.query(CandidateStory).filter(
+        CandidateStory.candidate_id == candidate.id
+    ).order_by(CandidateStory.created_at.desc()).all()
+    story_payload = [
+        {
+            "category": item.category,
+            "title": item.title,
+            "situation": item.situation,
+            "actions": item.actions,
+            "result": item.result,
+            "learning": item.learning,
+            "skills": item.skills or [],
+        }
+        for item in stories
+    ]
+
+    preparation = _get_or_create_preparation(application, db)
+    if preparation.cover_letter_draft:
+        base_materials = {
+            "cover_letter_draft": preparation.cover_letter_draft,
+            "application_answers": preparation.application_answers or [],
+            "resume_suggestions": preparation.resume_suggestions or [],
+            "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
+        }
+    else:
+        base_materials = build_application_materials(candidate, application.job, stories)
+
+    candidate_payload = {
+        "full_name": candidate.full_name or "",
+        "education": candidate.education or "",
+        "graduation_year": candidate.graduation_year or "",
+        "skills": candidate.skills or "",
+        "voice_preference": candidate.voice_preference or "natural",
+        "voice_sample": candidate.voice_sample or "",
+    }
+    job_payload = {
+        "title": application.job.title,
+        "company": application.job.company,
+        "location": application.job.location,
+        "description": clean_job_text(application.job.description or ""),
+        "skills": application.job.skills or [],
+        "employment_type": application.job.employment_type or "",
+        "work_mode": application.job.work_mode or "",
+    }
+
+    try:
+        rewritten = humanize_application_materials(
+            candidate=candidate_payload,
+            job=job_payload,
+            stories=story_payload,
+            materials=base_materials,
+        )
+    except LocalWriterError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    # Persist only after the local model has returned a complete, validated packet.
+    preparation.cover_letter_draft = rewritten["cover_letter_draft"]
+    preparation.application_answers = rewritten["application_answers"]
+    if not preparation.resume_suggestions:
+        preparation.resume_suggestions = base_materials.get("resume_suggestions", [])
+    if not preparation.skills_without_resume_evidence:
+        preparation.skills_without_resume_evidence = base_materials.get("skills_without_resume_evidence", [])
+    preparation.writing_method = "local_ollama"
+    preparation.generated_at = datetime.utcnow()
+    flags = dict(preparation.review_flags or {})
+    flags["cover_letter_reviewed"] = False
+    flags["answers_reviewed"] = False
+    preparation.review_flags = flags
+    db.commit()
+    db.refresh(preparation)
+
+    result = _preparation_response(application, preparation, candidate)
+    result["writing_method"] = rewritten["writing_method"]
+    result["model"] = rewritten["model"]
+    result["notice"] = rewritten["notice"]
+    result["story_bank_count"] = len(story_payload)
     return result
 
 

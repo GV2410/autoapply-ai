@@ -38,6 +38,11 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def home():
     return (STATIC / "index.html").read_text(encoding="utf-8")
 
+@app.get("/test-application", response_class=HTMLResponse)
+def test_application_form():
+    """Serve a local-only mock form for testing the Chrome extension safely."""
+    return (STATIC / "test-application.html").read_text(encoding="utf-8")
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "AutoApply AI", "version": "0.2.0"}

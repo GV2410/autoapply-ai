@@ -1,0 +1,73 @@
+from types import SimpleNamespace
+
+from app.application_preparation import build_application_materials, build_resume_evidence
+
+
+def _candidate(**overrides):
+    values = {
+        "full_name": "Gwal Buddhadev",
+        "education": "BSc Data Science",
+        "graduation_year": "2027",
+        "skills": "Python, SQL, Excel, Power BI",
+        "resume_text": (
+            "Built SQL queries to clean and analyse operational data.\n"
+            "Created Excel reports for weekly business reviews.\n"
+            "Collaborated with stakeholders to define reporting requirements."
+        ),
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _job(**overrides):
+    values = {
+        "title": "Graduate Business Analyst",
+        "company": "Example India",
+        "skills": ["SQL", "Power BI", "Excel"],
+        "description": "Graduate role requiring SQL, Power BI and Excel.",
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_resume_suggestions_quote_exact_candidate_evidence_only():
+    candidate = _candidate()
+    job = _job()
+
+    suggestions, not_found = build_resume_evidence(candidate, job)
+
+    sql = next(item for item in suggestions if item["requirement"] == "SQL")
+    excel = next(item for item in suggestions if item["requirement"] == "Excel")
+    assert sql["evidence_quote"] == "Built SQL queries to clean and analyse operational data."
+    assert excel["evidence_quote"] == "Created Excel reports for weekly business reviews."
+    assert "Power BI" in not_found
+    assert all(item["decision"] == "pending" for item in suggestions)
+
+
+def test_generated_materials_use_confirmed_profile_facts_and_do_not_invent_metrics():
+    materials = build_application_materials(_candidate(), _job())
+
+    assert "Gwal Buddhadev" in materials["cover_letter_draft"]
+    assert "BSc Data Science" in materials["cover_letter_draft"]
+    assert "expected graduation 2027" in materials["cover_letter_draft"]
+    assert "Built SQL queries to clean and analyse operational data." in materials["cover_letter_draft"]
+    assert "increased revenue by 30%" not in materials["cover_letter_draft"]
+    assert len(materials["application_answers"]) == 3
+
+
+def test_materials_can_be_prepared_without_resume_but_do_not_claim_cv_evidence():
+    candidate = _candidate(resume_text="")
+    materials = build_application_materials(candidate, _job())
+
+    assert "Gwal Buddhadev" in materials["cover_letter_draft"]
+    assert materials["resume_suggestions"] == []
+    assert {"SQL", "Power BI", "Excel"}.issubset(set(materials["skills_without_resume_evidence"]))
+    assert "not yet identified a matching resume excerpt" in materials["application_answers"][2]["answer"]
+
+
+def test_resume_sentence_without_job_skill_does_not_become_a_suggestion():
+    candidate = _candidate(resume_text="Organised a college festival with 150 volunteers.")
+    suggestions, not_found = build_resume_evidence(candidate, _job())
+
+    assert suggestions == []
+    assert "SQL" in not_found

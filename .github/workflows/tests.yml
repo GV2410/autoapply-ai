@@ -26,6 +26,7 @@ jobs:
       - name: Validate Chrome extension scripts and manifest
         working-directory: .
         run: |
+          node --check backend/static/app.js
           node --check extension/content.js
           node --check extension/popup.js
           python -m json.tool extension/manifest.json > /dev/null

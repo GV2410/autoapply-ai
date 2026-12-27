@@ -707,6 +707,19 @@ def discover_company_board_listings(payload: CompanyBoardDiscoveryIn, db: Sessio
     }
 
 
+def _himalayas_listing_expired(job: Job, now: datetime | None = None) -> bool:
+    if job.source != "Himalayas" or not job.application_deadline:
+        return False
+    try:
+        expiry = datetime.fromisoformat(str(job.application_deadline).replace("Z", "+00:00"))
+        if expiry.tzinfo is not None:
+            expiry = expiry.astimezone().replace(tzinfo=None)
+        return expiry <= (now or datetime.utcnow())
+    except (TypeError, ValueError, OverflowError):
+        # If the provider sends an unparseable expiry, do not silently delete the listing.
+        return False
+
+
 @app.get("/api/jobs")
 def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
     query = db.query(Job)
@@ -724,6 +737,10 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
         ))
 
     items = query.order_by(Job.created_at.desc()).limit(500).all()
+    # Himalayas API terms require expired remote listings to be removed from discovery.
+    # Keep the underlying Job row so any candidate's existing pipeline remains intact.
+    now = datetime.utcnow()
+    items = [job for job in items if not _himalayas_listing_expired(job, now)]
     return [
         {
             "id": job.id,

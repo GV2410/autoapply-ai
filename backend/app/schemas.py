@@ -172,6 +172,25 @@ class PreparationGenerateIn(BaseModel):
     regenerate: bool = False
 
 
+class HumanizePreparationIn(BaseModel):
+    confirm_local_processing: bool = False
+
+
+class IndiaAggregatedDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    country_code: str = Field(default="IN", min_length=2, max_length=2)
+    city: str = Field(default="", max_length=80)
+    seniority: str = Field(default="intern,junior", max_length=80)
+    employment_type: str = Field(default="full_time,internship", max_length=80)
+    work_mode: str = Field(default="", max_length=20)
+    posted_within_days: int = Field(default=30, ge=1, le=365)
+    experience_years_max: int | None = Field(default=2, ge=0, le=20)
+    include_unspecified_seniority: bool = True
+    include_unspecified_experience: bool = True
+    limit: int = Field(default=30, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=500)
+
+
 class DemoSubmissionIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)

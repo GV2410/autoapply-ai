@@ -371,13 +371,13 @@
             <table class="integration-status-table" aria-label="Integration availability and cost">
               <thead><tr><th>Integration</th><th>Default status</th><th>Purpose and cost</th></tr></thead>
               <tbody id="integrationStatusRows">
-                <tr><td>Local batch review</td><td><span class="integration-state ready">Enabled</span></td><td>Match and assess saved jobs locally. Free; no API key.</td></tr>
-                <tr><td>Local DOCX / PDF / CSV</td><td><span class="integration-state ready">Enabled</span></td><td>Generate resume exports and tracker files on this PC. Free.</td></tr>
-                <tr><td>Local Ollama writing</td><td><span class="integration-state optional">Optional</span></td><td>Free local rewriting when Ollama and a model are installed.</td></tr>
-                <tr><td>OpenAI</td><td><span class="integration-state off">Disabled</span></td><td>Metered paid API. Not required; use local Ollama instead.</td></tr>
-                <tr><td>Google Docs</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. Not required for local exports.</td></tr>
-                <tr><td>Google Sheets</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. CSV tracker is the free local alternative.</td></tr>
-                <tr><td>Apify LinkedIn scraper</td><td><span class="integration-state excluded">Excluded</span></td><td>No unauthorised automated scraping. Use native LinkedIn search.</td></tr>
+                <tr data-integration-key="local_batch_review"><td>Local batch review</td><td><span class="integration-state ready">Enabled</span></td><td>Match and assess saved jobs locally. Free; no API key.</td></tr>
+                <tr data-integration-key="local_exports"><td>Local DOCX / PDF / CSV</td><td><span class="integration-state ready">Enabled</span></td><td>Generate resume exports and tracker files on this PC. Free.</td></tr>
+                <tr data-integration-key="local_ollama"><td>Local Ollama writing</td><td><span class="integration-state optional">Optional</span></td><td>Free local rewriting when Ollama and a model are installed.</td></tr>
+                <tr data-integration-key="openai"><td>OpenAI</td><td><span class="integration-state off">Disabled</span></td><td>Metered paid API. Not required; use local Ollama instead.</td></tr>
+                <tr data-integration-key="google_docs"><td>Google Docs</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. Not required for local exports.</td></tr>
+                <tr data-integration-key="google_sheets"><td>Google Sheets</td><td><span class="integration-state off">Disabled</span></td><td>Optional Google account and OAuth token. CSV tracker is the free local alternative.</td></tr>
+                <tr data-integration-key="linkedin_scraping"><td>Apify LinkedIn scraper</td><td><span class="integration-state excluded">Excluded</span></td><td>No unauthorised automated scraping. Use native LinkedIn search.</td></tr>
               </tbody>
             </table>
           </div>

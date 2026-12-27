@@ -1055,6 +1055,14 @@ def _preparation_checklist(
             "flag": "source_opened",
         },
         {
+            "id": "resume_version_reviewed",
+            "label": "Tailored resume reviewed",
+            "done": bool(flags.get("resume_version_reviewed")),
+            "detail": "Review the role-specific version and export the DOCX or PDF you intend to use.",
+            "manual": True,
+            "flag": "resume_version_reviewed",
+        },
+        {
             "id": "application_progressed",
             "label": "Application submitted on employer website",
             "done": application_progressed,
@@ -1411,6 +1419,10 @@ def create_tailored_resume_version(
         source_resume_hash=tailored["source_resume_hash"],
     )
     db.add(record)
+    if preparation:
+        flags = dict(preparation.review_flags or {})
+        flags["resume_version_reviewed"] = False
+        preparation.review_flags = flags
     db.commit()
     db.refresh(record)
     result = _resume_version_payload(record)
@@ -1452,6 +1464,14 @@ def update_tailored_resume_version(
         version.summary = payload.summary
     if payload.sections is not None:
         version.sections = [item.model_dump() for item in payload.sections]
+
+    preparation = db.query(ApplicationPreparation).filter(
+        ApplicationPreparation.application_id == application_id
+    ).first()
+    if preparation:
+        flags = dict(preparation.review_flags or {})
+        flags["resume_version_reviewed"] = False
+        preparation.review_flags = flags
 
     db.commit()
     db.refresh(version)

@@ -51,6 +51,16 @@ def test_himalayas_normalizer_keeps_application_url_unchanged_and_source_visible
 
 
 
+def test_himalayas_timezone_filter_excludes_jobs_that_do_not_allow_ist():
+    from app.job_sources.himalayas_provider import _timezone_allows_india
+
+    assert _timezone_allows_india([])
+    assert _timezone_allows_india([5.5])
+    assert _timezone_allows_india(["UTC+05:30"])
+    assert not _timezone_allows_india([-5, -4])
+    assert not _timezone_allows_india([8])
+
+
 def test_himalayas_search_uses_country_filter_and_page_without_city_rewriting(monkeypatch):
     import json
     from urllib.request import Request
@@ -75,7 +85,8 @@ def test_himalayas_search_uses_country_filter_and_page_without_city_rewriting(mo
                     "companyName": "Example",
                     "description": "Work on reporting.",
                     "applicationLink": "https://employer.example/apply/2",
-                    "locationRestrictions": ["IN"],
+                    "locationRestrictions": ["India"],
+                    "timezoneRestrictions": [5.5],
                     "employmentType": "Full Time",
                     "seniority": ["Entry-level"],
                     "categories": ["Analytics"],
@@ -102,5 +113,7 @@ def test_himalayas_search_uses_country_filter_and_page_without_city_rewriting(mo
     assert meta["page"] == 2
     assert "page=2" in captured["url"]
     assert "country=IN" in captured["url"]
+    assert "timezone=UTC%2B05%3A30" in captured["url"]
     assert "q=Business+Analyst" in captured["url"]
     assert "Ahmedabad" not in captured["url"]
+    assert meta["page_has_results"] is True

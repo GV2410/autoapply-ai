@@ -12,6 +12,9 @@ SUPPORTED_SITES = {
     "linkedin", "indeed", "zip_recruiter", "glassdoor", "seek",
     "naukri", "hellowork", "bayt", "bdjobs", "google",
 }
+# These boards require explicit written platform authorisation for automated access.
+# Use direct-search links unless the owner has a signed permission.
+REQUIRES_PLATFORM_AUTHORIZATION = {"linkedin", "indeed", "naukri"}
 
 class JobSourceConfigurationError(ValueError):
     pass
@@ -27,6 +30,18 @@ def validate_sites(requested: list[str], allowed: set[str]) -> list[str]:
     unsupported = sorted(set(sites) - SUPPORTED_SITES)
     if unsupported:
         raise JobSourceConfigurationError("Unsupported JobSpy source(s): " + ", ".join(unsupported))
+    restricted = sorted(set(sites) & REQUIRES_PLATFORM_AUTHORIZATION)
+    authorized = {
+        item.strip().lower()
+        for item in os.getenv("JOBSPY_AUTHORIZED_SITES", "").split(",")
+        if item.strip()
+    }
+    not_authorized = sorted(set(restricted) - authorized)
+    if not_authorized:
+        raise JobSourceConfigurationError(
+            "Automated access to " + ", ".join(not_authorized) +
+            " requires written platform authorisation. Use the direct platform-search links in AutoApply AI instead."
+        )
     disabled = sorted(set(sites) - allowed)
     if disabled:
         raise JobSourceConfigurationError(

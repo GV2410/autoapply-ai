@@ -1,4 +1,5 @@
 from pathlib import Path
+import importlib.util
 import os
 from ipaddress import ip_address
 from uuid import uuid4
@@ -18,7 +19,7 @@ from .matching import score_job
 from .eligibility import evaluate_eligibility
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.5.0")
+app = FastAPI(title="AutoApply AI", version="0.6.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -34,6 +35,11 @@ class JobDiscoveryIn(BaseModel):
     sites: list[str] = Field(min_length=1, max_length=5)
     results_wanted: int = Field(default=10, ge=1, le=25)
     hours_old: int = Field(default=72, ge=1, le=720)
+
+class CompanyBoardDiscoveryIn(BaseModel):
+    career_url: str = Field(min_length=12, max_length=500)
+    query: str = Field(default="", max_length=120)
+    limit: int = Field(default=30, ge=1, le=100)
 STATIC = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -48,7 +54,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.5.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.6.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -230,6 +236,74 @@ def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)
         added += 1
     db.commit()
     return {"found": len(found), "added": added, "skipped": skipped}
+
+@app.get("/api/jobs/sources")
+def list_job_source_status():
+    """Expose configuration state without revealing API keys or secrets."""
+    from .job_sources.freehire_provider import freehire_enabled
+    from .job_sources.jobspy_provider import configured_sites
+
+    personal_mode = os.getenv("FREEHIRE_PERSONAL_MODE", "false").strip().lower() == "true"
+    jobspy_allowed = sorted(configured_sites())
+    jobspy_authorized = sorted({
+        item.strip().lower()
+        for item in os.getenv("JOBSPY_AUTHORIZED_SITES", "").split(",")
+        if item.strip()
+    })
+    return {
+        "company_board_apis": ["Greenhouse", "Lever", "Ashby"],
+        "direct_platform_search": ["LinkedIn", "Naukri", "Indeed"],
+        "freehire": {
+            "enabled": freehire_enabled(),
+            "mode": "personal_noncommercial" if personal_mode else ("api_plan" if os.getenv("FREEHIRE_API_KEY", "").strip() else "disabled"),
+        },
+        "jobspy": {
+            "installed": importlib.util.find_spec("jobspy") is not None,
+            "allowed_sites": jobspy_allowed,
+            "authorized_sites": jobspy_authorized,
+        },
+        "notice": "LinkedIn, Naukri and Indeed are opened as direct platform searches. Automated access is not enabled without the platforms' written permission.",
+    }
+
+
+@app.post("/api/jobs/discover/company-board")
+def discover_company_board_listings(payload: CompanyBoardDiscoveryIn, db: Session = Depends(get_db)):
+    """Import public postings from one supported company-hosted ATS board."""
+    from .job_sources.company_boards import CompanyBoardError, discover_company_board
+
+    try:
+        found, meta = discover_company_board(
+            payload.career_url,
+            query=payload.query,
+            limit=payload.limit,
+        )
+    except CompanyBoardError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = db.query(Job).filter(Job.url == item["url"]).first()
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"],
+                Job.company == item["company"],
+                Job.location == item["location"],
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+
+    db.commit()
+    return {
+        "found": len(found),
+        "added": added,
+        "skipped": skipped,
+        "provider": meta["provider"],
+        "board": meta["board"],
+    }
+
 
 @app.get("/api/jobs")
 def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):

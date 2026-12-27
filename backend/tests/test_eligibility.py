@@ -88,3 +88,44 @@ def test_any_degree_level_is_an_explicit_wildcard():
 
     assert result["overall_status"] == "eligible_on_known_facts"
     assert result["checks"][0]["result"] == "match"
+
+
+def test_full_degree_and_graduation_sentences_are_normalized():
+    candidate = {
+        "degree_level": "Undergraduate",
+        "discipline": "Data Science",
+        "graduation_year": "2027",
+        "cgpa": 7.6,
+        "cgpa_scale": 10,
+    }
+    job = {
+        "eligible_degree_levels": [
+            "Undergraduate degree in Data Science, Statistics or a related discipline"
+        ],
+        "graduation_years": ["Expected graduation in 2027 or 2028"],
+        "min_cgpa": 7.0,
+        "cgpa_scale": 10,
+    }
+
+    result = evaluate_eligibility(candidate, job)
+
+    assert result["overall_status"] == "eligible_on_known_facts"
+    assert [check["result"] for check in result["checks"]] == [
+        "match", "match", "match", "match"
+    ]
+    assert result["checks"][0]["requirement"] == "Undergraduate"
+    assert result["checks"][1]["requirement"] == "Data Science, Statistics"
+    assert result["checks"][2]["requirement"] == "2027, 2028"
+
+
+def test_unparseable_free_text_is_unconfirmed_not_mismatch():
+    candidate = {"degree_level": "Undergraduate", "graduation_year": "2027"}
+    job = {
+        "eligible_degree_levels": ["A recognised degree in a relevant field"],
+        "graduation_years": ["Recent graduates only"],
+    }
+
+    result = evaluate_eligibility(candidate, job)
+
+    assert result["overall_status"] == "needs_confirmation"
+    assert all(check["result"] == "unconfirmed" for check in result["checks"])

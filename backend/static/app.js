@@ -2,6 +2,7 @@ const api=(path,opts={})=>fetch(path,opts).then(async r=>{const d=await r.json()
 const val=id=>document.getElementById(id).value.trim();
 const optionalNumber=id=>val(id)===''?null:Number(val(id));
 const commaList=id=>val(id).split(',').map(item=>item.trim()).filter(Boolean);
+const slugify=value=>String(value||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 async function saveProfile(){try{await api('/api/candidate',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({full_name:val('name'),email:val('email'),location:val('location'),target_roles:val('roles'),skills:val('skills'),education:val('education'),graduation_year:val('graduation_year'),phone:val('phone'),linkedin_url:val('linkedin_url'),github_url:val('github_url'),portfolio_url:val('portfolio_url'),degree_level:val('degree_level'),discipline:val('discipline'),cgpa:optionalNumber('cgpa'),cgpa_scale:optionalNumber('cgpa_scale')})});alert('Eligibility Passport saved')}catch(e){alert(e.message)}}
 async function loadProfile(){try{const p=await api('/api/candidate');if(!p)return;const fields={name:'full_name',email:'email',location:'location',roles:'target_roles',skills:'skills',education:'education',graduation_year:'graduation_year',phone:'phone',linkedin_url:'linkedin_url',github_url:'github_url',portfolio_url:'portfolio_url',degree_level:'degree_level',discipline:'discipline',cgpa:'cgpa',cgpa_scale:'cgpa_scale'};for(const [id,key] of Object.entries(fields)){const el=document.getElementById(id);if(el)el.value=p[key]??''}}catch(e){console.warn('Could not load candidate profile',e.message)}}
 async function uploadResume(){const f=document.getElementById('resume').files[0];if(!f)return alert('Choose a PDF');const fd=new FormData();fd.append('file',f);try{const d=await api('/api/resume',{method:'POST',body:fd});document.getElementById('resumeMsg').textContent='Extracted '+d.characters_extracted+' characters. '+d.preview.slice(0,150)+'...'}catch(e){alert(e.message)}}
@@ -9,6 +10,55 @@ async function addJob(){try{await api('/api/jobs',{method:'POST',headers:{'Conte
 async function importCSV(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('Choose a CSV');const fd=new FormData();fd.append('file',f);try{const d=await api('/api/jobs/import-csv',{method:'POST',body:fd});document.getElementById('csvMsg').textContent='Imported '+d.added+' jobs; skipped '+d.skipped+' duplicates/invalid rows.';loadJobs()}catch(e){alert(e.message)}}
 async function discoverFreehire(){try{document.getElementById('freehireMsg').textContent='Searching Freehire...';const d=await api('/api/jobs/discover/freehire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('freehireQuery'),country_code:val('freehireCountry')||'IN',category:val('freehireCategory'),seniority:val('freehireSeniority'),limit:20})});document.getElementById('freehireMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';if(d.meta?.ignored_params?.length)document.getElementById('freehireMsg').textContent+=' Ignored filters: '+d.meta.ignored_params.join(', ');loadJobs()}catch(e){document.getElementById('freehireMsg').textContent=e.message}}
 async function discoverJobSources(){const sites=val('discoverSites').split(',').map(x=>x.trim()).filter(Boolean);if(!sites.length)return alert('Enter one or more sources enabled by the server');try{document.getElementById('discoverMsg').textContent='Searching selected job sources...';const d=await api('/api/jobs/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:val('discoverQuery'),location:val('discoverLocation')||'India',sites,results_wanted:10,hours_old:Number(val('discoverHours')||72)})});document.getElementById('discoverMsg').textContent='Found '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';loadJobs()}catch(e){document.getElementById('discoverMsg').textContent=e.message}}
+
+function buildPlatformSearchLinks(){
+  const query=val('platformQuery');
+  const location=val('platformLocation')||'India';
+  const root=document.getElementById('platformSearchLinks');
+  if(!query){root.textContent='Enter a job title or keywords first.';return}
+  const linkedin='https://www.linkedin.com/jobs/search/?'+new URLSearchParams({keywords:query,location});
+  const indeed='https://in.indeed.com/jobs?'+new URLSearchParams({q:query,l:location});
+  const naukri='https://www.naukri.com/'+(slugify(query)||'jobs')+'-jobs-in-'+(slugify(location)||'india');
+  const links=[
+    ['LinkedIn Jobs',linkedin],
+    ['Naukri Jobs',naukri],
+    ['Indeed India',indeed]
+  ];
+  root.innerHTML=links.map(([name,url])=>
+    '<a class="platform-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+' ↗</a>'
+  ).join('');
+}
+async function discoverCompanyBoard(){
+  const root=document.getElementById('companyBoardMsg');
+  const career_url=val('companyBoardUrl');
+  if(!career_url){root.textContent='Paste a company careers URL first.';return}
+  root.textContent='Checking the public company board...';
+  try{
+    const d=await api('/api/jobs/discover/company-board',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({career_url,query:val('companyBoardQuery'),limit:50})
+    });
+    root.textContent='Found '+d.found+' matching '+d.provider+' postings for '+d.board+
+      '; imported '+d.added+' new jobs and skipped '+d.skipped+' duplicates.';
+    loadJobs();
+  }catch(e){root.textContent=e.message}
+}
+async function loadSourceStatus(){
+  const root=document.getElementById('sourceStatus');
+  if(!root)return;
+  try{
+    const s=await api('/api/jobs/sources');
+    const freehire=s.freehire.enabled
+      ?'Freehire enabled ('+s.freehire.mode.replaceAll('_',' ')+')'
+      :'Freehire disabled — local personal use can be enabled in backend/.env';
+    const jobspy=s.jobspy.installed
+      ?'JobSpy installed; configured: '+(s.jobspy.allowed_sites.join(', ')||'none')
+      :'JobSpy not installed (optional)';
+    root.textContent='Source status: '+freehire+'. '+jobspy+'. Greenhouse, Lever and Ashby public-board import is ready.';
+  }catch(e){root.textContent='Could not read source status: '+e.message}
+}
+
 async function loadJobs(){
   try{
     const p=new URLSearchParams({q:val('q'),location:val('locFilter')});
@@ -34,11 +84,11 @@ async function checkEligibility(id){
     const d=await api('/api/jobs/'+id+'/eligibility');
     const rows=(d.checks||[]).map(item=>{
       const state=item.result==='match'?'MATCH':item.result==='mismatch'?'MISMATCH':'UNCONFIRMED';
-      return '<div><strong>'+esc(item.key.replaceAll('_',' '))+' · '+state+'</strong>'+
+      return '<div class="eligibility-check"><strong>'+esc(item.key.replaceAll('_',' '))+' · '+state+'</strong>'+
         '<p>'+esc(item.explanation)+'</p>'+
-        '<span class="tag">Requirement: '+esc(item.requirement)+'</span>'+
+        '<div class="eligibility-meta"><span class="tag">Requirement: '+esc(item.requirement)+'</span>'+
         (item.candidate_value!==null?'<span class="tag">Your record: '+esc(String(item.candidate_value))+'</span>':'')+
-        '</div>';
+        '</div></div>';
     }).join('');
     root.innerHTML='<div class="match-card"><p><strong>'+esc(d.label)+'</strong></p><p>'+esc(d.summary)+'</p>'+
       (rows||'<p>No structured eligibility criteria were entered for this job.</p>')+
@@ -69,3 +119,4 @@ async function loadDemoSubmissions(){
   }
 }
 loadDemoSubmissions();
+loadSourceStatus();

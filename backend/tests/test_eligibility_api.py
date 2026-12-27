@@ -52,9 +52,8 @@ def test_candidate_passport_and_job_criteria_flow_through_api(client):
     job = {
         "title": "Graduate Data Analyst",
         "company": "Example Employer",
-        "eligible_degree_levels": ["Undergraduate"],
-        "eligible_disciplines": ["Data Science", "Statistics"],
-        "graduation_years": ["2027", "2028"],
+        "eligible_degree_levels": ["Undergraduate degree in Data Science", "Statistics or a related discipline"],
+        "graduation_years": ["Expected graduation in 2027 or 2028"],
         "min_cgpa": 7.0,
         "cgpa_scale": 10,
     }
@@ -111,3 +110,51 @@ def test_candidate_cgpa_above_scale_is_rejected(client):
         json={"cgpa": 11, "cgpa_scale": 10},
     )
     assert response.status_code == 422
+
+
+
+def test_company_board_discovery_endpoint_saves_normalized_jobs(client, monkeypatch):
+    from app.job_sources import company_boards
+
+    monkeypatch.setattr(
+        company_boards,
+        "discover_company_board",
+        lambda career_url, query="", limit=30: (
+            [{
+                "title": "Graduate Data Analyst",
+                "company": "Example Analytics",
+                "location": "Mumbai",
+                "description": "Python and SQL.",
+                "url": "https://boards.greenhouse.io/example/jobs/123",
+                "source": "Greenhouse",
+            }],
+            {"provider": "Greenhouse", "board": "example", "endpoint_type": "public_postings"},
+        ),
+    )
+    response = client.post(
+        "/api/jobs/discover/company-board",
+        json={"career_url": "https://boards.greenhouse.io/example", "query": "data"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["found"] == 1
+    assert response.json()["added"] == 1
+    saved = client.get("/api/jobs").json()
+    assert saved[0]["title"] == "Graduate Data Analyst"
+    assert saved[0]["source"] == "Greenhouse"
+
+
+def test_job_source_status_does_not_expose_secrets(client, monkeypatch):
+    monkeypatch.setenv("FREEHIRE_PERSONAL_MODE", "true")
+    monkeypatch.setenv("FREEHIRE_API_KEY", "secret-do-not-return")
+    monkeypatch.setenv("JOBSPY_ALLOWED_SITES", "seek")
+    monkeypatch.delenv("JOBSPY_AUTHORIZED_SITES", raising=False)
+
+    response = client.get("/api/jobs/sources")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["freehire"]["enabled"] is True
+    assert body["jobspy"]["allowed_sites"] == ["seek"]
+    assert "secret-do-not-return" not in response.text
+    assert body["company_board_apis"] == ["Greenhouse", "Lever", "Ashby"]

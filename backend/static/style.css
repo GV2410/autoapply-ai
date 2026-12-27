@@ -469,7 +469,7 @@ select,input,textarea{font-size:14px}
     border-top:1px solid #293754;box-shadow:0 -8px 30px rgba(13,24,43,.12)
   }
   .brand,.sidebar-label,.sidebar-spacer,.sidebar-note,.sidebar-footer{display:none}
-  .main-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;max-width:760px}
+  .main-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%;max-width:900px}
   .nav-link{
     min-height:60px;display:flex;flex-direction:column;justify-content:center;gap:2px;
     padding:5px 4px;text-align:center;font-size:10px;border-radius:9px
@@ -653,3 +653,11 @@ select,input,textarea{font-size:14px}
  .prep-role-actions{grid-template-columns:1fr}
  .prep-role-actions .primary-button,.prep-role-actions a{grid-column:auto}
 }
+
+.prep-extension-note{border:1px solid #e3e5f4;background:#f8f8ff;border-radius:10px;padding:13px;margin-top:15px}
+.prep-extension-note strong{font:750 11px Manrope;color:#4f58a9}
+.prep-extension-note ol{margin:8px 0;padding-left:17px;color:#68758c;font-size:9px;line-height:1.65}
+.prep-extension-note li{margin:3px 0}
+.prep-extension-note>span{display:block;border-top:1px solid #e9e9f5;padding-top:8px;color:#8b94a7;font-size:9px;line-height:1.5}
+@media(max-width:880px){.nav-link>span:not(.nav-icon){font-size:9px;line-height:1.1;white-space:normal;max-width:100%}}
+@media(max-width:390px){.nav-link>span:not(.nav-icon){font-size:8px}.nav-icon{font-size:17px}}

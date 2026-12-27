@@ -320,7 +320,6 @@ class BatchCommitIn(BaseModel):
     create_preparation_drafts: bool = True
     create_resume_versions: bool = True
     export_google_docs: bool = False
-    google_doc_id: str = Field(default="", max_length=300)
 
     @field_validator("job_ids")
     @classmethod
@@ -330,6 +329,12 @@ class BatchCommitIn(BaseModel):
         if any(value <= 0 for value in values):
             raise ValueError("Job IDs must be positive.")
         return values
+
+    @model_validator(mode="after")
+    def docs_export_requires_resume_version(self):
+        if self.export_google_docs and not self.create_resume_versions:
+            raise ValueError("Google Docs export requires creating or reusing a resume version.")
+        return self
 
 
 class GoogleDocImportIn(BaseModel):

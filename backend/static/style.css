@@ -9,6 +9,7 @@
   color:var(--ink);background:var(--bg);font-synthesis:none;text-rendering:optimizeLegibility;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;min-width:320px;background:var(--bg);font-size:14px}
 button,input,select,textarea{font:inherit}
@@ -974,3 +975,15 @@ h1,h2,h3,h4,h5,
 .prep-loading h3{margin:3px 0 0}
 .prep-loading p{margin:0}
 @media(prefers-reduced-motion:reduce){.prep-loading-indicator{animation:none;border-top-color:#e5e5f6;border-right-color:var(--violet)}}
+
+
+/* Native hidden state wins over component display rules such as .prep-empty{display:flex}. */
+[hidden]{display:none!important}
+@media(max-width:390px){
+  .topbar{gap:8px;padding-inline:12px}
+  .breadcrumb{min-width:0;flex:1;gap:6px;font-size:12px}
+  .breadcrumb strong{min-width:0;max-width:112px;white-space:normal;overflow-wrap:anywhere}
+  .india-pill{display:none}
+  .topbar-actions{flex:none;gap:6px}
+  .icon-button,.avatar{height:32px;width:32px;flex:none}
+}

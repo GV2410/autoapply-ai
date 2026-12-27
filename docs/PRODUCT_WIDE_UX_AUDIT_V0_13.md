@@ -36,6 +36,13 @@ This release connects the existing workflows and makes the current vanilla-JS/Fa
 | P1-07 | The local-writer 503 was surfaced as a generic request error. | Users were not told what to check after Ollama was unavailable. | API errors now retain HTTP status; 503 guidance says to start Ollama/check the configured model and confirms fact-based drafts remain unchanged. |
 | P1-08 | “Filter saved results” described the wrong dataset: the control filters all imported/discovered workspace jobs. | Users could assume it showed only pipeline-saved jobs. | Renamed to “Filter workspace jobs”. |
 
+### P1 — Conditional UI state visibility
+
+| ID | Finding | Impact | Resolution |
+|---|---|---|---|
+| P1-10 | Component CSS such as .prep-empty{display:flex} overrode the browser's native [hidden] rule. | Empty and loading panels could remain visible alongside the selected workspace even after JavaScript hid them. | Added an authoritative [hidden]{display:none!important} rule for all frontend components and regression coverage. |
+| P1-11 | The topbar's full country pill and breadcrumb competed for width at 320px. | The header could extend beyond the phone viewport. | At narrow widths, the country pill is hidden and breadcrumb text is allowed to wrap within a constrained width. |
+
 ### P1 — Preparation loading-state clarity
 
 | ID | Finding | Impact | Resolution |

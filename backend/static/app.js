@@ -600,7 +600,6 @@ async function prepareJob(jobId) {
     preparationApplicationId = result.id;
     await refreshStats();
     showView("preparation");
-    await loadPreparationList(result.id);
     toast(result.duplicate ? "Opening your existing preparation workspace." : "Opportunity added to your pipeline. Let's prepare it.");
   } catch (error) {
     toast(error.message, "error");
@@ -651,9 +650,11 @@ async function loadPreparation(applicationId) {
       data.application.source,
       data.application.status
     ].filter(Boolean).join(" · ");
-    const sourceUrl = safeHttpUrl(data.application.source_url || data.application.application_url);
+    const sourceUrl = safeHttpUrl(data.application.source_url) || safeHttpUrl(data.application.application_url);
+    const freehire = String(data.application.source || "").startsWith("Freehire");
     const link = $("prepSourceLink");
     link.href = sourceUrl || "#";
+    link.textContent = freehire && !data.application.source_url ? "Open via Freehire ↗" : "Open source listing ↗";
     link.hidden = !sourceUrl;
     link.onclick = sourceUrl ? () => markPrepFlag("source_opened", true) : null;
     $("prepCoverLetter").value = data.cover_letter_draft || "";
@@ -756,7 +757,7 @@ async function generatePreparation(regenerate = false) {
   }
 }
 
-async function savePreparation(quiet = false) {
+async function savePreparation(quiet = false, requestedFlags = null) {
   if (!preparationApplicationId || !preparationData) return;
   const answers = [...document.querySelectorAll("[data-answer-id]")].map(input => ({
     id: input.dataset.answerId,
@@ -766,15 +767,23 @@ async function savePreparation(quiet = false) {
   document.querySelectorAll("[data-suggestion-id]").forEach(select => {
     decisions[select.dataset.suggestionId] = select.value;
   });
+  const coverLetter = $("prepCoverLetter").value;
+  const flags = { ...(preparationData.review_flags || {}) };
+  if (coverLetter !== (preparationData.cover_letter_draft || "")) flags.cover_letter_reviewed = false;
+  const previousAnswers = new Map((preparationData.application_answers || []).map(item => [item.id, item.answer]));
+  if (answers.some(item => previousAnswers.has(item.id) && previousAnswers.get(item.id) !== item.answer)) flags.answers_reviewed = false;
+  const previousDecisions = new Map((preparationData.resume_suggestions || []).map(item => [item.id, item.decision || "pending"]));
+  if (Object.entries(decisions).some(([id, decision]) => previousDecisions.has(id) && previousDecisions.get(id) !== decision)) flags.resume_suggestions_reviewed = false;
+  const effectiveFlags = requestedFlags || flags;
   try {
     const updated = await api("/api/applications/" + preparationApplicationId + "/preparation", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        cover_letter_draft: $("prepCoverLetter").value,
+        cover_letter_draft: coverLetter,
         answer_updates: answers,
         resume_suggestion_decisions: decisions,
-        review_flags: preparationData.review_flags || {}
+        review_flags: effectiveFlags
       })
     });
     preparationData = updated;
@@ -789,6 +798,7 @@ async function savePreparation(quiet = false) {
 
 async function markPrepFlag(flag, checked) {
   if (!preparationApplicationId || !preparationData) return;
+  await savePreparation(true);
   const flags = { ...(preparationData.review_flags || {}), [flag]: Boolean(checked) };
   try {
     const updated = await api("/api/applications/" + preparationApplicationId + "/preparation", {

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="AutoApply AI — an India-first job search and application workspace.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237b82ff'/%3E%3Cpath d='M10 29 20 9l10 20h-6l-4-9-4 9z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=0.9.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.10.0">
   <title>AutoApply AI — Career workspace</title>
 </head>
 <body>
@@ -20,8 +20,9 @@
     <nav class="main-nav" aria-label="Main navigation">
       <button class="nav-link active" data-view="discover" aria-label="Discover jobs" title="Discover jobs"><span class="nav-icon">⌕</span><span>Discover jobs</span><kbd>01</kbd></button>
       <button class="nav-link" data-view="pipeline" aria-label="Application pipeline" title="Application pipeline"><span class="nav-icon">▤</span><span>Application pipeline</span><kbd>02</kbd></button>
-      <button class="nav-link" data-view="profile" aria-label="My profile and CV" title="My profile and CV"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>03</kbd></button>
-      <button class="nav-link" data-view="sources" aria-label="Sources and tools" title="Sources and tools"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>04</kbd></button>
+      <button class="nav-link" data-view="preparation" aria-label="Application preparation studio" title="Application preparation studio"><span class="nav-icon">✧</span><span>Preparation studio</span><kbd>03</kbd></button>
+      <button class="nav-link" data-view="profile" aria-label="My profile and CV" title="My profile and CV"><span class="nav-icon">◉</span><span>My profile & CV</span><kbd>04</kbd></button>
+      <button class="nav-link" data-view="sources" aria-label="Sources and tools" title="Sources and tools"><span class="nav-icon">⌘</span><span>Sources & tools</span><kbd>05</kbd></button>
     </nav>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-note">
@@ -29,7 +30,7 @@
       <strong>Apply with intent.</strong>
       <p>Find relevant roles, check your fit, then keep every application organised.</p>
     </div>
-    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.9</span></div>
+    <div class="sidebar-footer"><span class="online-dot"></span><span>Local workspace</span><span class="version">v0.10</span></div>
   </aside>
 
   <div class="workspace">
@@ -112,6 +113,99 @@
         <div id="apps" class="pipeline-list"><div class="empty-state"><h3>Your pipeline is ready.</h3><p>Save a job from Discover to start tracking it here.</p></div></div>
       </section>
 
+      <section class="view" id="view-preparation">
+        <div class="page-heading compact-heading">
+          <div>
+            <p class="eyebrow">03 / APPLICATION PREPARATION</p>
+            <h1>Prepare with <span>confidence.</span></h1>
+            <p class="page-subtitle">Turn a saved opportunity into reviewed, evidence-backed application materials. Nothing is sent to an employer from here.</p>
+          </div>
+        </div>
+        <section class="prep-selector-card">
+          <label for="prepApplicationSelect">Choose an opportunity in your pipeline</label>
+          <select id="prepApplicationSelect" onchange="loadPreparation(this.value)">
+            <option value="">Loading saved opportunities…</option>
+          </select>
+          <div class="prep-selector-help">Start from a job card or select a role you've already saved.</div>
+        </section>
+        <div id="prepEmpty" class="empty-state prep-empty">
+          <span class="empty-icon">✧</span>
+          <h3>Your application studio is ready.</h3>
+          <p>Save a job from Discover, then choose it above to prepare your CV evidence, cover letter and application answers.</p>
+          <button class="primary-button" onclick="showView('discover')">Find an opportunity ↗</button>
+        </div>
+        <div id="prepWorkspace" hidden>
+          <section class="prep-role-banner">
+            <div class="prep-role-main">
+              <span class="section-kicker">SELECTED OPPORTUNITY</span>
+              <h2 id="prepRoleTitle">Role title</h2>
+              <p id="prepRoleMeta"></p>
+            </div>
+            <div class="prep-role-actions">
+              <a id="prepSourceLink" class="secondary-button" target="_blank" rel="noopener noreferrer">Open original listing ↗</a>
+              <button class="primary-button" id="prepGenerateButton" onclick="generatePreparation(false)">Generate draft materials ✦</button>
+              <button class="quiet-button" id="prepRegenerateButton" onclick="generatePreparation(true)" hidden>Regenerate drafts</button>
+            </div>
+          </section>
+          <div class="prep-notice" id="prepNotice" role="status" aria-live="polite">Drafts are based on your saved profile and resume. Review every statement before use.</div>
+          <div class="prep-layout">
+            <div class="prep-main-column">
+              <section class="prep-card">
+                <div class="prep-card-heading">
+                  <div><span class="section-kicker">01 / CV ALIGNMENT</span><h2>Evidence already in your resume</h2><p>We only surface exact text from your uploaded CV. We do not invent achievements or silently rewrite your resume.</p></div>
+                  <span class="prep-icon">▤</span>
+                </div>
+                <div id="prepResumeSuggestions" class="prep-evidence-list">
+                  <div class="prep-placeholder">Generate materials to find resume evidence that relates to this role.</div>
+                </div>
+                <div id="prepMissingSkills" class="prep-missing-skills"></div>
+                <div class="prep-card-footer">
+                  <span id="prepResumeStatus" class="muted-copy">Resume evidence will appear here.</span>
+                  <button class="secondary-button" onclick="markPrepFlag('resume_suggestions_reviewed',true)">Mark CV evidence reviewed</button>
+                </div>
+              </section>
+              <section class="prep-card">
+                <div class="prep-card-heading">
+                  <div><span class="section-kicker">02 / APPLICATION QUESTIONS</span><h2>Editable answer drafts</h2><p>Use these as starting points. Add details only when you can verify them from your experience.</p></div>
+                  <span class="prep-icon">✎</span>
+                </div>
+                <div id="prepAnswers" class="prep-answers">
+                  <div class="prep-placeholder">Your role-specific answer drafts will appear here.</div>
+                </div>
+                <div class="prep-card-footer">
+                  <span class="muted-copy">Answers remain editable and are stored locally.</span>
+                  <button class="secondary-button" onclick="markPrepFlag('answers_reviewed',true)">Mark answers reviewed</button>
+                </div>
+              </section>
+            </div>
+            <aside class="prep-side-column">
+              <section class="prep-card prep-cover-card">
+                <div class="prep-card-heading">
+                  <div><span class="section-kicker">03 / COVER LETTER</span><h2>Your editable draft</h2><p>Personalise the tone and verify every detail.</p></div>
+                  <span class="prep-icon">✉</span>
+                </div>
+                <textarea id="prepCoverLetter" rows="17" placeholder="Generate your draft materials to start writing…"></textarea>
+                <div class="prep-card-footer cover-actions">
+                  <button class="secondary-button" onclick="copyText('prepCoverLetter')">Copy draft</button>
+                  <button class="secondary-button" onclick="markPrepFlag('cover_letter_reviewed',true)">Mark reviewed</button>
+                  <button class="primary-button" onclick="savePreparation()">Save changes</button>
+                </div>
+                <p id="prepSaveFeedback" class="inline-feedback" role="status"></p>
+              </section>
+              <section class="prep-card prep-readiness-card">
+                <div class="prep-card-heading">
+                  <div><span class="section-kicker">04 / FINAL CHECK</span><h2>Application readiness</h2><p>Complete these checks before applying.</p></div>
+                  <strong id="prepReadinessPercent" class="prep-readiness-number">0%</strong>
+                </div>
+                <div class="prep-progress"><span id="prepReadinessBar"></span></div>
+                <div id="prepChecklist" class="prep-checklist"></div>
+                <p class="prep-disclaimer">Readiness is a checklist, not an eligibility guarantee. Open the employer's listing to confirm current requirements.</p>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
       <section class="view" id="view-profile">
         <div class="page-heading compact-heading"><div><p class="eyebrow">03 / YOUR CANDIDATE IDENTITY</p><h1>Your profile, <span>your evidence.</span></h1><p class="page-subtitle">Keep your details accurate so matching and application preparation can use verified information.</p></div></div>
         <div class="profile-layout">
@@ -172,6 +266,6 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=0.9.0"></script>
+<script src="/static/app.js?v=0.10.0"></script>
 </body>
 </html>

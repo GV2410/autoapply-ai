@@ -28,8 +28,9 @@
 </div>
 <div class="source-search">
 <h3>Import a company's public careers board</h3>
-<p class="muted">Paste a public Greenhouse, Lever or Ashby company-board URL. AutoApply retrieves public postings, then filters and deduplicates them locally.</p>
-<label>Company careers URL<input id="companyBoardUrl" placeholder="https://boards.greenhouse.io/company"></label>
+<p class="muted">Enter ONE actual employer board URL copied from its careers page. The examples below are URL formats, not literal URLs—replace the board name with the employer’s real slug. AutoApply only reads public postings.</p>
+<label>Company careers URL<input id="companyBoardUrl" type="url" autocomplete="url" placeholder="https://jobs.ashbyhq.com/ramp"></label>
+<p class="muted">Test connection with this public Ashby demo board: <code>https://jobs.ashbyhq.com/ramp</code>. Leave keywords blank initially to import the board’s currently listed jobs.</p>
 <label>Optional search keywords<input id="companyBoardQuery" placeholder="data analyst, SQL, intern"></label>
 <button class="secondary" onclick="discoverCompanyBoard()">Import company jobs</button>
 <p id="companyBoardMsg" class="muted"></p>

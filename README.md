@@ -231,5 +231,26 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `backend/tests`: unit tests
 - `extension`: Chrome Manifest V3 extension
 
+## Batch Automation Pipeline v0.14
+
+The Sources & tools screen now includes a local-first batch review workflow. It processes jobs already saved in AutoApply; it does not launch another scraper.
+
+- Review up to 50 jobs in batches of five using the existing explainable match score and Eligibility Passport.
+- Inspect the reason, score, matched/missing skills and eligibility checks for each job.
+- Select individual prioritised, considered or manual-review jobs. Known eligibility-mismatch and low-fit jobs are marked skip and cannot be committed.
+- Save selected jobs to the existing application pipeline. The commit step reuses existing applications, preserves their status, and never marks a job Applied.
+- Generate local evidence-based cover-letter/application-answer drafts and separate fact-based resume versions. Existing drafts are not overwritten.
+- Optionally use OpenAI for relevance cross-checking or a resume draft. This is disabled by default, requires a configured API key plus per-run consent, sends resume/job text externally and may incur metered charges.
+- Optionally import a resume from Google Docs, export tailored resume versions to new Docs, or append selected jobs to Sheets. Google Workspace is disabled by default and requires a user-managed OAuth access token in the backend .env file.
+- Download a local CSV tracker without requiring Google Workspace.
+
+The OpenAI adapter uses the Responses API with structured JSON output and sets store=false. API data is not used for model training by default, but OpenAI's default abuse-monitoring controls may retain prompts/responses for up to 30 days. Read the [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) and current [API pricing](https://developers.openai.com/api/docs/pricing) before enabling the optional connector.
+
+The Google Sheets adapter uses valueInputOption=RAW, which preserves job content as text instead of interpreting it as formulas. The CSV download also neutralises formula-leading cells.
+
+The ZIP's Apify LinkedIn scraper was not integrated. LinkedIn prohibits unauthorised third-party crawlers and automated activity that scrape/copy its content; native user-initiated LinkedIn search remains supported. No automatic application submission is included.
+
+See [docs/BATCH_AUTOMATION_PIPELINE_V0_14.md](docs/BATCH_AUTOMATION_PIPELINE_V0_14.md) for the full design, configuration, privacy notes, limitations and test coverage.
+
 ## Status
-MVP 0.13 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.14 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

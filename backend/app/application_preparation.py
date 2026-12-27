@@ -158,20 +158,21 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
             part for part in (situation_sentence, action_sentence, outcome_sentence, learning_sentence) if part
         )
         about_answer = (
-            f"I'm completing {education_phrase}. One useful example from my experience is {story_title.lower()}. "
+            f"I'm completing {education_phrase}. One useful example from my experience is {story_title}. "
             f"{story_context} I have also been building my skills in {skill_phrase}. "
             f"I'm now looking for an early-career role where I can use that experience in a practical setting."
         )
         why_answer = (
             f"The {job.title} role at {job.company} interests me because it involves work related to {aligned_phrase}. "
-            f"In {story_title.lower()}, {action_sentence or situation_sentence} "
+            f"In {story_title}, {action_sentence or situation_sentence} "
             f"{outcome_sentence + ' ' if outcome_sentence else ''}"
             f"That example gives me something concrete to build on in this role."
         )
         skill_answer = (
-            f"A relevant example is {story_title.lower()}. {situation_sentence} {action_sentence} "
+            f"A relevant example is {story_title}. {situation_sentence} {action_sentence} "
             f"{outcome_sentence + ' ' if outcome_sentence else ''}"
-            f"I used {story_skill_phrase} in that work, and {learning_sentence.lower() if learning_sentence else 'can explain the steps I took'}"
+            f"I used {story_skill_phrase} in that work. "
+            f"{learning_sentence if learning_sentence else 'I can talk through the steps I took.'}"
         ).strip()
         if skill_answer and skill_answer[-1] not in ".!?":
             skill_answer += "."

@@ -130,3 +130,56 @@ backend/tests/test_automation_pipeline.py covers:
 - CSV formula neutralisation.
 
 backend/tests/ui_smoke.mjs exercises the Sources workflow in Chromium: run local review, select a recommended role, save it, and verify the preparation draft is present. It also checks the Sources and Pipeline layouts at six desktop/tablet/mobile widths.
+
+## Quality pass v0.15 — matching trust and Quick Prep
+
+### Shared skill taxonomy
+
+The single source of truth is backend/app/skill_catalog.py. Job analysis and resume matching use it together. It contains curated aliases across data engineering, cloud/DevOps, BI, databases, ML/AI and application development. This removes the separate-dictionary drift that caused the reported false zero-missing-skills result.
+
+Matched/missing results use canonical labels such as Python, SQL, Apache Spark and Apache Kafka. The analyser also surfaces unfamiliar technical terms found in explicitly labelled skill/technology lists under unparsed_requirements.
+
+This is a curated local catalogue, not an exhaustive skill ontology or ML classifier. Both match and analysis UI always warn the candidate to compare the employer's original JD. An empty unparsed list does not prove that every requirement was understood.
+
+### Research and dependency choice
+
+- SkillNER (https://github.com/AnasAito/SkillNER) is an MIT-licensed rule-based job-skill extractor that links to the EMSI skill database. Its documented setup requires spaCy en_core_web_lg; the repository describes that model download as around 800 MB. That is too heavy as a default dependency for a student-first local app.
+- ESCO (https://esco.ec.europa.eu/en/about-esco/what-esco) is the European Commission's skills/occupations classification. It is a useful future reference for versioned taxonomies and occupation-to-skill relationships, but its labour-market scope is European and should not silently define Indian job eligibility.
+- ESCO Web Services API (https://esco.ec.europa.eu/en/use-esco/use-esco-services-api/esco-web-service-api) supports machine-readable integration and multiple versions.
+
+AutoApply therefore does not download a large model or require network calls to score a job. The shared curated taxonomy is fast, explainable and free to run locally. A later opt-in ESCO import could extend the catalogue with source/version metadata, but every mapping should be reviewed for Indian-market terminology before it affects a candidate's score.
+
+### Insufficient job-description scoring
+
+The match function returns score=null and status=insufficient_data for empty or very short descriptions. The current guard requires at least 35 characters and six words before a numeric score is attempted. This stops titles or fragments from creating fake-looking compatibility percentages. The UI displays N/A and asks the user to check the original listing.
+
+### CGPA parsing
+
+The deterministic parser recognises:
+- minimum 7.5 CGPA on a 10 scale
+- 7.5 CGPA on a 10 scale
+- 7.5+ CGPA
+- minimum 3.5/4.0 GPA
+
+If the scale is not explicit, the scale remains unknown. The system never assumes that every Indian CGPA is out of 10.
+
+### Natural Story Bank writing
+
+The Story Bank title is treated as an internal label, not sentence content. Drafts use situation, action, result and learning fields; common action fragments are converted into first-person sentences. The writer still uses deterministic templates, so all application material must be read and edited by the candidate.
+
+### Quick Prep
+
+Each Discover card now has Quick Prep. It:
+1. Creates or reuses the application in Saved state.
+2. Creates any missing local cover-letter and application-answer drafts.
+3. Creates or reuses a fact-based tailored resume version if the candidate has a readable CV.
+4. Preserves existing application status and existing draft content.
+5. Makes no external AI/Google API call and never submits an application.
+
+If no readable resume is uploaded, it still creates application drafts and explains that the tailored resume step needs a CV.
+
+### Integration cost table
+
+The Sources screen reports local batch review and local DOCX/PDF/CSV exports as enabled and free; Ollama as optional free local writing requiring a runtime/model download; OpenAI as disabled by default and metered/paid when enabled; Google Docs/Sheets as disabled by default and requiring a user-managed Google account/OAuth token; and Apify LinkedIn scraping as excluded.
+
+No paid OpenAI or live Google API request is needed for Quick Prep, matching, batch review, Story Bank, resume tailoring, DOCX/PDF export or CSV tracking.

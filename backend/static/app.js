@@ -946,7 +946,8 @@ async function saveResumeVersion() {
       relevance_score: original.relevance_score || 0
     };
   });
-  const button = $("generateResumeVersionButton");
+  const button = $("saveResumeVersionButton");
+  if (button) button.disabled = true;
   try {
     const updated = await api(
       "/api/applications/" + preparationApplicationId + "/resume-versions/" + currentResumeVersionData.id,

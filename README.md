@@ -63,6 +63,16 @@ Use **Check eligibility** on a saved job to receive an explainable result:
 
 CGPA is compared only when candidate and job grading scales match. No automatic grade conversion is applied. Missing facts are never inferred, and this assessment is not a guarantee of employer eligibility. Existing SQLite candidate and job tables receive additive migrations on startup.
 
+## Job discovery sources
+
+The dashboard supports three routes:
+
+1. **Direct searches:** LinkedIn Jobs, Naukri and Indeed India open in your browser with your keywords and location. Sign in and review results on the platform. AutoApply does not scrape these sites or access your account.
+2. **Public company ATS boards:** Paste a company careers URL hosted on Greenhouse, Lever or Ashby. AutoApply retrieves public postings from the provider's published-jobs API and saves the original job URL. These are read-only discovery connectors; no application is submitted.
+3. **Optional catalogues/adapters:** Freehire is available for local personal/non-commercial use with `FREEHIRE_PERSONAL_MODE=true`; product use requires a valid API-plan key/data licence. JobSpy is optional and installed separately with `pip install -r requirements-jobspy.txt`.
+
+LinkedIn, Naukri and Indeed are not enabled as JobSpy scraping sources by default. Their automated access requires written permission from the relevant platform. The dashboard's direct-search links are the supported route without that permission. Never use proxies, CAPTCHA-solving, logged-in cookies or private endpoints to evade site restrictions.
+
 ## Chrome extension: previewed form assistance
 
 1. Start the FastAPI backend at `http://127.0.0.1:8000`.

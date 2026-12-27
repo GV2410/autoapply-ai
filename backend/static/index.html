@@ -20,7 +20,7 @@
 <article class="panel"><h2>02 · Discover opportunities</h2><div class="search"><input id="q" placeholder="Search title, company or skills"><input id="locFilter" placeholder="Location"><button onclick="loadJobs()">Search</button></div>
 <div class="source-search india-search">
 <h3>India-first job search</h3>
-<p class="muted">Search India-wide or narrow to one city. The default search prioritises internships, junior roles, jobs with up to one year of experience, and listings posted in the last 30 days. Freehire read access is free for personal/non-commercial use.</p>
+<p class="muted">Search India-wide or narrow to one city. The default search prioritises internships, junior roles, jobs with up to one year of experience, and listings posted and first seen in the last 30 days. Freehire read access is free for personal/non-commercial use.</p>
 <label>Role / skills<input id="indiaSearchQuery" value="Business Analyst" placeholder="Business Analyst, Data Analyst, Financial Analyst"></label>
 <div class="search-filters">
 <label>Location<select id="indiaSearchCity">
@@ -50,7 +50,7 @@
 <label>Posted within<select id="indiaSearchPosted"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
 <label>Experience maximum<select id="indiaSearchExperience"><option value="0">0 years</option><option value="1" selected>1 year</option><option value="2">2 years</option></select></label>
 </div>
-<p class="muted">Freshers mode also includes listings that do not state seniority or experience. Select All India or one city (not both); the upstream location filter treats country and city as alternatives.</p>
+<p class="muted">Freshers mode also includes listings that do not state seniority or experience. The two freshness filters reduce older/reposted entries. Select All India or one city (not both); the upstream location filter treats country and city as alternatives. On the free public feed, the open link may route through Freehire; original employer links are available through its paid API plan.</p>
 <button onclick="searchIndiaJobs(0)">Search Indian jobs</button>
 <div id="indiaSearchMsg" class="muted" aria-live="polite"></div>
 <div class="row-actions">

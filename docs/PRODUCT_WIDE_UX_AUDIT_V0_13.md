@@ -150,3 +150,8 @@ Also test with a real local database containing at least one entry in each pipel
 - W3C WCAG 2.2: https://www.w3.org/TR/WCAG22/
 - WAI form labels tutorial: https://www.w3.org/WAI/tutorials/forms/labels/
 - WAI target size minimum: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+
+
+## Follow-on milestone — batch automation workflow v0.14
+
+The separate [Batch Automation Pipeline v0.14](BATCH_AUTOMATION_PIPELINE_V0_14.md) adds local-first batch review with optional OpenAI and Google Workspace actions. It uses the existing matching and eligibility engines, requires candidate selection before saving jobs, preserves existing application statuses, and never submits an application. The ZIP's Apify LinkedIn scraper is excluded.

@@ -18,6 +18,8 @@ class CandidateIn(BaseModel):
     discipline: str = ""
     cgpa: float | None = Field(default=None, ge=0)
     cgpa_scale: float | None = Field(default=None, gt=0)
+    voice_preference: Literal["natural", "direct", "warm", "confident"] = "natural"
+    voice_sample: str = Field(default="", max_length=2000)
 
     @field_validator("cgpa", "cgpa_scale", mode="before")
     @classmethod
@@ -31,6 +33,26 @@ class CandidateIn(BaseModel):
         if self.cgpa is not None and self.cgpa_scale is not None and self.cgpa > self.cgpa_scale:
             raise ValueError("CGPA cannot be greater than its declared scale.")
         return self
+
+class CandidateStoryIn(BaseModel):
+    category: Literal["internship", "project", "leadership", "coursework", "freelance", "other"] = "project"
+    title: str = Field(min_length=3, max_length=160)
+    situation: str = Field(min_length=10, max_length=1800)
+    actions: str = Field(min_length=10, max_length=2400)
+    result: str = Field(default="", max_length=1200)
+    learning: str = Field(default="", max_length=800)
+    skills: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("title", "situation", "actions", "result", "learning", mode="before")
+    @classmethod
+    def strip_story_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("skills")
+    @classmethod
+    def clean_story_skills(cls, values):
+        return [value.strip() for value in values if value and value.strip()]
+
 
 class JobIn(BaseModel):
     title: str

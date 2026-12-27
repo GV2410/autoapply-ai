@@ -209,6 +209,7 @@ def test_india_freehire_search_saves_rich_listing_metadata(client, monkeypatch):
     assert response.json()["added"] == 1
     assert captured["country_code"] == "IN"
     assert captured["city"] == "Ahmedabad"
+    assert captured["open_within_days"] == 30
     saved = client.get("/api/jobs").json()[0]
     assert saved["source_type"] == "ats"
     assert saved["source_url"] == "https://boards.greenhouse.io/example/jobs/1"

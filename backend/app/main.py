@@ -381,6 +381,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
     from .job_sources.adzuna_provider import adzuna_enabled, search_adzuna
     from .job_sources.freehire_provider import freehire_enabled, search_freehire
     from .job_sources.google_jobs_provider import google_jobs_enabled, search_google_jobs
+    from .job_sources.himalayas_provider import search_himalayas
 
     query = payload.query.strip()
     city = payload.city.strip()
@@ -743,6 +744,12 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             "graduation_years": job.graduation_years or [],
             "min_cgpa": job.min_cgpa,
             "cgpa_scale": job.cgpa_scale,
+            "salary_min": job.salary_min,
+            "salary_max": job.salary_max,
+            "salary_currency": job.salary_currency,
+            "salary_period": job.salary_period,
+            "last_seen_at": job.last_seen_at.isoformat() + "Z" if job.last_seen_at else "",
+            "source_checked_at": job.source_checked_at.isoformat() + "Z" if job.source_checked_at else "",
             "created_at": job.created_at.isoformat() if job.created_at else "",
         }
         for job in items

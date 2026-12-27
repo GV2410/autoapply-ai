@@ -81,10 +81,11 @@ def _normalise_greenhouse(board: str, payload: Any) -> list[dict[str, str]]:
         if not isinstance(item, dict):
             continue
         location = item.get("location") or {}
+        location_name = location.get("name") if isinstance(location, dict) else location
         output.append({
             "title": str(item.get("title") or "").strip(),
             "company": str(item.get("company_name") or board).strip(),
-            "location": str(location.get("name") or "Not specified").strip(),
+            "location": str(location_name or "Not specified").strip(),
             "description": _plain_text(item.get("content")),
             "url": str(item.get("absolute_url") or "").strip(),
             "source": "Greenhouse",

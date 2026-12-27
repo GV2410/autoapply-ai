@@ -104,6 +104,48 @@ class JobAnalysisIn(BaseModel):
     apply_suggestions: bool = False
 
 
+class ApplicationAnswerUpdate(BaseModel):
+    id: str = Field(min_length=1, max_length=100)
+    answer: str = Field(max_length=8000)
+
+
+class PreparationUpdate(BaseModel):
+    cover_letter_draft: str | None = Field(default=None, max_length=12000)
+    answer_updates: list[ApplicationAnswerUpdate] | None = Field(default=None, max_length=20)
+    review_flags: dict[str, bool] | None = None
+    resume_suggestion_decisions: dict[str, str] | None = None
+
+    @field_validator("review_flags")
+    @classmethod
+    def validate_review_flags(cls, value):
+        if value is None:
+            return value
+        allowed = {
+            "requirements_reviewed", "resume_suggestions_reviewed",
+            "cover_letter_reviewed", "answers_reviewed", "source_opened"
+        }
+        unknown = set(value) - allowed
+        if unknown:
+            raise ValueError("Unsupported preparation checklist item.")
+        return value
+
+    @field_validator("resume_suggestion_decisions")
+    @classmethod
+    def validate_suggestion_decisions(cls, value):
+        if value is None:
+            return value
+        allowed = {"pending", "prioritise", "ignore"}
+        if any(decision not in allowed for decision in value.values()):
+            raise ValueError("Suggestion decisions must be pending, prioritise or ignore.")
+        if len(value) > 40:
+            raise ValueError("Too many suggestion decisions.")
+        return value
+
+
+class PreparationGenerateIn(BaseModel):
+    regenerate: bool = False
+
+
 class DemoSubmissionIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)

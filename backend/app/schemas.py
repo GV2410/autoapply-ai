@@ -203,7 +203,10 @@ class ResumeSectionUpdate(BaseModel):
     @field_validator("heading")
     @classmethod
     def clean_resume_heading(cls, value):
-        return value.strip()
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("A resume section heading cannot be blank.")
+        return cleaned
 
     @field_validator("paragraphs")
     @classmethod
@@ -236,6 +239,14 @@ class ResumeVersionUpdate(BaseModel):
     @classmethod
     def strip_resume_summary(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def resume_section_ids_are_unique(self):
+        if self.sections is not None:
+            ids = [section.id for section in self.sections]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Resume section IDs must be unique.")
+        return self
 
 
 class ResumeVersionGenerateIn(BaseModel):

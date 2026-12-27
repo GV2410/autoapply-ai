@@ -317,8 +317,7 @@ function renderJobs(jobs) {
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +
-      '<button class="primary-mini" onclick="analyseJob(' + job.id + ',false)">Analyse role</button>' +
-      '<button class="soft-mini" onclick="reviewFit(' + job.id + ')">Check my fit</button>' +
+      '<button class="primary-mini" onclick="reviewJob(' + job.id + ')">Review role ↗</button>' +
       '<button class="outline-mini" ' + (tracked ? "disabled" : "") + ' onclick="saveToPipeline(' + job.id + ')">' + (tracked ? "In pipeline ✓" : "Save role +") + '</button>' +
       applyLink + originalLink +
       '</div><div id="job-result-' + job.id + '" class="job-action-result"></div></article>';
@@ -338,6 +337,95 @@ async function refreshStats() {
   } catch (error) {
     console.warn("Could not refresh workspace counts:", error.message);
   }
+}
+
+async function reviewJob(jobId) {
+  const root = $("job-result-" + jobId);
+  if (!root) return;
+  root.innerHTML = '<div class="match-card">Analysing the job description, checking your profile and preparing a next-step recommendation…</div>';
+
+  const requests = await Promise.allSettled([
+    api("/api/jobs/" + jobId + "/analyse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apply_suggestions: false })
+    }),
+    api("/api/jobs/" + jobId + "/eligibility"),
+    api("/api/jobs/" + jobId + "/match")
+  ]);
+
+  const analysis = requests[0].status === "fulfilled" ? requests[0].value : null;
+  const eligibility = requests[1].status === "fulfilled" ? requests[1].value : null;
+  const fit = requests[2].status === "fulfilled" ? requests[2].value : null;
+  const reasons = [];
+  if (requests[0].status === "rejected") reasons.push("Job analysis: " + requests[0].reason.message);
+  if (requests[1].status === "rejected") reasons.push("Eligibility: " + requests[1].reason.message);
+  if (requests[2].status === "rejected") reasons.push("Resume fit: " + requests[2].reason.message);
+
+  const score = fit ? Number(fit.score || 0) : null;
+  let recommendation = "Review the employer requirements";
+  let explanation = "Some information is not available yet. Check the original posting before applying.";
+  if (eligibility?.overall_status === "potentially_ineligible") {
+    recommendation = "Resolve a possible eligibility mismatch";
+    explanation = eligibility.summary;
+  } else if (eligibility?.overall_status === "eligible_on_known_facts" && score !== null && score >= 70) {
+    recommendation = "Prioritise this opportunity";
+    explanation = "The structured requirements match your recorded profile and your resume has a strong heuristic fit.";
+  } else if (eligibility?.overall_status === "eligible_on_known_facts" && score !== null) {
+    recommendation = "Potential fit — review skill gaps";
+    explanation = "Known eligibility criteria match. Compare the missing skills and role expectations before applying.";
+  } else if (eligibility?.overall_status === "needs_confirmation") {
+    recommendation = "A few details need confirmation";
+    explanation = eligibility.summary;
+  } else if (eligibility?.overall_status === "insufficient_information") {
+    recommendation = "Requirements not fully structured";
+    explanation = "Review the extracted job criteria and confirm any eligibility restrictions in the original listing.";
+  }
+
+  const extracted = analysis?.extracted || {};
+  const extractedFields = [
+    ["Degree", extracted.degree_levels],
+    ["Discipline", extracted.disciplines],
+    ["Graduation", extracted.graduation_years],
+    ["Skills", extracted.skills]
+  ].filter(([, value]) => value?.length);
+  if (extracted.min_cgpa !== null && extracted.min_cgpa !== undefined) {
+    extractedFields.push(["Minimum CGPA", [extracted.min_cgpa + (extracted.cgpa_scale ? "/" + extracted.cgpa_scale : "")]]);
+  }
+  if (extracted.experience_text) extractedFields.push(["Experience", [extracted.experience_text]]);
+  if (extracted.work_mode) extractedFields.push(["Work mode", [extracted.work_mode]]);
+  if (extracted.employment_type) extractedFields.push(["Employment", [extracted.employment_type]]);
+
+  const criteriaHtml = extractedFields.length
+    ? '<div class="review-extract">' + extractedFields.map(([label, values]) =>
+        '<span><b>' + escapeHtml(label) + '</b> ' + escapeHtml(values.join(", ")) + '</span>'
+      ).join("") + '</div>'
+    : '<p class="review-muted">No explicit eligibility facts were confidently extracted.</p>';
+
+  const evidenceHtml = (extracted.evidence || []).slice(0, 5).map(item =>
+    '<li><b>' + escapeHtml(item.field.replaceAll("_", " ")) + ':</b> ' + escapeHtml(item.text) + '</li>'
+  ).join("");
+  const fitHtml = fit
+    ? '<div class="review-fit"><strong>' + score + '% resume compatibility</strong><span>' +
+      escapeHtml((fit.matched_skills || []).length + ' matched skills') + ' · ' +
+      escapeHtml((fit.missing_skills || []).length + ' skill gaps') + '</span></div>'
+    : '<p class="review-muted">Resume fit unavailable: ' + escapeHtml(requests[2].status === "rejected" ? requests[2].reason.message : "Upload your CV in Profile & CV.") + '</p>';
+
+  root.innerHTML = '<div class="match-card review-card"><div class="review-topline"><span class="section-kicker">AUTO REVIEW</span><span class="review-confidence">' +
+    escapeHtml((extracted.confidence || "low").toUpperCase()) + ' EXTRACTION CONFIDENCE</span></div>' +
+    '<h4>' + escapeHtml(recommendation) + '</h4><p>' + escapeHtml(explanation) + '</p>' +
+    (eligibility ? '<p class="review-muted"><b>Eligibility:</b> ' + escapeHtml(eligibility.label) + ' — ' + escapeHtml(eligibility.summary) + '</p>' : '') +
+    fitHtml + '<h5>What the job description says</h5>' + criteriaHtml +
+    (evidenceHtml ? '<details><summary>Show supporting wording</summary><ul>' + evidenceHtml + '</ul></details>' : '') +
+    (extractedFields.length ? '<button class="soft-mini" onclick="applyExtractedCriteria(' + jobId + ')">Use detected criteria</button>' : '') +
+    '<button class="outline-mini" onclick="makeCoverLetter(' + jobId + ')">Draft cover letter</button>' +
+    (reasons.length ? '<details><summary>Review notes</summary><ul>' + reasons.map(reason => '<li>' + escapeHtml(reason) + '</li>').join("") + '</ul></details>' : '') +
+    '<p class="review-disclaimer">Recommendation is a decision aid, not a hiring probability. Verify all requirements and details on the employer’s original posting.</p></div>';
+}
+
+async function applyExtractedCriteria(jobId) {
+  await analyseJob(jobId, true);
+  await reviewJob(jobId);
 }
 
 async function saveToPipeline(jobId) {

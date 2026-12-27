@@ -53,6 +53,7 @@ try {
 
   // A saved workspace listing should render with the expected primary action.
   await page.locator("#jobs .job-card").first().waitFor();
+  await page.waitForTimeout(300);
   assert.match(await page.locator("#jobs").innerText(), /Graduate Business Analyst/);
 
   // Reviewing should produce a readable decision card even without an uploaded CV.
@@ -63,6 +64,9 @@ try {
   await page.locator("#jobs .job-card").first().getByRole("button", { name: /Prepare application/ }).click();
   await page.locator("#view-preparation.active").waitFor();
   await page.locator("#prepApplicationSelect").waitFor();
+  await page.locator("#prepWorkspace").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#prepEmpty").isHidden(), true, "Preparation empty state should hide once an opportunity is selected");
+  await page.waitForTimeout(400);
   await page.screenshot({ path: artifactDir + "/preparation-desktop.png", fullPage: true });
 
   // Pipeline notes must persist and status changes must go through the confirmation dialog.
@@ -87,6 +91,9 @@ try {
   const summaryData = await summary.json();
   assert.equal(summaryData.saved_opportunities, 0);
   assert.equal(summaryData.active_applications, 1);
+  const pipelineReload = await page.request.get(baseUrl + "/api/applications");
+  const pipelineRows = await pipelineReload.json();
+  assert.equal(pipelineRows[0].notes, note, "Pipeline note should survive a status change");
 
   // Verify visible layout at representative desktop, tablet and mobile widths.
   const viewports = [

@@ -100,10 +100,8 @@ def search_himalayas(
         raise HimalayasProviderError("Enter a role or skill keyword.")
     if not 1 <= limit <= 20 or not 1 <= page <= 50:
         raise HimalayasProviderError("Himalayas supports pages 1–50 and at most 20 jobs per request.")
-    if city.strip():
-        # The API filters by country, not city; include the requested city in keywords
-        # rather than presenting worldwide results as city-specific.
-        query = f"{query.strip()} {city.strip()}"
+    # Himalayas is a country-eligible remote source, not a city-level source.
+    # Do not append city to the keyword query; it would hide relevant remote roles.
     params = {
         "q": query.strip(),
         "country": country_code.strip().upper(),

@@ -357,15 +357,16 @@ function sourceLabel(job) {
   return source;
 }
 
-function postedLabel(value) {
+function postedLabel(value, source = "") {
   if (!value) return "Date not supplied";
   const raw = String(value);
   const parsed = new Date(raw);
-  if (!Number.isNaN(parsed.getTime()) && /^(19|20)\d{2}-\d{2}-\d{2}/.test(raw)) {
+  const prefix = source === "Himalayas" ? "Updated" : "Posted";
+  if (!Number.isNaN(parsed.getTime())) {
     const days = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86400000));
-    if (days === 0) return "Posted today";
-    if (days === 1) return "Posted yesterday";
-    return "Posted " + days + " days ago";
+    if (days === 0) return prefix + " today";
+    if (days === 1) return prefix + " yesterday";
+    return prefix + " " + days + " days ago";
   }
   return raw.length > 42 ? raw.slice(0, 39) + "…" : raw;
 }
@@ -409,7 +410,7 @@ function renderJobs(jobs) {
       ? '<a href="' + escapeHtml(jobUrl) + '" target="_blank" rel="noopener noreferrer">' + (freehire ? "Open via Freehire ↗" : "Open listing ↗") + '</a>'
       : "";
     return '<article class="job-card" id="job-' + job.id + '">' +
-      '<div class="job-card-top"><div class="company-identity"><div class="company-monogram">' + escapeHtml((job.company || "?").trim().charAt(0).toUpperCase()) + '</div><div class="job-title-wrap"><h3 class="job-title">' + escapeHtml(job.title) + '</h3><p class="job-company">' + escapeHtml(job.company) + ' · ' + escapeHtml(source) + '</p></div></div><span class="job-age">' + escapeHtml(postedLabel(job.posted_at)) + '</span></div>' +
+      '<div class="job-card-top"><div class="company-identity"><div class="company-monogram">' + escapeHtml((job.company || "?").trim().charAt(0).toUpperCase()) + '</div><div class="job-title-wrap"><h3 class="job-title">' + escapeHtml(job.title) + '</h3><p class="job-company">' + escapeHtml(job.company) + ' · ' + escapeHtml(source) + '</p></div></div><span class="job-age">' + escapeHtml(postedLabel(job.posted_at, source)) + '</span></div>' +
       '<div class="job-meta">' + meta.map((item, index) => '<span class="meta-pill ' + (index === 0 ? "location" : "") + '">' + escapeHtml(item) + '</span>').join("") + '</div>' +
       (skills.length ? '<div class="job-tags">' + skills.map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("") + '</div>' : "") +
       (preview ? '<p class="job-description">' + escapeHtml(preview) + '</p>' : '<p class="job-description">The source did not provide a readable description. Open the original listing for complete details.</p>') +

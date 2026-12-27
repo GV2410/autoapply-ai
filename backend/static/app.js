@@ -584,6 +584,11 @@ async function copyText(id) {
   }
 }
 
+function prepareExistingApplication(applicationId) {
+  preparationApplicationId = Number(applicationId);
+  showView("preparation");
+}
+
 async function prepareJob(jobId) {
   try {
     const result = await api("/api/applications", {
@@ -672,7 +677,7 @@ function renderPrepSuggestions(suggestions, missingSkills, candidate) {
   const root = $("prepResumeSuggestions");
   const status = $("prepResumeStatus");
   if (!candidate.resume_uploaded) {
-    root.innerHTML = '<div class="prep-placeholder"><strong>No resume uploaded yet.</strong><p>Upload a selectable-text PDF in My profile & CV to identify exact supporting excerpts. You can still prepare a cover letter and answers from your saved profile.</p><button class="secondary-button" onclick="showView(\\'profile\\')">Open profile & CV</button></div>';
+    root.innerHTML = '<div class="prep-placeholder"><strong>No resume uploaded yet.</strong><p>Upload a selectable-text PDF in My profile & CV to identify exact supporting excerpts. You can still prepare a cover letter and answers from your saved profile.</p><button class="secondary-button" onclick="showView(&#39;profile&#39;)">Open profile & CV</button></div>';
     status.textContent = "Resume evidence unavailable.";
     $("prepMissingSkills").innerHTML = "";
     return;
@@ -718,7 +723,7 @@ function renderPreparationReadiness(readiness) {
   $("prepReadinessBar").style.width = (readiness.percentage || 0) + "%";
   $("prepChecklist").innerHTML = items.map(item => {
     const control = item.manual
-      ? '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="markPrepFlag(\\'' + escapeHtml(item.flag) + '\\',this.checked)" aria-label="' + escapeHtml(item.label) + '">'
+      ? '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="markPrepFlag(&#39;' + escapeHtml(item.flag) + '&#39;,this.checked)" aria-label="' + escapeHtml(item.label) + '">'
       : '<span class="prep-auto-state ' + (item.done ? "done" : "") + '">' + (item.done ? "✓" : "–") + '</span>';
     return '<label class="prep-check-item ' + (item.done ? "complete" : "") + '">' + control +
       '<span><strong>' + escapeHtml(item.label) + '</strong><small>' + escapeHtml(item.detail) + '</small></span></label>';

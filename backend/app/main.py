@@ -403,7 +403,8 @@ def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)
 
 @app.get("/api/jobs/sources")
 def list_job_source_status():
-    """Expose configuration state without revealing API keys or secrets."""
+    """Expose provider configuration without returning secrets."""
+    from .job_sources.adzuna_provider import adzuna_enabled
     from .job_sources.freehire_provider import freehire_enabled
     from .job_sources.google_jobs_provider import google_jobs_enabled
     from .job_sources.jobspy_provider import configured_sites
@@ -418,7 +419,18 @@ def list_job_source_status():
     return {
         "company_board_apis": ["Greenhouse", "Lever", "Ashby"],
         "direct_platform_search": ["LinkedIn", "Naukri", "Indeed"],
+        "india_search": {
+            "endpoint": "/api/jobs/discover/india",
+            "sources": {
+                "himalayas": {"enabled": True, "api_key_required": False, "scope": "Remote jobs restricted to or open to India", "attribution_required": True},
+                "adzuna": {"enabled": adzuna_enabled(), "api_key_required": True, "scope": "India listings"},
+                "freehire": {"enabled": freehire_enabled(), "api_key_required": False, "scope": "Personal/non-commercial API use unless a paid plan is configured"},
+                "google_jobs": {"enabled": google_jobs_enabled(), "api_key_required": True, "scope": "Google Jobs via SerpApi"},
+            },
+        },
         "google_jobs": {"enabled": google_jobs_enabled(), "provider": "SerpApi"},
+        "adzuna": {"enabled": adzuna_enabled(), "provider": "Adzuna"},
+        "himalayas": {"enabled": True, "provider": "Himalayas", "scope": "Remote; India-eligible"},
         "freehire": {
             "enabled": freehire_enabled(),
             "mode": "personal_noncommercial" if personal_mode else ("api_plan" if os.getenv("FREEHIRE_API_KEY", "").strip() else "disabled"),
@@ -428,8 +440,14 @@ def list_job_source_status():
             "allowed_sites": jobspy_allowed,
             "authorized_sites": jobspy_authorized,
         },
-        "notice": "LinkedIn, Naukri and Indeed are opened as direct platform searches. Automated access is not enabled without the platforms' written permission.",
+        "notice": "LinkedIn, Naukri and Indeed are opened as direct platform searches. Automated access is not enabled without written platform permission. Himalayas results are remote and require visible source attribution.",
     }
+
+
+@app.get("/api/ai/local-status")
+def local_ai_status():
+    from .ollama_writer import local_writer_status
+    return local_writer_status()
 
 
 @app.post("/api/jobs/discover/company-board")

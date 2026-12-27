@@ -5,7 +5,7 @@ from app.ollama_writer import LocalWriterError, _local_base_url
 
 def test_local_writer_rejects_non_loopback_host(monkeypatch):
     monkeypatch.setenv("OLLAMA_BASE_URL", "https://example.com")
-    with pytest.raises(LocalWriterError, match="loopback"):
+    with pytest.raises(LocalWriterError, match="local Ollama server"):
         _local_base_url()
 
 

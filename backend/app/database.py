@@ -23,6 +23,8 @@ _CANDIDATE_ADDITIVE_COLUMNS = {
     "discipline": "VARCHAR(120) NOT NULL DEFAULT ''",
     "cgpa": "FLOAT NULL",
     "cgpa_scale": "FLOAT NULL",
+    "voice_preference": "VARCHAR(24) NOT NULL DEFAULT 'natural'",
+    "voice_sample": "TEXT NOT NULL DEFAULT ''",
 }
 
 _JOB_ADDITIVE_COLUMNS = {
@@ -40,6 +42,12 @@ _JOB_ADDITIVE_COLUMNS = {
     "graduation_years": "JSON NOT NULL DEFAULT '[]'",
     "min_cgpa": "FLOAT NULL",
     "cgpa_scale": "FLOAT NULL",
+    "salary_min": "FLOAT NULL",
+    "salary_max": "FLOAT NULL",
+    "salary_currency": "VARCHAR(10) NOT NULL DEFAULT ''",
+    "salary_period": "VARCHAR(20) NOT NULL DEFAULT ''",
+    "last_seen_at": "DATETIME NULL",
+    "source_checked_at": "DATETIME NULL",
 }
 
 def init_db():

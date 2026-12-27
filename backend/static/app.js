@@ -31,7 +31,26 @@ function buildPlatformSearchLinks(){
 async function discoverCompanyBoard(){
   const root=document.getElementById('companyBoardMsg');
   const career_url=val('companyBoardUrl');
-  if(!career_url){root.textContent='Paste a company careers URL first.';return}
+  if(!career_url){root.textContent='Paste one actual company careers-board URL first.';return}
+  if((career_url.match(/https?:\/\//gi)||[]).length!==1||/\s/.test(career_url)){
+    root.textContent='Enter exactly ONE URL. Do not paste all three example URL formats into this field.';
+    return;
+  }
+  let parsed;
+  try{parsed=new URL(career_url)}catch(e){
+    root.textContent='That URL is not valid. Copy the company-board URL from the employer careers page.';
+    return;
+  }
+  const supportedHosts=['boards.greenhouse.io','job-boards.greenhouse.io','jobs.lever.co','jobs.eu.lever.co','jobs.ashbyhq.com'];
+  if(parsed.protocol!=='https:'||!supportedHosts.includes(parsed.hostname.toLowerCase())){
+    root.textContent='Supported hosts: Greenhouse, Lever and Ashby. Paste the public board URL, not the company homepage.';
+    return;
+  }
+  const slug=parsed.pathname.split('/').filter(Boolean)[0]?.toLowerCase();
+  if(['company','your-company','company-name','board-token','token'].includes(slug)){
+    root.textContent='“company” is only a placeholder. Replace it with a real employer board name. Try the demo URL shown above: https://jobs.ashbyhq.com/ramp';
+    return;
+  }
   root.textContent='Checking the public company board...';
   try{
     const d=await api('/api/jobs/discover/company-board',{
@@ -44,6 +63,7 @@ async function discoverCompanyBoard(){
     loadJobs();
   }catch(e){root.textContent=e.message}
 }
+
 async function loadSourceStatus(){
   const root=document.getElementById('sourceStatus');
   if(!root)return;

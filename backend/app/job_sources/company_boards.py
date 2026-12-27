@@ -21,28 +21,56 @@ class CompanyBoardError(ValueError):
 
 
 def _board_from_url(career_url: str) -> tuple[str, str]:
-    parsed = urlparse(career_url.strip())
+    raw_url = career_url.strip()
+    if not raw_url:
+        raise CompanyBoardError("Paste one company's public careers-board URL.")
+
+    # A common mistake is pasting all three illustrative URL patterns into one box.
+    if len(re.findall(r"https?://", raw_url, flags=re.IGNORECASE)) != 1 or re.search(r"\s", raw_url):
+        raise CompanyBoardError(
+            "Enter exactly one company-board URL, not all three examples. "
+            "Copy a real employer's careers URL into this field."
+        )
+
+    parsed = urlparse(raw_url)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise CompanyBoardError("Enter an HTTPS URL from a supported public company careers board.")
 
     host = parsed.hostname.lower()
     parts = [part for part in parsed.path.split("/") if part]
-    if not parts:
-        raise CompanyBoardError("The careers URL must include the company's public board name.")
 
     if host in {"boards.greenhouse.io", "job-boards.greenhouse.io"}:
         provider = "Greenhouse"
+        if parts[:2] == ["embed", "job_board"]:
+            from urllib.parse import parse_qs
+            board = (parse_qs(parsed.query).get("for") or [""])[0].strip()
+        else:
+            board = parts[0] if parts else ""
     elif host in {"jobs.lever.co", "jobs.eu.lever.co"}:
         provider = "Lever"
+        board = parts[0] if parts else ""
     elif host == "jobs.ashbyhq.com":
         provider = "Ashby"
+        board = parts[0] if parts else ""
     else:
         raise CompanyBoardError(
             "Unsupported careers host. Currently supported: boards.greenhouse.io, "
-            "jobs.lever.co, jobs.eu.lever.co, and jobs.ashbyhq.com."
+            "job-boards.greenhouse.io, jobs.lever.co, jobs.eu.lever.co, and jobs.ashbyhq.com."
         )
 
-    return provider, parts[0]
+    if not board:
+        raise CompanyBoardError("The careers URL must include the company's public board name.")
+    if board.casefold() in {"company", "your-company", "company-name", "board-token", "token"}:
+        raise CompanyBoardError(
+            "This is an example placeholder, not a real company board. "
+            "Replace it with the employer's actual careers URL."
+        )
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", board):
+        raise CompanyBoardError(
+            "Could not identify one valid company board name. Paste a single URL copied from the employer's careers page."
+        )
+
+    return provider, board
 
 
 def _fetch_json(url: str) -> Any:

@@ -3,6 +3,7 @@ const val=id=>document.getElementById(id).value.trim();
 const optionalNumber=id=>val(id)===''?null:Number(val(id));
 const commaList=id=>val(id).split(',').map(item=>item.trim()).filter(Boolean);
 const slugify=value=>String(value||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+let indiaSearchOffset=0;
 async function saveProfile(){try{await api('/api/candidate',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({full_name:val('name'),email:val('email'),location:val('location'),target_roles:val('roles'),skills:val('skills'),education:val('education'),graduation_year:val('graduation_year'),phone:val('phone'),linkedin_url:val('linkedin_url'),github_url:val('github_url'),portfolio_url:val('portfolio_url'),degree_level:val('degree_level'),discipline:val('discipline'),cgpa:optionalNumber('cgpa'),cgpa_scale:optionalNumber('cgpa_scale')})});alert('Eligibility Passport saved')}catch(e){alert(e.message)}}
 async function loadProfile(){try{const p=await api('/api/candidate');if(!p)return;const fields={name:'full_name',email:'email',location:'location',roles:'target_roles',skills:'skills',education:'education',graduation_year:'graduation_year',phone:'phone',linkedin_url:'linkedin_url',github_url:'github_url',portfolio_url:'portfolio_url',degree_level:'degree_level',discipline:'discipline',cgpa:'cgpa',cgpa_scale:'cgpa_scale'};for(const [id,key] of Object.entries(fields)){const el=document.getElementById(id);if(el)el.value=p[key]??''}}catch(e){console.warn('Could not load candidate profile',e.message)}}
 async function uploadResume(){const f=document.getElementById('resume').files[0];if(!f)return alert('Choose a PDF');const fd=new FormData();fd.append('file',f);try{const d=await api('/api/resume',{method:'POST',body:fd});document.getElementById('resumeMsg').textContent='Extracted '+d.characters_extracted+' characters. '+d.preview.slice(0,150)+'...'}catch(e){alert(e.message)}}
@@ -16,18 +17,90 @@ function buildPlatformSearchLinks(){
   const location=val('platformLocation')||'India';
   const root=document.getElementById('platformSearchLinks');
   if(!query){root.textContent='Enter a job title or keywords first.';return}
+  const city=location.split(',')[0].trim()||'India';
   const linkedin='https://www.linkedin.com/jobs/search/?'+new URLSearchParams({keywords:query,location});
   const indeed='https://in.indeed.com/jobs?'+new URLSearchParams({q:query,l:location});
-  const naukri='https://www.naukri.com/'+(slugify(query)||'jobs')+'-jobs-in-'+(slugify(location)||'india');
+  const naukri='https://www.naukri.com/'+(slugify(query)||'jobs')+'-jobs-in-'+(slugify(city)||'india');
+  const scoped=(domain)=>'https://www.google.com/search?'+new URLSearchParams({q:'site:'+domain+' '+query+' '+location});
   const links=[
     ['LinkedIn Jobs',linkedin],
     ['Naukri Jobs',naukri],
-    ['Indeed India',indeed]
+    ['Indeed India',indeed],
+    ['Foundit search',scoped('foundit.in')],
+    ['Internshala search',scoped('internshala.com')],
+    ['Instahyre search',scoped('instahyre.com')],
+    ['Cutshort search',scoped('cutshort.io')],
+    ['Wellfound search',scoped('wellfound.com')],
+    ['Freshersworld search',scoped('freshersworld.com')],
+    ['Apna search',scoped('apna.co')]
   ];
   root.innerHTML=links.map(([name,url])=>
     '<a class="platform-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+' ↗</a>'
   ).join('');
 }
+
+async function searchIndiaJobs(offset=0){
+  const root=document.getElementById('indiaSearchMsg');
+  const limit=50;
+  const safeOffset=Math.max(0,Number(offset)||0);
+  const payload={
+    query:val('indiaSearchQuery'),
+    country_code:'IN',
+    city:val('indiaSearchCity'),
+    category:val('indiaSearchCategory'),
+    seniority:'intern,junior',
+    employment_type:val('indiaSearchEmployment'),
+    work_mode:val('indiaSearchWorkMode'),
+    posted_within_days:Number(val('indiaSearchPosted')||30),
+    open_within_days:Number(val('indiaSearchPosted')||30),
+    experience_years_max:Number(val('indiaSearchExperience')||1),
+    include_unspecified_seniority:true,
+    include_unspecified_experience:true,
+    source_type:'',
+    limit,
+    offset:safeOffset
+  };
+  if(payload.query.length<2){root.textContent='Enter at least two characters for the job role or skill.';return}
+  root.textContent='Searching India job listings...';
+  try{
+    const d=await api('/api/jobs/discover/freehire',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    indiaSearchOffset=safeOffset;
+    const total=Number.isInteger(d.meta?.total)?d.meta.total:null;
+    const totalText=total===null?'':' Total matching the filters: '+total+'.';
+    const ignored=d.meta?.ignored_params?.length
+      ?' Some filters were not recognised by the provider: '+d.meta.ignored_params.map(item=>item.param||item).join(', ')+'.'
+      :'';
+    root.textContent='India search complete: '+d.found+' returned, '+d.added+' new jobs saved, '+d.skipped+
+      ' duplicates skipped.'+totalText+ignored;
+    const prev=document.getElementById('indiaPrev');
+    const nextButton=document.getElementById('indiaNext');
+    if(prev)prev.disabled=safeOffset===0;
+    if(nextButton)nextButton.disabled=d.page?.has_more===false || d.found===0;
+    loadJobs();
+  }catch(e){root.textContent=e.message}
+}
+
+async function searchGoogleJobs(){
+  const root=document.getElementById('googleJobsMsg');
+  const query=val('googleJobsQuery');
+  if(query.length<2){root.textContent='Enter a role or skill to search.';return}
+  root.textContent='Searching India Google Jobs results...';
+  try{
+    const d=await api('/api/jobs/discover/google',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({query,location:val('googleJobsLocation')||'India',limit:20})
+    });
+    root.textContent='Google Jobs returned '+d.found+' listings; saved '+d.added+' new jobs and skipped '+d.skipped+
+      ' duplicates. Open each source link to verify details and apply.';
+    loadJobs();
+  }catch(e){root.textContent=e.message}
+}
+
 async function discoverCompanyBoard(){
   const root=document.getElementById('companyBoardMsg');
   const career_url=val('companyBoardUrl');
@@ -75,7 +148,8 @@ async function loadSourceStatus(){
     const jobspy=s.jobspy.installed
       ?'JobSpy installed; configured: '+(s.jobspy.allowed_sites.join(', ')||'none')
       :'JobSpy not installed (optional)';
-    root.textContent='Source status: '+freehire+'. '+jobspy+'. Greenhouse, Lever and Ashby public-board import is ready.';
+    const google=s.google_jobs?.enabled?'Google Jobs / SerpApi enabled':'Google Jobs optional — add SERPAPI_API_KEY to backend/.env';
+    root.textContent='Source status: '+freehire+'. '+google+'. '+jobspy+'. Greenhouse, Lever and Ashby public-board import is ready.';
   }catch(e){root.textContent='Could not read source status: '+e.message}
 }
 
@@ -83,19 +157,32 @@ async function loadJobs(){
   try{
     const p=new URLSearchParams({q:val('q'),location:val('locFilter')});
     const jobs=await api('/api/jobs?'+p);
-    document.getElementById('jobs').innerHTML=jobs.map(j=>
-      '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
-      '<span class="tag">'+esc(j.location)+' · '+esc(j.source)+'</span>'+
-      '<p>'+esc((j.description||'').slice(0,230))+'</p>'+
-      '<button onclick="checkEligibility('+j.id+')">Check eligibility</button>'+
-      '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
-      '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
-      '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
-      (j.url?' <a target="_blank" rel="noopener" href="'+esc(j.url)+'">Open listing ↗</a>':'')+
-      '<div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>'
-    ).join('')||'<p class="muted">No jobs yet. Add a listing or import a CSV.</p>';
+    document.getElementById('jobs').innerHTML=jobs.map(j=>{
+      const meta=[j.location,j.source,j.posted_at,j.work_mode,j.employment_type].filter(Boolean).join(' · ');
+      const skillList=Array.isArray(j.skills)?j.skills.slice(0,12).join(', '):'';
+      const jobUrl=safeHttpUrl(j.url);
+      const sourceUrl=safeHttpUrl(j.source_url);
+      const isFreehire=String(j.source||'').startsWith('Freehire');
+      const primaryLinkLabel=isFreehire?'Open via Freehire ↗':'Open application link ↗';
+      const originalLink=sourceUrl&&sourceUrl!==jobUrl
+        ?' <a target="_blank" rel="noopener noreferrer" href="'+esc(sourceUrl)+'">Source page ↗</a>'
+        :'';
+      return '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
+        '<div class="job-meta">'+esc(meta)+'</div>'+
+        (skillList?'<p class="job-skills"><strong>Skills:</strong> '+esc(skillList)+'</p>':'')+
+        '<p>'+esc((j.description||'').slice(0,280))+'</p>'+
+        '<div class="job-actions">'+
+        '<button onclick="checkEligibility('+j.id+')">Check eligibility</button>'+
+        '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
+        '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
+        '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
+        (jobUrl?' <a target="_blank" rel="noopener noreferrer" href="'+esc(jobUrl)+'">'+primaryLinkLabel+'</a>':'')+
+        originalLink+
+        '</div><div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>';
+    }).join('')||'<p class="muted">No jobs yet. Run an India search, add a listing or import a CSV.</p>';
   }catch(e){alert(e.message)}
 }
+
 async function checkEligibility(id){
   const root=document.getElementById('eligibility-'+id);
   if(!root)return;
@@ -119,7 +206,13 @@ async function match(id){try{const d=await api('/api/jobs/'+id+'/match');const r
 async function draft(id){try{const d=await api('/api/jobs/'+id+'/cover-letter',{method:'POST'});const w=window.open('','_blank');w.document.write('<pre style="white-space:pre-wrap;font:15px Arial;padding:25px">'+esc(d.draft)+'</pre>')}catch(e){alert(e.message)}}
 async function track(id){try{await api('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_id:id,status:'Saved'})});loadApplications()}catch(e){alert(e.message)}}
 async function loadApplications(){try{const items=await api('/api/applications');document.getElementById('apps').innerHTML=items.map(a=>`<div class="job"><strong>${esc(a.job_title)} · ${esc(a.company)}</strong><p>Status: ${esc(a.status)}</p></div>`).join('')||'<p class="muted">No tracked applications yet.</p>'}catch(e){alert(e.message)}}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}\nfunction safeHttpUrl(value){
+  const raw=String(value??'').trim();
+  try{
+    const parsed=new URL(raw);
+    return parsed.protocol==='http:'||parsed.protocol==='https:'?parsed.href:'';
+  }catch(e){return ''}
+}
 loadProfile();loadJobs();loadApplications();
 
 

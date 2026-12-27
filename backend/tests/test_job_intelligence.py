@@ -42,3 +42,42 @@ def test_analyser_extracts_minimum_cgpa_without_explicit_scale():
     result = analyse_job_description("Candidates should have at least 7.5 CGPA.")
     assert result["min_cgpa"] == 7.5
     assert result["cgpa_scale"] is None
+
+
+def test_analyser_detects_modern_data_engineering_and_cloud_stack():
+    description = """
+    Associate Analytics Engineer.
+    Technical skills: dbt, Snowflake, Apache Spark, Kafka, Kubernetes, Terraform,
+    Looker, BigQuery, Databricks, LangChain, FastAPI, Python and SQL.
+    Candidates should be comfortable building data pipelines.
+    """
+    result = analyse_job_description(description)
+    skills = set(result["skills"])
+
+    assert {"dbt", "Snowflake", "Apache Spark", "Apache Kafka", "Kubernetes", "Terraform",
+            "Looker", "BigQuery", "Databricks", "LangChain", "FastAPI", "Python", "SQL"} <= skills
+    assert result["unparsed_requirements"] == []
+    assert "curated local skill dictionary" in result["coverage_notice"]
+
+
+def test_analyser_surfaces_unknown_skill_names_instead_of_silently_ignoring_them():
+    result = analyse_job_description(
+        "Technical skills: Python, SQL, Snowflake, Dataiku and Apache Spark."
+    )
+    assert "Python" in result["skills"]
+    assert "Snowflake" in result["skills"]
+    assert "Dataiku" in result["unparsed_requirements"]
+
+
+def test_analyser_parses_minimum_cgpa_on_a_ten_scale():
+    result = analyse_job_description(
+        "Candidates should have minimum 7.5 CGPA on a 10 scale."
+    )
+    assert result["min_cgpa"] == 7.5
+    assert result["cgpa_scale"] == 10.0
+
+
+def test_analyser_parses_indian_plus_cgpa_shorthand_without_assuming_scale():
+    result = analyse_job_description("Applicants must have 7.5+ CGPA.")
+    assert result["min_cgpa"] == 7.5
+    assert result["cgpa_scale"] is None

@@ -111,6 +111,7 @@ def test_city_search_uses_city_geo_filter_and_fresher_filters(monkeypatch):
         employment_type="full_time,internship",
         work_mode="hybrid",
         posted_within_days=30,
+        open_within_days=30,
         experience_years_max=1,
         limit=50,
     )
@@ -124,6 +125,7 @@ def test_city_search_uses_city_geo_filter_and_fresher_filters(monkeypatch):
     assert params["experience_include_unspecified"] == ["true"]
     assert params["employment_type"] == ["full_time,internship"]
     assert params["posted_within_days"] == ["30"]
+    assert params["open_within_days"] == ["30"]
     assert params["work_mode"] == ["hybrid"]
     assert jobs[0]["title"] == "Graduate Analyst"
     assert meta["total"] == 1
@@ -152,6 +154,7 @@ def test_india_wide_search_uses_india_country_filter(monkeypatch):
     {"query": "data analyst", "offset": 10000},
     {"query": "data analyst", "work_mode": "remote-ish"},
     {"query": "data analyst", "posted_within_days": 500},
+    {"query": "data analyst", "open_within_days": 500},
 ])
 def test_freehire_rejects_invalid_search_arguments(monkeypatch, kwargs):
     monkeypatch.setenv("FREEHIRE_PERSONAL_MODE", "true")

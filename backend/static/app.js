@@ -573,6 +573,24 @@ async function makeCoverLetter(jobId) {
   }
 }
 
+function downloadText(elementId, filename) {
+  const content = $(elementId)?.value || "";
+  if (!content.trim()) {
+    toast("There is no draft content to download.", "error");
+    return;
+  }
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = (filename || "application-draft") + ".txt";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+  toast("Draft downloaded as a text file.");
+}
+
 async function copyText(id) {
   const value = $(id)?.value || "";
   try {
@@ -715,6 +733,7 @@ function renderPrepAnswers(answers) {
     const id = escapeHtml(item.id);
     return '<article class="prep-answer-item"><label for="prep-answer-' + id + '">' + escapeHtml(item.question) + '</label>' +
       '<textarea id="prep-answer-' + id + '" data-answer-id="' + id + '" rows="5">' + escapeHtml(item.answer) + '</textarea>' +
+      '<button class="answer-copy-button" onclick="copyText(&#39;prep-answer-' + id + '&#39;)">Copy answer</button>' +
       (item.evidence?.length ? '<p class="prep-answer-evidence">Based on: ' + item.evidence.map(escapeHtml).join(" · ") + '</p>' : '') +
       '</article>';
   }).join("");

@@ -45,9 +45,10 @@ How AutoApply integrates it:
 
 ## India-first discovery layer (MVP 0.7)
 
-- Freehire search now supports India country filtering, a single-city filter, role categories, intern/junior seniority, full-time/internship employment, remote/hybrid/onsite, posting-date and experience filters, pagination and source attribution.
+- Freehire search now supports India country filtering, a single-city filter, role categories, intern/junior seniority, full-time/internship employment, remote/hybrid/onsite, source-posted and first-seen freshness filters, experience filters, pagination and source attribution.
 - Freehire's geography facets are a single OR group. The app sends either `countries=IN` (All India) or `cities=<city>` (one city), not both, to avoid broadening a city query back to all India.
-- The local prototype defaults to a fresher-oriented search. Missing seniority/experience labels can be included; they are not treated as proof that no experience is required.
+- The local prototype defaults to a fresher-oriented search. Missing seniority/experience labels can be included; they are not treated as proof that no experience is required. It applies both `posted_within_days` (source-stated date) and `open_within_days` (first seen in Freehire) to reduce old/reposted listings.
+- The free public search API may return a Freehire redirect (`apply_url`) instead of the employer's original application URL. Original employer URLs are exposed by the paid API-plan `/data/jobs` endpoints; the dashboard labels free-feed links as "Open via Freehire" rather than implying it has a direct employer URL.
 - SerpApi Google Jobs is an optional provider configured by `SERPAPI_API_KEY`. Its free tier advertises 250 searches per month. Results carry the Google share link and a first available apply option when the response provides one.
 - Direct links to LinkedIn, Naukri and Indeed remain user-initiated browser searches. Other India boards are exposed as domain-scoped search links; AutoApply does not scrape them.
 

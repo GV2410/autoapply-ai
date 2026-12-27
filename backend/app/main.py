@@ -17,6 +17,14 @@ from .matching import score_job
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="AutoApply AI", version="0.2.0")
 
+class FreehireDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    country_code: str = Field(default="IN", min_length=2, max_length=2)
+    category: str = Field(default="", max_length=50)
+    seniority: str = Field(default="", max_length=50)
+    employment_type: str = Field(default="", max_length=50)
+    limit: int = Field(default=20, ge=1, le=50)
+
 class JobDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     location: str = Field(default="India", max_length=120)

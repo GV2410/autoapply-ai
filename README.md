@@ -16,12 +16,23 @@ The extension does not submit applications automatically, bypass logins/CAPTCHAs
 ```powershell
 cd backend
 py -m venv .venv
+
+# PowerShell: allow activation for this window only, then activate:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+
+python -m pip install -r requirements.txt
 copy .env.example .env
-uvicorn app.main:app --reload --env-file .env
+python -m uvicorn app.main:app --reload --env-file .env
 ```
 Open http://127.0.0.1:8000 and API docs at http://127.0.0.1:8000/docs.
+
+If PowerShell blocks Activate.ps1, the execution-policy change above is temporary for the current window. You can skip activation entirely and call the environment's interpreter directly:
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
+
+Always install dependencies and start Uvicorn with the same virtual-environment interpreter.
 
 Optional JobSpy discovery integration (install only when needed):
 ```powershell
@@ -126,6 +137,24 @@ To enable the optional local writer:
 
 The Qwen3 model is approximately 1.4 GB. It may be slow on older or lower-powered laptops, so it is optional. The fact-based Story Bank drafts work without Ollama. Read [docs/HUMAN_VOICE_AND_STORY_BANK.md](docs/HUMAN_VOICE_AND_STORY_BANK.md) for the research rationale, safeguards and limitations.
 
+## Product-wide UX and workflow quality pass v0.13
+
+The current quality pass fixes product logic and UI consistency across Discover, Pipeline, Preparation, Profile and Sources:
+- Exact dashboard counters come from /api/dashboard/summary rather than the 500-record jobs list.
+- Pipeline totals are calculated from all tracked entries even when the visible list is filtered.
+- Duplicate JavaScript function declarations have been removed.
+- Role-family filters now reach the provider that supports the category filter.
+- Source availability is shown dynamically instead of claiming Freehire is always active.
+- Pipeline notes persist; moving an application to Applied requires confirmation.
+- Profile role and city preferences seed Discover search unless the user has edited the search.
+- Resume export and “Mark reviewed” save the current editor before continuing.
+- Loading, empty and provider-error states have clearer feedback and recovery actions.
+- Operational typography and controls are larger, navigation is labelled on mobile, system fonts work offline, and focus/reduced-motion states are clearer.
+
+The severity-ranked findings, implementation notes and manual QA matrix are in [docs/PRODUCT_WIDE_UX_AUDIT_V0_13.md](docs/PRODUCT_WIDE_UX_AUDIT_V0_13.md).
+
+CI now includes a Chromium workflow test that navigates the views, reviews and prepares a seeded opportunity, saves a pipeline note, confirms an application status update, checks dashboard metrics and checks horizontal overflow at six viewport widths. Desktop and mobile screenshots are uploaded as a GitHub Actions artifact.
+
 ## Resume Tailoring & Export v0.12
 
 The Preparation Studio can now create a separate resume version for each saved application:
@@ -203,4 +232,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.12 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.13 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

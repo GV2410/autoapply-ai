@@ -661,3 +661,6 @@ select,input,textarea{font-size:14px}
 .prep-extension-note>span{display:block;border-top:1px solid #e9e9f5;padding-top:8px;color:#8b94a7;font-size:9px;line-height:1.5}
 @media(max-width:880px){.nav-link>span:not(.nav-icon){font-size:9px;line-height:1.1;white-space:normal;max-width:100%}}
 @media(max-width:390px){.nav-link>span:not(.nav-icon){font-size:8px}.nav-icon{font-size:17px}}
+
+.answer-copy-button{border:0;background:transparent;color:#675fda;font-size:10px;font-weight:750;padding:7px 0 0;cursor:pointer}
+.answer-copy-button:hover{text-decoration:underline}

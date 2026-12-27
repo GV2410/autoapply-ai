@@ -896,6 +896,17 @@ function renderResumeVersionSections(sections) {
   }).join("");
 }
 
+async function refreshPreparationReadiness() {
+  if (!preparationApplicationId) return;
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation");
+    preparationData = data;
+    renderPreparationReadiness(data.readiness || {});
+  } catch (error) {
+    setFeedback("resumeVersionFeedback", error.message, "error");
+  }
+}
+
 async function generateResumeVersion() {
   if (!preparationApplicationId) return;
   const button = $("generateResumeVersionButton");
@@ -909,6 +920,7 @@ async function generateResumeVersion() {
     });
     currentResumeVersionData = data;
     await loadResumeVersions(data.id);
+    await refreshPreparationReadiness();
     setFeedback("resumeVersionFeedback", data.notice || "New tailored version created.", "success");
     toast("Resume version " + data.version_number + " created. Your original CV is unchanged.");
   } catch (error) {
@@ -949,6 +961,7 @@ async function saveResumeVersion() {
     currentResumeVersionData = updated;
     renderResumeVersionSections(updated.sections || []);
     renderResumeTailoringNotes(updated.tailoring_notes || {});
+    await refreshPreparationReadiness();
     setFeedback("resumeVersionFeedback", "Resume edits saved to this application only. The source CV remains unchanged.", "success");
     toast("Tailored resume saved.");
   } catch (error) {

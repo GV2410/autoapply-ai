@@ -130,11 +130,24 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
             + [str(value) for value in selected_story.get("matched_skills", [])]
         )
         story_skill_phrase = ", ".join(story_skills[:5]) or aligned_phrase
-        story_context = f"{story_title}: {situation} I {actions[0].lower() + actions[1:] if actions else ''}".strip()
+        action_sentence = actions.strip()
+        if action_sentence and not action_sentence.lower().startswith(("i ", "we ")):
+            action_sentence = "I " + action_sentence[0].lower() + action_sentence[1:]
+        if action_sentence and action_sentence[-1] not in ".!?":
+            action_sentence += "."
+        story_context = f"{story_title}: {situation} {action_sentence}".strip()
         if outcome:
-            story_context += f" The result was {outcome[0].lower() + outcome[1:] if outcome else ''}"
+            outcome_sentence = outcome.strip()
+            story_context += " " + (
+                outcome_sentence if outcome_sentence.lower().startswith(("the result", "this", "we ", "i "))
+                else "The result was " + outcome_sentence[0].lower() + outcome_sentence[1:]
+            )
         if learning:
-            story_context += f" It taught me {learning[0].lower() + learning[1:]}"
+            learning_sentence = learning.strip()
+            story_context += " " + (
+                learning_sentence if learning_sentence.lower().startswith(("i learned", "this taught", "i developed"))
+                else "It taught me " + learning_sentence[0].lower() + learning_sentence[1:]
+            )
         story_context = story_context.rstrip(". ") + "."
         about_answer = (
             f"I'm completing {education_phrase}. One experience that shaped how I work was {story_title.lower()}. "
@@ -143,12 +156,12 @@ def build_application_materials(candidate: Any, job: Any, stories: list[Any] | N
         )
         why_answer = (
             f"What interests me about the {job.title} role at {job.company} is the chance to work on problems "
-            f"where {aligned_phrase} matter. In {story_title.lower()}, I {actions[0].lower() + actions[1:] if actions else situation}. "
+            f"where {aligned_phrase} matter. In {story_title.lower()}, {action_sentence or situation}. "
             f"{('The result was ' + outcome[0].lower() + outcome[1:] + '. ') if outcome else ''}"
             f"That is the kind of practical work I would like to build on in this role."
         )
         skill_answer = (
-            f"A relevant example is {story_title.lower()}. {situation} I {actions[0].lower() + actions[1:] if actions else ''}. "
+            f"A relevant example is {story_title.lower()}. {situation} {action_sentence}. "
             f"{('The result was ' + outcome[0].lower() + outcome[1:] + '. ') if outcome else ''}"
             f"The skills I used included {story_skill_phrase}. "
             f"I would bring that same approach to the {job.title} role."

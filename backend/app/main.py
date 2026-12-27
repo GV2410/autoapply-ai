@@ -439,6 +439,11 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             "employment_type": job.employment_type,
             "seniority": job.seniority,
             "skills": job.skills or [],
+            "eligible_degree_levels": job.eligible_degree_levels or [],
+            "eligible_disciplines": job.eligible_disciplines or [],
+            "graduation_years": job.graduation_years or [],
+            "min_cgpa": job.min_cgpa,
+            "cgpa_scale": job.cgpa_scale,
             "created_at": job.created_at.isoformat() if job.created_at else "",
         }
         for job in items

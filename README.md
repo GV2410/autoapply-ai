@@ -31,6 +31,15 @@ pip install -r requirements-jobspy.txt
 ```
 The JobSpy adapter is disabled by default. It does not configure proxies or bypass logins, CAPTCHAs or access controls.
 
+Optional Freehire catalogue search (local personal/non-commercial use only unless you have an API plan for product use):
+```powershell
+# In backend/.env, set:
+FREEHIRE_PERSONAL_MODE=true
+# For a product offered to other users, use a valid Freehire API-plan key instead:
+# FREEHIRE_API_KEY=your_api_plan_key
+```
+The Freehire provider is disabled by default. Its API terms require an API plan/key when you display or store postings in a product offered to others.
+
 For demo records:
 ```powershell
 python seed.py

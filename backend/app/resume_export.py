@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import re
 from html import escape
+from pathlib import Path
 from typing import Any
 
 from docx import Document
@@ -14,7 +15,19 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, HRFlowable, KeepTogether
+
+try:
+    _FONT_DIR = Path(__import__("reportlab").__file__).resolve().parent / "fonts"
+    pdfmetrics.registerFont(TTFont("AutoApplyVera", str(_FONT_DIR / "Vera.ttf")))
+    pdfmetrics.registerFont(TTFont("AutoApplyVera-Bold", str(_FONT_DIR / "VeraBd.ttf")))
+    PDF_FONT = "AutoApplyVera"
+    PDF_FONT_BOLD = "AutoApplyVera-Bold"
+except Exception:
+    PDF_FONT = "Helvetica"
+    PDF_FONT_BOLD = "Helvetica-Bold"
 
 
 def _header_lines(header: dict[str, Any]) -> tuple[str, str]:
@@ -128,22 +141,22 @@ def build_resume_pdf(version: Any) -> bytes:
     )
     base = getSampleStyleSheet()
     name_style = ParagraphStyle(
-        "ResumeName", parent=base["Title"], fontName="Helvetica-Bold",
+        "ResumeName", parent=base["Title"], fontName=PDF_FONT_BOLD,
         fontSize=18, leading=21, alignment=TA_CENTER,
         textColor=colors.HexColor("#1b2b44"), spaceAfter=3,
     )
     contact_style = ParagraphStyle(
-        "ResumeContact", parent=base["Normal"], fontName="Helvetica",
+        "ResumeContact", parent=base["Normal"], fontName=PDF_FONT,
         fontSize=7.5, leading=10, alignment=TA_CENTER,
         textColor=colors.HexColor("#5e6c82"), spaceAfter=6,
     )
     section_style = ParagraphStyle(
-        "ResumeSection", parent=base["Heading2"], fontName="Helvetica-Bold",
+        "ResumeSection", parent=base["Heading2"], fontName=PDF_FONT_BOLD,
         fontSize=9.5, leading=12, textColor=colors.HexColor("#5b53c4"),
         spaceBefore=7, spaceAfter=3, keepWithNext=True,
     )
     body_style = ParagraphStyle(
-        "ResumeBody", parent=base["BodyText"], fontName="Helvetica",
+        "ResumeBody", parent=base["BodyText"], fontName=PDF_FONT,
         fontSize=8.5, leading=11, textColor=colors.HexColor("#263143"),
         spaceAfter=2.5, alignment=TA_LEFT,
     )
@@ -176,7 +189,7 @@ def build_resume_pdf(version: Any) -> bytes:
 
     def draw_footer(canvas, document):
         canvas.saveState()
-        canvas.setFont("Helvetica", 7)
+        canvas.setFont(PDF_FONT, 7)
         canvas.setFillColor(colors.HexColor("#8a94a6"))
         canvas.drawString(16 * mm, 8 * mm, f"Prepared for {version.role_title} · {version.company}")
         canvas.drawRightString(A4[0] - 16 * mm, 8 * mm, f"Page {document.page}")

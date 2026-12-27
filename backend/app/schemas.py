@@ -285,3 +285,82 @@ class DemoSubmissionIn(BaseModel):
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
             raise ValueError("Enter a valid email address.")
         return normalized
+
+
+class BatchReviewIn(BaseModel):
+    job_ids: list[int] = Field(default_factory=list, max_length=50)
+    max_items: int = Field(default=20, ge=1, le=50)
+    batch_size: int = Field(default=5, ge=1, le=5)
+    only_untracked: bool = True
+    use_ai_relevance: bool = False
+    use_ai_tailoring: bool = False
+    confirm_external_ai_processing: bool = False
+
+    @field_validator("job_ids")
+    @classmethod
+    def unique_batch_job_ids(cls, values):
+        if len(values) != len(set(values)):
+            raise ValueError("A job can appear only once in a batch.")
+        if any(value <= 0 for value in values):
+            raise ValueError("Job IDs must be positive.")
+        return values
+
+    @model_validator(mode="after")
+    def require_external_ai_consent(self):
+        if (self.use_ai_relevance or self.use_ai_tailoring) and not self.confirm_external_ai_processing:
+            raise ValueError(
+                "Confirm external AI processing before sending resume and job text to OpenAI."
+            )
+        return self
+
+
+class BatchCommitIn(BaseModel):
+    run_id: str = Field(min_length=12, max_length=12, pattern=r"^[a-f0-9]{12}$")
+    job_ids: list[int] = Field(min_length=1, max_length=50)
+    create_preparation_drafts: bool = True
+    create_resume_versions: bool = True
+    export_google_docs: bool = False
+
+    @field_validator("job_ids")
+    @classmethod
+    def unique_commit_job_ids(cls, values):
+        if len(values) != len(set(values)):
+            raise ValueError("Select each job only once.")
+        if any(value <= 0 for value in values):
+            raise ValueError("Job IDs must be positive.")
+        return values
+
+    @model_validator(mode="after")
+    def docs_export_requires_resume_version(self):
+        if self.export_google_docs and not self.create_resume_versions:
+            raise ValueError("Google Docs export requires creating or reusing a resume version.")
+        return self
+
+
+class GoogleDocImportIn(BaseModel):
+    document_id_or_url: str = Field(min_length=15, max_length=500)
+    confirm_replace_existing_resume: bool = False
+
+
+class GoogleSheetsSyncIn(BaseModel):
+    job_ids: list[int] = Field(min_length=1, max_length=50)
+    spreadsheet_id_or_url: str = Field(default="", max_length=500)
+    sheet_range: str = Field(default="Sheet1!A:M", min_length=1, max_length=120)
+    run_id: str | None = Field(default=None, min_length=12, max_length=12, pattern=r"^[a-f0-9]{12}$")
+
+    @field_validator("job_ids")
+    @classmethod
+    def unique_sync_job_ids(cls, values):
+        if len(values) != len(set(values)):
+            raise ValueError("Select each job only once for Sheets sync.")
+        if any(value <= 0 for value in values):
+            raise ValueError("Job IDs must be positive.")
+        return values
+
+    @field_validator("sheet_range")
+    @classmethod
+    def safe_sheet_range(cls, value):
+        # Accept a simple sheet/range reference, not URL fragments or query strings.
+        if not re.fullmatch(r"[A-Za-z0-9_ ']{1,60}![A-Z]{1,3}(?::[A-Z]{1,3})?", value):
+            raise ValueError("Use a range such as Sheet1!A:M.")
+        return value

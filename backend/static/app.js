@@ -385,12 +385,20 @@ function renderJobs(jobs) {
     const description = String(job.description || "").trim();
     const preview = description.length > 230 ? description.slice(0, 230).trim() + "…" : description;
     const skills = (Array.isArray(job.skills) ? job.skills : []).slice(0, 6);
+    const salaryKnown = (job.salary_min !== null && job.salary_min !== undefined) || (job.salary_max !== null && job.salary_max !== undefined);
+    const salaryLabel = salaryKnown && job.salary_period
+      ? (job.salary_currency || "") + " " + [job.salary_min, job.salary_max].filter(value => value !== null && value !== undefined).join("–") + " / " + job.salary_period
+      : "";
     const meta = [
       job.location || "Location not specified",
       job.work_mode,
       job.employment_type?.replaceAll("_", " "),
-      job.seniority
+      job.seniority,
+      salaryLabel
     ].filter(Boolean);
+    const checkedText = job.source_checked_at
+      ? "Source checked " + new Date(job.source_checked_at).toLocaleString()
+      : job.last_seen_at ? "Seen " + new Date(job.last_seen_at).toLocaleString() : "";
     const tracked = trackedJobIds.has(job.id);
     const originalLink = sourceUrl && sourceUrl !== jobUrl
       ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>'
@@ -403,6 +411,7 @@ function renderJobs(jobs) {
       '<div class="job-meta">' + meta.map((item, index) => '<span class="meta-pill ' + (index === 0 ? "location" : "") + '">' + escapeHtml(item) + '</span>').join("") + '</div>' +
       (skills.length ? '<div class="job-tags">' + skills.map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("") + '</div>' : "") +
       (preview ? '<p class="job-description">' + escapeHtml(preview) + '</p>' : '<p class="job-description">The source did not provide a readable description. Open the original listing for complete details.</p>') +
+      (checkedText ? '<p class="job-freshness">' + escapeHtml(checkedText) + '</p>' : '') +
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +

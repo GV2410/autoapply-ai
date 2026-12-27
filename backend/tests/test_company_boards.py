@@ -104,3 +104,36 @@ def test_company_board_query_filters_without_calling_board_search_endpoint(monke
 def test_rejects_unsupported_or_incomplete_company_board_urls(url):
     with pytest.raises(CompanyBoardError):
         discover_company_board(url)
+
+
+
+def test_rejects_pasted_multiple_example_urls_before_network_request():
+    with pytest.raises(CompanyBoardError, match="exactly one company-board URL"):
+        discover_company_board(
+            "https://boards.greenhouse.io/company "
+            "https://jobs.lever.co/company https://jobs.ashbyhq.com/company"
+        )
+
+
+@pytest.mark.parametrize("url", [
+    "https://boards.greenhouse.io/company",
+    "https://jobs.lever.co/company",
+    "https://jobs.ashbyhq.com/company",
+])
+def test_rejects_literal_company_placeholder(url):
+    with pytest.raises(CompanyBoardError, match="example placeholder"):
+        discover_company_board(url)
+
+
+def test_accepts_real_ashby_demo_board_token():
+    from app.job_sources.company_boards import _board_from_url
+
+    assert _board_from_url("https://jobs.ashbyhq.com/ramp") == ("Ashby", "ramp")
+
+
+def test_accepts_greenhouse_embed_board_url():
+    from app.job_sources.company_boards import _board_from_url
+
+    assert _board_from_url(
+        "https://boards.greenhouse.io/embed/job_board?for=gitlab"
+    ) == ("Greenhouse", "gitlab")

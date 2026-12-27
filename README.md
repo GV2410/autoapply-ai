@@ -185,4 +185,4 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `extension`: Chrome Manifest V3 extension
 
 ## Status
-MVP 0.10 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.11 development. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

@@ -777,13 +777,20 @@ async function prepareJob(jobId) {
 async function loadPreparationList(selectedId = null) {
   const select = $("prepApplicationSelect");
   if (!select) return;
+  const loading = $("prepLoading");
+  const empty = $("prepEmpty");
+  const workspace = $("prepWorkspace");
+  if (loading) loading.hidden = false;
+  if (empty) empty.hidden = true;
+  if (workspace) workspace.hidden = true;
+  select.disabled = true;
   try {
     const items = await api("/api/applications");
     select.replaceChildren();
     if (!items.length) {
       select.add(new Option("No saved opportunities yet", ""));
-      $("prepWorkspace").hidden = true;
-      $("prepEmpty").hidden = false;
+      if (loading) loading.hidden = true;
+      if (empty) empty.hidden = false;
       return;
     }
     for (const item of items) {
@@ -796,9 +803,12 @@ async function loadPreparationList(selectedId = null) {
     await loadPreparation(select.value);
   } catch (error) {
     select.replaceChildren(new Option("Could not load saved opportunities", ""));
-    $("prepEmpty").hidden = false;
-    $("prepWorkspace").hidden = true;
+    if (loading) loading.hidden = true;
+    if (empty) empty.hidden = false;
+    if (workspace) workspace.hidden = true;
     toast(error.message, "error");
+  } finally {
+    select.disabled = false;
   }
 }
 
@@ -807,9 +817,14 @@ async function loadPreparation(applicationId) {
   preparationApplicationId = Number(applicationId);
   const workspace = $("prepWorkspace");
   const empty = $("prepEmpty");
+  const loading = $("prepLoading");
+  if (loading) loading.hidden = false;
+  empty.hidden = true;
+  workspace.hidden = true;
   try {
     const data = await api("/api/applications/" + preparationApplicationId + "/preparation");
     preparationData = data;
+    if (loading) loading.hidden = true;
     empty.hidden = true;
     workspace.hidden = false;
     $("prepRoleTitle").textContent = data.application.job_title + " · " + data.application.company;
@@ -839,6 +854,7 @@ async function loadPreparation(applicationId) {
     setFeedback("prepSaveFeedback", "");
     await loadResumeVersions();
   } catch (error) {
+    if (loading) loading.hidden = true;
     empty.hidden = false;
     workspace.hidden = true;
     toast(error.message, "error");

@@ -24,7 +24,9 @@ Important API condition from the upstream README: the public catalogue API is ke
 How AutoApply uses it:
 - Use its source-normalisation, deduplication, evidence-first matching, application event ledger and fact-grounded CV tailoring as architectural references.
 - Do not call its public API from the public AutoApply product by default: the stated API plan condition may apply.
-- Revisit a Freehire API adapter only after obtaining the appropriate API permission/plan. Do not import its full Go monolith into this FastAPI MVP.
+- A local personal/non-commercial API adapter is implemented at /api/jobs/discover/freehire and is disabled by default with FREEHIRE_PERSONAL_MODE=false.
+- Set FREEHIRE_PERSONAL_MODE=true only for local personal/non-commercial use. A product offered to other users must use a valid API-plan key and comply with Freehire's data licence.
+- Do not import its full Go monolith into this FastAPI MVP.
 
 ## 3. JobSpy
 
@@ -48,6 +50,6 @@ The three upstream repositories identified above publish MIT licences. If substa
 
 - Manual URL and CSV import remain available without a third-party scraper.
 - JobSpy is an optional, explicit-source integration.
-- Freehire remains an external reference/API option subject to its stated commercial-use condition.
+- Freehire is an opt-in local personal-use source; public product usage remains gated by its API plan/data licence.
 - Career-Ops remains a workflow and design reference for now.
 - No source is silently enabled, and no application is submitted automatically.

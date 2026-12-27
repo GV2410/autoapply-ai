@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from ..text_utils import clean_job_text
 
 BASE_URL = "https://himalayas.app/jobs/api/search"
+INDIA_UTC_OFFSET = 5.5
 USER_AGENT = "AutoApplyAI/0.11 (+https://github.com/GV2410/autoapply-ai)"
 
 
@@ -36,6 +37,20 @@ def _list(value: Any) -> list[str]:
     if value is None:
         return []
     return [str(value).strip()] if str(value).strip() else []
+
+
+def _timezone_allows_india(values: Any) -> bool:
+    if not isinstance(values, list) or not values:
+        return True
+    for value in values:
+        try:
+            if abs(float(value) - INDIA_UTC_OFFSET) < 0.01:
+                return True
+        except (TypeError, ValueError):
+            text_value = str(value).strip().upper().replace("UTC", "").replace(" ", "")
+            if text_value in {"+5:30", "+05:30", "5.5"}:
+                return True
+    return False
 
 
 def normalize_himalayas_job(item: dict[str, Any]) -> dict[str, Any]:
@@ -75,6 +90,7 @@ def normalize_himalayas_job(item: dict[str, Any]) -> dict[str, Any]:
         "source_type": "remote_api",
         "source_url": "https://himalayas.app",
         "external_id": str(item.get("guid") or "").strip(),
+        # Himalayas pubDate is an update timestamp, not an original posting date.
         "posted_at": _timestamp(item.get("pubDate")),
         "application_deadline": _timestamp(item.get("expiryDate")),
         "work_mode": "remote",
@@ -107,6 +123,7 @@ def search_himalayas(
     params = {
         "q": query.strip(),
         "country": country_code.strip().upper(),
+        "timezone": "UTC+05:30" if country_code.strip().upper() == "IN" else "",
         "seniority": seniority,
         "employment_type": employment_types,
         "sort": "recent",
@@ -147,6 +164,8 @@ def search_himalayas(
         restrictions = [part.upper() for part in _list(item.get("locationRestrictions"))]
         if restrictions and "IN" not in restrictions and "INDIA" not in restrictions:
             continue
+        if not _timezone_allows_india(item.get("timezoneRestrictions")):
+            continue
         normalized = normalize_himalayas_job(item)
         if not normalized["title"] or not normalized["url"]:
             continue
@@ -157,4 +176,7 @@ def search_himalayas(
         "remote_only": True,
         "count": payload.get("totalCount", len(jobs)),
         "page": page,
+        # The API docs explicitly say not to stop on a short page; stop only when
+        # a raw API page contains no rows.
+        "page_has_results": bool(rows),
     }

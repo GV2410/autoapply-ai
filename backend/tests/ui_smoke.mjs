@@ -111,11 +111,30 @@ try {
     if (viewport.width === 390) {
       await page.screenshot({ path: artifactDir + "/pipeline-mobile.png", fullPage: true });
     }
-    const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
-    }));
+    const dimensions = await page.evaluate(() => {
+      const overflows = [...document.querySelectorAll("body *")].map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName,
+          id: element.id || "",
+          className: typeof element.className === "string" ? element.className : "",
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+        };
+      }).filter(item =>
+        item.right > window.innerWidth + 1 ||
+        (item.scrollWidth > item.clientWidth + 1 && item.clientWidth > 0)
+      ).slice(0, 30);
+      return {
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        overflows,
+      };
+    });
     assert.ok(
       dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
       "Horizontal overflow at " + viewport.width + "px: " + JSON.stringify(dimensions),

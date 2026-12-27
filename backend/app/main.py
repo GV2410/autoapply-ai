@@ -30,6 +30,7 @@ class FreehireDiscoveryIn(BaseModel):
     employment_type: str = Field(default="full_time,internship", max_length=80)
     work_mode: str = Field(default="", max_length=20)
     posted_within_days: int | None = Field(default=30, ge=1, le=365)
+    open_within_days: int | None = Field(default=30, ge=1, le=365)
     experience_years_max: int | None = Field(default=1, ge=0, le=20)
     include_unspecified_seniority: bool = True
     include_unspecified_experience: bool = True
@@ -206,6 +207,7 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
             employment_type=payload.employment_type,
             work_mode=payload.work_mode,
             posted_within_days=payload.posted_within_days,
+            open_within_days=payload.open_within_days,
             experience_years_max=payload.experience_years_max,
             include_unspecified_seniority=payload.include_unspecified_seniority,
             include_unspecified_experience=payload.include_unspecified_experience,

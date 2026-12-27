@@ -1817,7 +1817,8 @@ function renderAutomationBatchResults(record) {
     const tailored = item.ai_tailoring
       ? '<span class="batch-ai-tag">AI resume draft available</span>'
       : "";
-    const score = Number.isFinite(Number(item.score)) ? Math.round(Number(item.score)) + "/100" : "Not scored";
+    const score = item.score !== null && item.score !== undefined && Number.isFinite(Number(item.score))
+      ? Math.round(Number(item.score)) + "/100" : "N/A · insufficient data";
     const matched = Array.isArray(item.matched_skills) ? item.matched_skills.join(", ") : "";
     const missing = Array.isArray(item.missing_skills) ? item.missing_skills.join(", ") : "";
     return '<article class="batch-result-row">' +

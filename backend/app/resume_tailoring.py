@@ -186,6 +186,12 @@ def build_tailored_resume(candidate: Any, job: Any, resume_decisions: list[dict]
     resume_terms = _unique(required_skills + source_skills)
     sections = _split_resume_sections(source_text)
 
+    prioritised_skills = [
+        str(item.get("requirement") or "").strip()
+        for item in (resume_decisions or [])
+        if item.get("decision") == "prioritise" and item.get("requirement")
+    ]
+    prioritised_skills = [skill for skill in prioritised_skills if _contains_term(source_text, skill)]
     matched_skills = [
         skill for skill in required_skills
         if _contains_term(source_text, skill)
@@ -203,11 +209,15 @@ def build_tailored_resume(candidate: Any, job: Any, resume_decisions: list[dict]
         section["relevance_score"] = len([
             skill for skill in required_skills if _contains_term(section_text, skill)
         ])
+        section["candidate_prioritised_matches"] = [
+            skill for skill in prioritised_skills if _contains_term(section_text, skill)
+        ]
 
     # Keep summary/profile first. Reorder only entire sections; paragraph content and
     # paragraph ordering inside each section are preserved byte-for-byte after PDF text extraction.
     sections.sort(key=lambda section: (
         0 if section["heading"] in {"Professional Summary", "Profile", "Career Objective"} else 1,
+        -len(section.get("candidate_prioritised_matches", [])),
         -int(section.get("relevance_score", 0)),
         SECTION_PRIORITY.get(section["heading"], 50),
     ))
@@ -243,6 +253,7 @@ def build_tailored_resume(candidate: Any, job: Any, resume_decisions: list[dict]
         "sections": sections,
         "tailoring_notes": {
             "matched_job_skills": matched_skills,
+            "candidate_prioritised_skills": prioritised_skills,
             "skills_not_found_in_resume_text": not_evidenced,
             "section_order": [section["heading"] for section in sections],
             "evidence": evidence,

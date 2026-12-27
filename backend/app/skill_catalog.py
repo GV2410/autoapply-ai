@@ -119,6 +119,17 @@ SKILL_ENTRIES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 )
 
 SKILL_LABELS = [label for _, label, _ in SKILL_ENTRIES]
+SKILL_LABEL_BY_KEY = {canonical: label for canonical, label, _ in SKILL_ENTRIES}
+
+
+def display_skill_labels(skill_keys: Iterable[str]) -> list[str]:
+    """Map stable matching keys to candidate-friendly canonical display labels."""
+    return sorted(
+        {SKILL_LABEL_BY_KEY.get(key, str(key)) for key in skill_keys},
+        key=str.casefold,
+    )
+
+
 SKILL_ALIASES = {
     canonical: (label, *aliases)
     for canonical, label, aliases in SKILL_ENTRIES

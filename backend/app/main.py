@@ -1,21 +1,23 @@
 from pathlib import Path
 import os
+from ipaddress import ip_address
+from uuid import uuid4
 import csv
 import io
 import fitz
-from fastapi import FastAPI, Depends, UploadFile, File, HTTPException
+from fastapi import FastAPI, Depends, UploadFile, File, HTTPException, Request
 from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, Job, Application
-from .schemas import CandidateIn, JobIn, ApplicationIn
+from .models import Candidate, Job, Application, DemoSubmission
+from .schemas import CandidateIn, JobIn, ApplicationIn, DemoSubmissionIn
 from .matching import score_job
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.3.0")
+app = FastAPI(title="AutoApply AI", version="0.4.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -45,7 +47,7 @@ def test_application_form():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.2.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.4.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -292,3 +294,67 @@ def cover_letter(job_id: int, db: Session = Depends(get_db)):
         f"Thank you for your time and consideration.\n\nSincerely,\n{name}"
     )
     return {"draft": body, "note": "Review and personalise; no unverified achievements were added."}
+
+
+def _ensure_local_demo_request(request: Request) -> None:
+    """Prevent the mock submission endpoint from being used by remote clients."""
+    host = request.client.host if request.client else ""
+    try:
+        local_request = ip_address(host).is_loopback
+    except ValueError:
+        # Starlette's in-process TestClient uses this synthetic hostname.
+        local_request = host == "testclient"
+    if not local_request:
+        raise HTTPException(
+            status_code=403,
+            detail="The demo submission simulator is available only from this computer."
+        )
+
+
+@app.post("/api/demo-submissions")
+def create_demo_submission(
+    payload: DemoSubmissionIn,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """Save an allowlisted mock-form record locally; this never contacts an employer."""
+    _ensure_local_demo_request(request)
+    item = DemoSubmission(
+        confirmation_id=f"AA-DEMO-{uuid4().hex[:10].upper()}",
+        **payload.model_dump()
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {
+        "confirmation_id": item.confirmation_id,
+        "status": "saved_locally",
+        "created_at": item.created_at.isoformat(),
+        "message": "Demo record saved locally. No employer was contacted."
+    }
+
+
+@app.get("/api/demo-submissions")
+def list_demo_submissions(
+    request: Request,
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    """Return a limited history of local mock-form submissions."""
+    _ensure_local_demo_request(request)
+    safe_limit = max(1, min(limit, 100))
+    items = (
+        db.query(DemoSubmission)
+        .order_by(DemoSubmission.created_at.desc())
+        .limit(safe_limit)
+        .all()
+    )
+    return [
+        {
+            "confirmation_id": item.confirmation_id,
+            "full_name": f"{item.first_name} {item.last_name}".strip(),
+            "email": item.email,
+            "created_at": item.created_at.isoformat()
+        }
+        for item in items
+    ]

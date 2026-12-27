@@ -78,6 +78,10 @@ Next extension improvements:
 - Per-site field mapping rules with versioned tests.
 - A final review checklist for required unanswered fields.
 
+### Local demo submission simulator — P0 (implemented)
+
+The local mock form can now save an allowlisted set of candidate text fields to a separate `demo_submissions` table, return a confirmation ID, and show recent test records in the dashboard. It is loopback-only and does not contact employers. Passwords, uploaded files, checkboxes and the pre-filled company field are excluded. Demo records remain separate from the real application tracker.
+
 ### 6. Interview Storybank — P2
 
 Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.

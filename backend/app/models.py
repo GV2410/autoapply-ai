@@ -39,3 +39,23 @@ class Application(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     applied_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     job = relationship("Job")
+
+
+class DemoSubmission(Base):
+    """Allowlisted data saved by the local mock form; never a real employer application."""
+    __tablename__ = "demo_submissions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    confirmation_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    first_name: Mapped[str] = mapped_column(String(80), default="")
+    last_name: Mapped[str] = mapped_column(String(80), default="")
+    email: Mapped[str] = mapped_column(String(254), default="")
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    city: Mapped[str] = mapped_column(String(160), default="")
+    graduation_year: Mapped[str] = mapped_column(String(10), default="")
+    education: Mapped[str] = mapped_column(String(200), default="")
+    linkedin_url: Mapped[str] = mapped_column(String(300), default="")
+    github_url: Mapped[str] = mapped_column(String(300), default="")
+    portfolio_url: Mapped[str] = mapped_column(String(300), default="")
+    skills: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -837,6 +837,67 @@ function renderPreparationReadiness(readiness) {
   }).join("");
 }
 
+let localWriterAvailable = false;
+
+async function loadLocalWriterStatus() {
+  const statusEl = $("localWriterStatus");
+  const consent = $("prepLocalConsent");
+  const button = $("humanizeButton");
+  if (!statusEl || !button) return;
+  try {
+    const status = await api("/api/ai/local-status");
+    localWriterAvailable = Boolean(status.available);
+    statusEl.textContent = status.available
+      ? "Ready · " + status.provider + " · " + status.model + ". Drafts stay on this computer."
+      : status.detail || "Local model is not ready. Your existing drafts remain available.";
+    statusEl.className = "local-writer-status " + (status.available ? "ready" : "unavailable");
+  } catch (error) {
+    localWriterAvailable = false;
+    statusEl.textContent = "Could not check the local model: " + error.message;
+    statusEl.className = "local-writer-status unavailable";
+  }
+  updateHumanizeButtonState();
+}
+
+function updateHumanizeButtonState() {
+  const button = $("humanizeButton");
+  if (!button) return;
+  button.disabled = !localWriterAvailable || !$("prepLocalConsent")?.checked;
+}
+
+async function humanizePreparation() {
+  if (!preparationApplicationId) return;
+  if (!$("prepLocalConsent")?.checked) {
+    toast("Confirm local processing first.", "error");
+    return;
+  }
+  const saved = await savePreparation(true);
+  if (saved === false) return;
+  const button = $("humanizeButton");
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Rewriting on this PC…";
+  setFeedback("prepSaveFeedback", "Sending only this application's current drafts and selected story details to local Ollama…");
+  try {
+    const data = await api("/api/applications/" + preparationApplicationId + "/preparation/humanize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm_local_processing: true })
+    });
+    preparationData = data;
+    await loadPreparation(preparationApplicationId);
+    $("prepNotice").textContent = data.notice || "Rewritten locally. Read every sentence before using it.";
+    toast("Drafts rewritten by your local model. Review them carefully.");
+  } catch (error) {
+    setFeedback("prepSaveFeedback", error.message, "error");
+    toast(error.message, "error");
+    await loadLocalWriterStatus();
+  } finally {
+    button.textContent = original;
+    updateHumanizeButtonState();
+  }
+}
+
 async function generatePreparation(regenerate = false) {
   if (!preparationApplicationId) return;
   if (regenerate && !window.confirm("Regenerate drafts from your current profile and resume? This replaces the saved cover letter and answer drafts for this opportunity.")) return;
@@ -1161,5 +1222,7 @@ async function loadEverything() {
   await loadProfile();
   await Promise.all([loadJobs(), refreshStats(), loadSourceStatus()]);
 }
+
+$("prepLocalConsent")?.addEventListener("change", updateHumanizeButtonState);
 
 loadEverything();

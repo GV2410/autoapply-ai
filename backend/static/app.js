@@ -247,7 +247,8 @@ async function match(id){try{const d=await api('/api/jobs/'+id+'/match');const r
 async function draft(id){try{const d=await api('/api/jobs/'+id+'/cover-letter',{method:'POST'});const w=window.open('','_blank');w.document.write('<pre style="white-space:pre-wrap;font:15px Arial;padding:25px">'+esc(d.draft)+'</pre>')}catch(e){alert(e.message)}}
 async function track(id){try{await api('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_id:id,status:'Saved'})});loadApplications()}catch(e){alert(e.message)}}
 async function loadApplications(){try{const items=await api('/api/applications');document.getElementById('apps').innerHTML=items.map(a=>`<div class="job"><strong>${esc(a.job_title)} · ${esc(a.company)}</strong><p>Status: ${esc(a.status)}</p></div>`).join('')||'<p class="muted">No tracked applications yet.</p>'}catch(e){alert(e.message)}}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}\nfunction safeHttpUrl(value){
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function safeHttpUrl(value){
   const raw=String(value??'').trim();
   try{
     const parsed=new URL(raw);

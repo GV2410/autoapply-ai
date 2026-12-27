@@ -72,7 +72,7 @@ The initial draft is based on facts already saved in the candidate profile:
 - Exact resume excerpts where available.
 - Role title and company from the saved job.
 
-The draft is editable and stored locally against the application. It should be personalised before use. It must not invent revenue metrics, project outcomes, employers, job titles, responsibilities or years of experience.
+The draft is editable and stored locally against the application. It can be copied or downloaded as a plain-text file and should be personalised before use. It must not invent revenue metrics, project outcomes, employers, job titles, responsibilities or years of experience.
 
 When the user explicitly clicks **Regenerate drafts**, the current cover letter and answers are replaced. A normal generate request preserves existing drafts.
 
@@ -83,7 +83,7 @@ The first release generates editable starting points for:
 - Why are you interested in this role?
 - What relevant skills and experience would you bring?
 
-Each answer carries a small evidence field showing which profile facts or resume excerpts informed it. Custom questions such as notice period, salary expectations, work authorisation, backlogs, relocation or availability are not guessed. The candidate must answer those personally.
+Each answer carries a small evidence field showing which profile facts or resume excerpts informed it, and can be copied individually for employer forms. Custom questions such as notice period, salary expectations, work authorisation, backlogs, relocation or availability are not guessed. The candidate must answer those personally.
 
 ### 3.5 Readiness checklist
 

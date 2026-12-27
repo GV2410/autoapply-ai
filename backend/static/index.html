@@ -292,6 +292,12 @@
           <section class="source-card">
             <div class="source-logo board-logo">↗</div><div class="source-card-content"><span class="section-kicker">NATIVE SEARCH</span><h2>Indian job boards</h2><p>Open searches directly on the source platform. Sign in and apply there; AutoApply does not scrape these sites.</p><label>Role / keywords<input id="platformQuery" value="Business Analyst fresher"></label><label>Location<input id="platformLocation" value="Ahmedabad, India"></label><button class="secondary-button" onclick="buildPlatformSearchLinks()">Generate search links</button><div id="platformSearchLinks" class="platform-links"></div></div>
           </section>
+          <section class="source-card">
+            <div class="source-logo">A</div><div class="source-card-content"><span class="section-kicker">FREE DEVELOPER ACCESS</span><h2>Adzuna India</h2><p>Structured India job search with salary fields when the publisher supplies them. Register for an Adzuna developer app, then add the credentials to <code>backend/.env</code>.</p><p><code>ADZUNA_APP_ID=your_app_id</code><br><code>ADZUNA_APP_KEY=your_app_key</code></p><p>For personal job search, follow Adzuna's current API terms and attribution rules. Do not publish a multi-user feed without the appropriate permission.</p></div>
+          </section>
+          <section class="source-card">
+            <div class="source-logo">H</div><div class="source-card-content"><span class="section-kicker">NO API KEY · REMOTE</span><h2>Himalayas remote jobs</h2><p>Built-in remote listings that are open to candidates in India. No API key required. This is not an Ahmedabad office-job feed.</p><p>AutoApply keeps the application URL unchanged and shows a visible Himalayas source link. Expired listings should be removed on refresh.</p><span class="secure-tag">Ready when you search India jobs</span></div>
+          </section>
         </div>
         <details class="advanced-panel"><summary>Advanced integrations & manual tools</summary>
           <div class="advanced-grid">
@@ -301,6 +307,9 @@
             <div><h3>JobSpy adapter</h3><p>Optional and disabled unless installed and explicitly allowlisted. LinkedIn, Naukri and Indeed require written authorisation for automated access.</p><label>Keywords<input id="discoverQuery" placeholder="Business Analyst"></label><label>Location<input id="discoverLocation" value="India"></label><label>Allowed source IDs<input id="discoverSites" placeholder="seek, glassdoor"></label><label>Posted within (hours)<input id="discoverHours" type="number" min="1" max="720" value="72"></label><button class="secondary-button" onclick="discoverJobSources()">Search selected sources</button><p id="discoverMsg" class="inline-feedback"></p></div>
           </div>
         </details>
+        <section class="source-status-panel local-model-sources">
+          <span class="pulse-dot"></span><div><strong>Optional local writing model</strong><p id="ollamaSourceStatus">Checking local Ollama availability…</p><p>Install Ollama on this PC, then run <code>ollama pull qwen3:1.7b</code>. AutoApply connects only to localhost; no paid API key is required.</p></div>
+        </section>
       </section>
       <footer class="app-footer"><span>AutoApply AI · Private local workspace</span><span>Made to help you apply with intent.</span></footer>
     </main>

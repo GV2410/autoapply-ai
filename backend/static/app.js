@@ -14,3 +14,21 @@ async function track(id){try{await api('/api/applications',{method:'POST',header
 async function loadApplications(){try{const items=await api('/api/applications');document.getElementById('apps').innerHTML=items.map(a=>`<div class="job"><strong>${esc(a.job_title)} · ${esc(a.company)}</strong><p>Status: ${esc(a.status)}</p></div>`).join('')||'<p class="muted">No tracked applications yet.</p>'}catch(e){alert(e.message)}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 loadProfile();loadJobs();loadApplications();
+
+
+async function loadDemoSubmissions(){
+  const root=document.getElementById('demoSubmissions');
+  if(!root)return;
+  try{
+    const items=await api('/api/demo-submissions');
+    root.innerHTML=items.map(item=>{
+      const created=new Date(item.created_at).toLocaleString();
+      return '<div class="job"><strong>'+esc(item.confirmation_id)+'</strong>'+
+        '<p>'+esc(item.full_name)+' · '+esc(item.email)+'</p>'+
+        '<span class="tag">'+esc(created)+'</span></div>';
+    }).join('')||'<p class="muted">No local demo submissions yet. Submit the mock form to create a test record.</p>';
+  }catch(e){
+    root.textContent='Could not load demo history: '+e.message;
+  }
+}
+loadDemoSubmissions();

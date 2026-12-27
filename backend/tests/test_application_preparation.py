@@ -62,7 +62,33 @@ def test_materials_can_be_prepared_without_resume_but_do_not_claim_cv_evidence()
     assert "Gwal Buddhadev" in materials["cover_letter_draft"]
     assert materials["resume_suggestions"] == []
     assert {"SQL", "Power BI", "Excel"}.issubset(set(materials["skills_without_resume_evidence"]))
-    assert "not yet identified a matching resume excerpt" in materials["application_answers"][2]["answer"]
+    assert "Story Bank" in materials["application_answers"][2]["answer"]
+
+
+def test_story_bank_example_is_used_instead_of_generic_role_fillers():
+    candidate = _candidate(voice_preference="natural")
+    story = {
+        "id": 7,
+        "category": "project",
+        "title": "Operations dashboard project",
+        "situation": "A student club tracked registrations in several spreadsheets and could not see weekly changes.",
+        "actions": "I combined the sheets, cleaned duplicate rows and built a Power BI dashboard for the committee.",
+        "result": "The committee could review registrations and pending tasks in one place.",
+        "learning": "How to check data quality before presenting metrics.",
+        "skills": ["Excel", "Power BI", "data cleaning"],
+    }
+
+    materials = build_application_materials(candidate, _job(), [story])
+
+    about = materials["application_answers"][0]["answer"]
+    why = materials["application_answers"][1]["answer"]
+    cover = materials["cover_letter_draft"]
+    assert "Operations dashboard project" in about
+    assert "cleaned duplicate rows" in about
+    assert "Power BI dashboard" in why
+    assert "committee could review registrations" in cover
+    assert "I am writing to express my interest" not in cover
+    assert "dynamic environment" not in cover
 
 
 def test_resume_sentence_without_job_skill_does_not_become_a_suggestion():

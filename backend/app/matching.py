@@ -34,9 +34,10 @@ def terms(text: str) -> set[str]:
     }
 
 def _contains_phrase(text: str, phrase: str) -> bool:
-    text = f" {(text or '').lower()} "
+    text = (text or "").lower()
     phrase = phrase.lower()
-    return f" {phrase} " in text or phrase in text
+    pattern = r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])"
+    return re.search(pattern, text) is not None
 
 def _detected_skills(text: str) -> set[str]:
     lowered = (text or "").lower()

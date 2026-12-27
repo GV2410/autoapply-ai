@@ -231,7 +231,7 @@ See [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) for the differentiated pr
 - `backend/tests`: unit tests
 - `extension`: Chrome Manifest V3 extension
 
-## Batch Automation Pipeline v0.14
+## Batch Automation Pipeline v0.14 and Quality Pass v0.15
 
 The Sources & tools screen now includes a local-first batch review workflow. It processes jobs already saved in AutoApply; it does not launch another scraper.
 
@@ -252,5 +252,18 @@ The ZIP's Apify LinkedIn scraper was not integrated. LinkedIn prohibits unauthor
 
 See [docs/BATCH_AUTOMATION_PIPELINE_V0_14.md](docs/BATCH_AUTOMATION_PIPELINE_V0_14.md) for the full design, configuration, privacy notes, limitations and test coverage.
 
+
+### Matching reliability and Quick Prep v0.15
+
+The latest quality pass addresses real job-description edge cases and reduces the clicks needed to prepare an application:
+
+- **One shared skill catalogue:** job analysis and resume matching now use the same local taxonomy, with aliases for data engineering, cloud, DevOps, BI, databases, ML/AI and application development (including dbt, Snowflake, Spark, Kafka, Kubernetes, Terraform, BigQuery, Databricks, LangChain and FastAPI). Matched and missing skills use readable canonical labels.
+- **No fake percentage for thin descriptions:** empty or very short descriptions return `score: null` and `status: insufficient_data`. The UI displays N/A instead of 0% or a made-up percentage. Numeric scoring requires at least 35 characters and six words; this is a conservative minimum-evidence gate, not a validation of job quality.
+- **CGPA parsing:** recognises Indian wording such as `minimum 7.5 CGPA on a 10 scale`, plus forms such as `7.5+ CGPA`. A scale is never assumed when the employer omits it; the Eligibility Passport asks for confirmation.
+- **Unparsed-requirement warning:** match and analysis views always remind the candidate to check the full original description. Unknown technical names found in labelled skill lists are surfaced for manual review. An empty unparsed list does not prove the JD was fully understood.
+- **Natural Story Bank drafts:** internal story titles are not copied into cover letters or answer sentences. The writer assembles the candidate's situation, actions, result and learning into prose. Review each draft before use.
+- **Quick Prep:** the Discover job card offers one action to save/reuse a role, create missing local drafts and create/reuse a separate role-specific resume version where a readable CV exists. It preserves existing application statuses and drafts, makes no cloud call and never submits an application.
+
+The core workflow is local and free. Local batch review, the shared taxonomy, Quick Prep, Story Bank drafts, resume tailoring, DOCX/PDF exports and CSV tracking do not require OpenAI or Google credentials. Optional OpenAI remains a metered paid API and is disabled by default. Google Docs/Sheets remain optional account-backed connectors; local DOCX/PDF/CSV alternatives stay available. Ollama is optional free local writing, but requires the user to install the runtime and download a model.
 ## Status
-MVP 0.14 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.15 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

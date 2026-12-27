@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, and_
 from .database import Base, engine, get_db, init_db
 from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, DemoSubmission
 from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, DemoSubmissionIn
@@ -718,7 +718,10 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             Job.description.ilike(like),
         ))
     if location:
-        query = query.filter(Job.location.ilike(f"%{location}%"))
+        query = query.filter(or_(
+            Job.location.ilike(f"%{location}%"),
+            and_(Job.work_mode == "remote", Job.location.ilike("%India eligible%")),
+        ))
 
     items = query.order_by(Job.created_at.desc()).limit(500).all()
     return [

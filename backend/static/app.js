@@ -76,7 +76,6 @@ async function searchIndiaJobs(offset=0){
     const prev=document.getElementById('indiaPrev');
     const nextButton=document.getElementById('indiaNext');
     if(prev)prev.disabled=safeOffset===0;
-    if(nextButton)nextButton.disabled===undefined?null:null;
     if(nextButton)nextButton.disabled=d.page?.has_more===false || d.found===0;
     loadJobs();
   }catch(e){root.textContent=e.message}
@@ -155,19 +154,28 @@ async function loadJobs(){
   try{
     const p=new URLSearchParams({q:val('q'),location:val('locFilter')});
     const jobs=await api('/api/jobs?'+p);
-    document.getElementById('jobs').innerHTML=jobs.map(j=>
-      '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
-      '<span class="tag">'+esc(j.location)+' · '+esc(j.source)+'</span>'+
-      '<p>'+esc((j.description||'').slice(0,230))+'</p>'+
-      '<button onclick="checkEligibility('+j.id+')">Check eligibility</button>'+
-      '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
-      '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
-      '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
-      (j.url?' <a target="_blank" rel="noopener" href="'+esc(j.url)+'">Open listing ↗</a>':'')+
-      '<div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>'
-    ).join('')||'<p class="muted">No jobs yet. Add a listing or import a CSV.</p>';
+    document.getElementById('jobs').innerHTML=jobs.map(j=>{
+      const meta=[j.location,j.source,j.posted_at,j.work_mode,j.employment_type].filter(Boolean).join(' · ');
+      const skillList=Array.isArray(j.skills)?j.skills.slice(0,12).join(', '):'';
+      const originalLink=j.source_url&&j.source_url!==j.url
+        ?' <a target="_blank" rel="noopener noreferrer" href="'+esc(j.source_url)+'">Source page ↗</a>'
+        :'';
+      return '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
+        '<div class="job-meta">'+esc(meta)+'</div>'+
+        (skillList?'<p class="job-skills"><strong>Skills:</strong> '+esc(skillList)+'</p>':'')+
+        '<p>'+esc((j.description||'').slice(0,280))+'</p>'+
+        '<div class="job-actions">'+
+        '<button onclick="checkEligibility('+j.id+')">Check eligibility</button>'+
+        '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
+        '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
+        '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
+        (j.url?' <a target="_blank" rel="noopener noreferrer" href="'+esc(j.url)+'">Apply / open listing ↗</a>':'')+
+        originalLink+
+        '</div><div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>';
+    }).join('')||'<p class="muted">No jobs yet. Run an India search, add a listing or import a CSV.</p>';
   }catch(e){alert(e.message)}
 }
+
 async function checkEligibility(id){
   const root=document.getElementById('eligibility-'+id);
   if(!root)return;

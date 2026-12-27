@@ -26,6 +26,19 @@ The app now has a severity-ranked product-wide audit in [PRODUCT_WIDE_UX_AUDIT_V
 
 CI also runs a real Chromium smoke workflow and responsive overflow checks at desktop, tablet and mobile widths. This is a workflow smoke test, not a substitute for human visual review on the user's Windows/Chrome display.
 
+## Batch Automation Pipeline — v0.14 (implemented)
+
+The supplied ZIP's n8n-style workflow is integrated into the existing AutoApply stack:
+- Existing saved-job sources feed a local batch reviewer (maximum 50 jobs, batch size capped at five).
+- Existing matching and Eligibility Passport rules decide prioritise / consider / review / skip with explanations.
+- The candidate inspects results and explicitly selects which roles to save.
+- The existing Preparation Studio and fact-based resume tailoring engine create local outputs.
+- OpenAI Responses API is optional, disabled by default and requires a per-run external-processing consent.
+- Google Docs/Sheets are optional and disabled by default. Google Sheets writes use RAW values.
+- The workflow never scrapes LinkedIn, bypasses access controls or submits an application.
+
+The full integration and safeguards are in [BATCH_AUTOMATION_PIPELINE_V0_14.md](BATCH_AUTOMATION_PIPELINE_V0_14.md). Recent batch-run history is stored in memory for the local single-user MVP and is cleared on backend restart; a persistent run queue/worker is a future enhancement.
+
 ## Differentiators worth building
 
 ### 1. Eligibility Passport — P1

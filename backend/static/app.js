@@ -759,8 +759,8 @@ async function reviewFit(jobId) {
     const missingSkills = (matchResult.missing_skills || []).length
       ? '<p><strong>Not detected in your CV/profile:</strong> ' + matchResult.missing_skills.map(escapeHtml).join(" · ") + '</p>' : "";
     const unparsedSkills = (matchResult.unparsed_requirements || []).length
-      ? "Unparsed requirements to review: " + matchResult.unparsed_requirements.join(", ") + ". "
-      : "The skill dictionary is curated, not exhaustive. ";
+      ? "Unparsed requirements identified: " + matchResult.unparsed_requirements.join(", ") + ". Check the original JD. "
+      : "Unparsed requirements? Check the original job description. The curated skill dictionary may not detect every employer requirement. ";
     root.innerHTML = '<div class="match-card"><p class="score">' + escapeHtml(recommendation) + ' · ' + (score === null ? 'N/A' : score + '%') + ' profile fit</p>' +
       '<p>' + escapeHtml(explanation) + '</p><p><strong>Eligibility:</strong> ' + escapeHtml(eligibility.label) + '</p>' +
       '<p>' + escapeHtml(eligibility.summary) + '</p>' + rows + missingSkills +

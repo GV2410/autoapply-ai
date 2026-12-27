@@ -257,7 +257,10 @@ function safeHttpUrl(value) {
 
 function sourceLabel(job) {
   const source = String(job.source || "Job listing");
-  if (source.startsWith("Freehire")) return "Freehire catalogue";
+  if (source.startsWith("Freehire")) {
+    const provider = source.split("·").slice(1).join("·").trim();
+    return provider ? "Freehire · " + provider : "Freehire catalogue";
+  }
   if (source.startsWith("Google Jobs")) return "Google Jobs";
   if (source.startsWith("Greenhouse")) return "Greenhouse";
   if (source.startsWith("Lever")) return "Lever";
@@ -429,11 +432,14 @@ async function reviewFit(jobId) {
       explanation = "Your current resume has limited evidence for this role's requirements.";
     }
 
-    const rows = Object.entries(matchResult.breakdown || {}).map(([name, item]) =>
-      '<div class="eligibility-check"><strong>' + escapeHtml(name) + ' · ' +
-      (item.score === null ? "NOT SCORED" : item.score + "%") +
-      '</strong><p>' + escapeHtml(item.evidence || item.note || "") + '</p></div>'
-    ).join("");
+    const rows = Object.entries(matchResult.breakdown || {}).map(([name, item]) => {
+      const detail = item.score === null ? "Not enough profile data" :
+        item.matched?.length ? "Matched: " + item.matched.join(", ") :
+        item.missing?.length ? "Evidence to strengthen: " + item.missing.join(", ") : "Scored from your saved profile";
+      return '<div class="eligibility-check"><strong>' + escapeHtml(name) + ' · ' +
+        (item.score === null ? "NOT SCORED" : item.score + "%") +
+        '</strong><p>' + escapeHtml(detail) + '</p></div>';
+    }).join("");
     root.innerHTML = '<div class="match-card"><p class="score">' + escapeHtml(recommendation) + ' · ' + score + '% resume fit</p>' +
       '<p>' + escapeHtml(explanation) + '</p><p><strong>Eligibility:</strong> ' + escapeHtml(eligibility.label) + '</p>' +
       '<p>' + escapeHtml(eligibility.summary) + '</p>' + rows +
@@ -468,9 +474,7 @@ async function makeCoverLetter(jobId) {
   const root = $("job-result-" + jobId);
   try {
     const result = await api("/api/jobs/" + jobId + "/cover-letter", { method: "POST" });
-    root.innerHTML = '<div class="match-card"><p><strong>Draft cover letter</strong></p><textarea id="cover-' + jobId + '" rows="8">' +
-      escapeHtml(result.draft) + '</textarea><button class="soft-mini" onclick="copyText(\\'cover-' + jobId + '\\')">Copy draft</button><p>' +
-      escapeHtml(result.note) + '</p></div>';
+    root.innerHTML = `<div class="match-card"><p><strong>Draft cover letter</strong></p><textarea id="cover-${jobId}" rows="8">${escapeHtml(result.draft)}</textarea><button class="soft-mini" onclick="copyText('cover-${jobId}')">Copy draft</button><p>${escapeHtml(result.note)}</p></div>`;
   } catch (error) {
     root.innerHTML = '<div class="match-card">' + escapeHtml(error.message) + '</div>';
   }
@@ -488,49 +492,17 @@ async function copyText(id) {
 }
 
 async function loadApplications() {
-  const root = $("apps");
-  if (!root) return;
   try {
-    const filter = val("pipelineFilter");
-    const params = filter ? "?status=" + encodeURIComponent(filter) : "";
-    const items = await api("/api/applications" + params);
+    const items = await api("/api/applications");
     trackedJobIds = new Set(items.map(item => item.job_id));
-    renderPipeline(items);
+    const allFilter = val("pipelineFilter");
+    const filtered = allFilter ? items.filter(item => item.status === allFilter) : items;
+    renderPipeline(filtered);
+    renderAppsCounts(items);
     await refreshStats();
   } catch (error) {
-    root.innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
+    $("apps").innerHTML = '<div class="pipeline-empty">' + escapeHtml(error.message) + '</div>';
   }
-}
-
-function renderPipeline(items) {
-  const root = $("apps");
-  const allStatuses = APPLICATION_STATUSES;
-  const counts = Object.fromEntries(allStatuses.map(status => [status, 0]));
-  // Counts for the summary are calculated from all rows when not filtered.
-  items.forEach(item => { counts[item.status] = (counts[item.status] || 0) + 1; });
-  const categories = [
-    ["Saved", "Saved"], ["Applied", "Applied"], ["Assessment", "Assessment"],
-    ["Interview", "Interview"], ["Offer", "Offers"]
-  ];
-  $("pipelineStats").innerHTML = categories.map(([key, label]) =>
-    '<div class="pipeline-stat"><strong>' + (counts[key] || 0) + '</strong><span>' + label + '</span></div>'
-  ).join("");
-
-  if (!items.length) {
-    root.innerHTML = '<div class="pipeline-empty">No opportunities in this view yet. Save a role from Discover to add it here.</div>';
-    return;
-  }
-  root.innerHTML = items.map(item => {
-    const applyUrl = safeHttpUrl(item.job_url);
-    return '<article class="pipeline-item"><div class="pipeline-role"><strong>' + escapeHtml(item.job_title) +
-      ' · ' + escapeHtml(item.company) + '</strong><small>' + escapeHtml(item.location || "Location not specified") +
-      ' · ' + escapeHtml(item.source || "Saved job") + '</small></div><div class="pipeline-source">' +
-      (item.applied_at ? "Added " + escapeHtml(new Date(item.applied_at).toLocaleDateString()) : "") +
-      '</div><select aria-label="Update status for ' + escapeHtml(item.job_title) + '" onchange="updateApplication(' + item.id + ',this.value)">' +
-      allStatuses.map(status => '<option ' + (item.status === status ? "selected" : "") + '>' + status + '</option>').join("") +
-      '</select>' + (applyUrl ? '<a href="' + escapeHtml(applyUrl) + '" target="_blank" rel="noopener noreferrer">Open source ↗</a>' : '<span></span>') +
-      '</article>';
-  }).join("");
 }
 
 async function updateApplication(id, status) {

@@ -73,7 +73,10 @@
     }).filter(Boolean);
   };
 
-  window.autoApplyFillSelected = function(profile, selectedSignatures){
+  window.autoApplyFillSelected = function(profile, selectedSignatures, expectedUrl){
+    if(expectedUrl && location.href !== expectedUrl){
+      return {filled:0,skipped:(selectedSignatures||[]).length,error:"The page changed after preview. Preview the current application form again."};
+    }
     const wanted=new Set(selectedSignatures||[]);
     const fields=visibleFields();
     const changes=[];

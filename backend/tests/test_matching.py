@@ -29,7 +29,7 @@ def test_role_score_rewards_matching_target_role():
 def test_location_mismatch_is_visible():
     result = score_job(
         "Python SQL",
-        "Python and SQL required",
+        "Python and SQL are required for entry-level business data reporting work.",
         candidate_location="Mumbai",
         job_location="Bengaluru",
     )

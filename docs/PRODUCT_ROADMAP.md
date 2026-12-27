@@ -125,6 +125,17 @@ The pipeline now prevents duplicate saved entries and supports status transition
 
 Legacy HTML job descriptions are normalised in the provider and on API reads so existing local rows remain readable without re-import.
 
+### Application Preparation Studio — P1 (MVP 0.10 implemented)
+
+A saved job now opens a dedicated preparation workspace linked to its Application pipeline entry. It provides:
+- Exact resume evidence excerpts that may be prioritised for the role.
+- Editable profile-grounded cover-letter drafts.
+- Editable starting answers to common application questions.
+- A per-application readiness checklist and saved review decisions.
+- A guided handoff to the existing preview-first Chrome extension.
+
+The first release is deterministic and does not fabricate achievements or qualifications. Draft regeneration requires explicit user confirmation; saved edits are preserved by default. Custom employer questions and submission remain manual. The detailed design and API contract are in [docs/APPLICATION_PREPARATION_STUDIO_V1.md](APPLICATION_PREPARATION_STUDIO_V1.md).
+
 ### 6. Interview Storybank — P2
 
 Build a bank of candidate-approved examples from internships, projects, clubs and coursework. For each job, identify likely interview competencies and suggest STAR-format practice questions. The assistant should use only examples the candidate has confirmed.
@@ -180,6 +191,7 @@ Recommended next build: let a user add a company careers URL, detect whether it 
 | --- | --- | --- |
 | P0 | Preview-first extension, profile migration and form tests | Makes the application assistant usable while preserving user control |
 | P0/P1 | Focused workspace UX, HTML cleanup, guided job review and idempotent pipeline | Reduces manual navigation and makes job-to-application progress actionable |
+| P1 | Application Preparation Studio | Connects saved jobs to evidence-backed CV suggestions, editable cover letters, application answers and readiness checks |
 | P1 | Official ATS company-board connectors | Better job freshness and source quality with structured public listings |
 | P1 | Eligibility Passport (initial degree, discipline, graduation-year and CGPA rules implemented); Apply/Skip brief remains planned | Especially valuable for students and fresh graduates |
 | P1 | Evidence-backed CV tailoring | Differentiates AutoApply from keyword matchers and generic LLM wrappers |

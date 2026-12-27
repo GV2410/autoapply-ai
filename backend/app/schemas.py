@@ -181,6 +181,7 @@ class IndiaAggregatedDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     country_code: str = Field(default="IN", min_length=2, max_length=2)
     city: str = Field(default="", max_length=80)
+    category: str = Field(default="", max_length=100)
     seniority: str = Field(default="intern,junior", max_length=80)
     employment_type: str = Field(default="full_time,internship", max_length=80)
     work_mode: str = Field(default="", max_length=20)

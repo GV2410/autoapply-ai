@@ -4,6 +4,7 @@ import csv
 import io
 import fitz
 from fastapi import FastAPI, Depends, UploadFile, File, HTTPException
+from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -15,6 +16,13 @@ from .matching import score_job
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="AutoApply AI", version="0.2.0")
+
+class JobDiscoveryIn(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    location: str = Field(default="India", max_length=120)
+    sites: list[str] = Field(min_length=1, max_length=5)
+    results_wanted: int = Field(default=10, ge=1, le=25)
+    hours_old: int = Field(default=72, ge=1, le=720)
 STATIC = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -124,6 +132,37 @@ async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(ge
         added += 1
     db.commit()
     return {"added": added, "skipped": skipped, "message": "CSV import completed."}
+
+@app.post("/api/jobs/discover")
+def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)):
+    from .job_sources.jobspy_provider import JobSourceConfigurationError, discover_jobs
+    try:
+        found = discover_jobs(
+            query=payload.query, location=payload.location, sites=payload.sites,
+            results_wanted=payload.results_wanted, hours_old=payload.hours_old,
+        )
+    except JobSourceConfigurationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        # Keep third-party scraper details out of API responses; report them in server logs.
+        raise HTTPException(502, "A selected job source failed. Try again later or use CSV/manual import.") from exc
+
+    added, skipped = 0, 0
+    for item in found:
+        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
+        if not duplicate:
+            duplicate = db.query(Job).filter(
+                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
+            ).first()
+        if duplicate:
+            skipped += 1
+            continue
+        db.add(Job(**item))
+        added += 1
+    db.commit()
+    return {"found": len(found), "added": added, "skipped": skipped}
 
 @app.get("/api/jobs")
 def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):

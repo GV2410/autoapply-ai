@@ -818,3 +818,35 @@ def test_dashboard_summary_returns_exact_counts_and_profile_completeness(client)
     assert data["profile_completeness"]["percentage"] == 100
     assert set(data["tracked_job_ids"]) == {active_job["id"], expired_job["id"]}
     assert data["pipeline_status_counts"]["Applied"] == 1
+
+
+
+def test_india_search_passes_role_family_to_freehire_provider(client, monkeypatch):
+    from app.job_sources import adzuna_provider, freehire_provider, google_jobs_provider, himalayas_provider
+
+    monkeypatch.setattr(freehire_provider, "freehire_enabled", lambda: True)
+    monkeypatch.setattr(adzuna_provider, "adzuna_enabled", lambda: False)
+    monkeypatch.setattr(google_jobs_provider, "google_jobs_enabled", lambda: False)
+    captured = {}
+
+    def fake_freehire(**kwargs):
+        captured.update(kwargs)
+        return [], {"total": 0}
+
+    monkeypatch.setattr(freehire_provider, "search_freehire", fake_freehire)
+    monkeypatch.setattr(
+        himalayas_provider,
+        "search_himalayas",
+        lambda **kwargs: ([], {"page": kwargs["page"], "page_has_results": False}),
+    )
+
+    response = client.post(
+        "/api/jobs/discover/india",
+        json={
+            "query": "Business Analyst",
+            "category": "business_analysis",
+            "limit": 20,
+        },
+    )
+    assert response.status_code == 200
+    assert captured["category"] == "business_analysis"

@@ -26,11 +26,13 @@ function buildPlatformSearchLinks(){
     ['LinkedIn Jobs',linkedin],
     ['Naukri Jobs',naukri],
     ['Indeed India',indeed],
-    ['Foundit',scoped('foundit.in')],
-    ['Internshala',scoped('internshala.com')],
-    ['Instahyre',scoped('instahyre.com')],
-    ['Cutshort',scoped('cutshort.io')],
-    ['Wellfound',scoped('wellfound.com')]
+    ['Foundit search',scoped('foundit.in')],
+    ['Internshala search',scoped('internshala.com')],
+    ['Instahyre search',scoped('instahyre.com')],
+    ['Cutshort search',scoped('cutshort.io')],
+    ['Wellfound search',scoped('wellfound.com')],
+    ['Freshersworld search',scoped('freshersworld.com')],
+    ['Apna search',scoped('apna.co')]
   ];
   root.innerHTML=links.map(([name,url])=>
     '<a class="platform-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+' ↗</a>'
@@ -157,8 +159,10 @@ async function loadJobs(){
     document.getElementById('jobs').innerHTML=jobs.map(j=>{
       const meta=[j.location,j.source,j.posted_at,j.work_mode,j.employment_type].filter(Boolean).join(' · ');
       const skillList=Array.isArray(j.skills)?j.skills.slice(0,12).join(', '):'';
-      const originalLink=j.source_url&&j.source_url!==j.url
-        ?' <a target="_blank" rel="noopener noreferrer" href="'+esc(j.source_url)+'">Source page ↗</a>'
+      const jobUrl=safeHttpUrl(j.url);
+      const sourceUrl=safeHttpUrl(j.source_url);
+      const originalLink=sourceUrl&&sourceUrl!==jobUrl
+        ?' <a target="_blank" rel="noopener noreferrer" href="'+esc(sourceUrl)+'">Source page ↗</a>'
         :'';
       return '<div class="job"><h3>'+esc(j.title)+' · '+esc(j.company)+'</h3>'+
         '<div class="job-meta">'+esc(meta)+'</div>'+
@@ -169,7 +173,7 @@ async function loadJobs(){
         '<button class="secondary" onclick="match('+j.id+')">Match resume</button>'+
         '<button class="secondary" onclick="draft('+j.id+')">Cover letter</button>'+
         '<button class="secondary" onclick="track('+j.id+')">Track</button>'+
-        (j.url?' <a target="_blank" rel="noopener noreferrer" href="'+esc(j.url)+'">Apply / open listing ↗</a>':'')+
+        (jobUrl?' <a target="_blank" rel="noopener noreferrer" href="'+esc(jobUrl)+'">Apply / open listing ↗</a>':'')+
         originalLink+
         '</div><div id="eligibility-'+j.id+'"></div><div id="result-'+j.id+'"></div></div>';
     }).join('')||'<p class="muted">No jobs yet. Run an India search, add a listing or import a CSV.</p>';
@@ -199,7 +203,7 @@ async function match(id){try{const d=await api('/api/jobs/'+id+'/match');const r
 async function draft(id){try{const d=await api('/api/jobs/'+id+'/cover-letter',{method:'POST'});const w=window.open('','_blank');w.document.write('<pre style="white-space:pre-wrap;font:15px Arial;padding:25px">'+esc(d.draft)+'</pre>')}catch(e){alert(e.message)}}
 async function track(id){try{await api('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_id:id,status:'Saved'})});loadApplications()}catch(e){alert(e.message)}}
 async function loadApplications(){try{const items=await api('/api/applications');document.getElementById('apps').innerHTML=items.map(a=>`<div class="job"><strong>${esc(a.job_title)} · ${esc(a.company)}</strong><p>Status: ${esc(a.status)}</p></div>`).join('')||'<p class="muted">No tracked applications yet.</p>'}catch(e){alert(e.message)}}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}\nfunction safeHttpUrl(value){const url=String(value??'').trim();return /^https?:\\/\\//i.test(url)?url:''}
 loadProfile();loadJobs();loadApplications();
 
 

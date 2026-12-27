@@ -68,10 +68,10 @@ def _fetch_json(url: str) -> Any:
 
 
 def _plain_text(value: Any) -> str:
-    text = html.unescape(str(value or ""))
-    text = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", " ", text)
+    text = html.unescape(html.unescape(str(value or "")))
+    text = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", text)
     text = re.sub(r"(?s)<[^>]+>", " ", text)
-    return re.sub(r"\\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _normalise_greenhouse(board: str, payload: Any) -> list[dict[str, str]]:

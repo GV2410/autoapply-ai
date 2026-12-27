@@ -385,7 +385,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
 
     query = payload.query.strip()
     city = payload.city.strip()
-    limit = min(payload.limit, 50)
+    limit = min(payload.limit, 20)
     offset = payload.offset
     providers: dict[str, dict] = {}
     tasks = {}
@@ -425,7 +425,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
                 city=city,
                 country_code=payload.country_code.lower(),
                 page=page,
-                limit=min(limit, 50),
+                limit=limit,
                 max_days_old=payload.posted_within_days,
             )
         tasks["Adzuna"] = run_adzuna
@@ -453,7 +453,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
                 city=city,
                 seniority=seniority,
                 employment_types=employment_types,
-                limit=min(limit, 20),
+                limit=limit,
                 page=(offset // 20) + 1,
             )
         tasks["Himalayas"] = run_himalayas
@@ -466,18 +466,26 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
             "detail": "Himalayas supplies remote roles only; skipped for this work-mode filter.",
         }
 
-    if google_jobs_enabled():
+    if google_jobs_enabled() and offset == 0:
         def run_google():
             location = city + ", India" if city else "India"
             return search_google_jobs(query=query, location=location, limit=min(limit, 50))
         tasks["Google Jobs"] = run_google
-    else:
+    elif not google_jobs_enabled():
         providers["Google Jobs"] = {
             "status": "not_configured",
             "found": 0,
             "added": 0,
             "duplicates": 0,
             "detail": "Optional: configure SERPAPI_API_KEY to include Google Jobs.",
+        }
+    else:
+        providers["Google Jobs"] = {
+            "status": "not_paginated",
+            "found": 0,
+            "added": 0,
+            "duplicates": 0,
+            "detail": "Google Jobs connector currently exposes its first page only; it is skipped on later pages.",
         }
 
     results: dict[str, tuple[list[dict], dict]] = {}
@@ -514,11 +522,34 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
             ),
             "meta": {
                 key: value for key, value in meta.items()
-                if key in {"count", "total", "total_results", "page", "country", "remote_only"}
+                if key in {"count", "total", "total_results", "page", "page_has_results", "country", "remote_only"}
             },
         }
 
     total_found = sum(item["found"] for item in providers.values())
+    has_more = False
+    for name, item in providers.items():
+        if item.get("status") != "success":
+            continue
+        meta = item.get("meta") or {}
+        if name == "Himalayas":
+            has_more = has_more or bool(meta.get("page_has_results"))
+        elif name == "Adzuna":
+            count = meta.get("count")
+            page = meta.get("page", 1)
+            per_page = meta.get("results_per_page", limit)
+            try:
+                has_more = has_more or int(page) * int(per_page) < int(count)
+            except (TypeError, ValueError):
+                has_more = has_more or item.get("found", 0) >= limit
+        elif name == "Freehire":
+            total = meta.get("total", meta.get("total_results"))
+            try:
+                has_more = has_more or offset + item.get("found", 0) < int(total)
+            except (TypeError, ValueError):
+                has_more = has_more or item.get("found", 0) >= limit
+
+    
     total_added = sum(item["added"] for item in providers.values())
     total_duplicates = sum(item["duplicates"] for item in providers.values())
     successful_sources = [name for name, item in providers.items() if item["status"] == "success"]
@@ -536,10 +567,7 @@ def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depen
         "page": {
             "limit": limit,
             "offset": offset,
-            "has_more": any(
-                item.get("found", 0) >= limit and item.get("status") == "success"
-                for item in providers.values()
-            ),
+            "has_more": has_more,
         },
         "notice": "Results come from independent providers and may overlap. Confirm the employer's original listing and current availability before applying.",
     }

@@ -46,6 +46,8 @@ def evaluate() -> dict[str, Any]:
     skill_actual: set[str] = set()
     unparsed_expected: set[str] = set()
     unparsed_actual: set[str] = set()
+    unparsed_false_positives: list[dict[str, Any]] = []
+    unparsed_false_negatives: list[dict[str, Any]] = []
     cgpa_total = cgpa_correct = 0
     graduation_total = graduation_correct = 0
     degree_total = degree_correct = 0
@@ -62,6 +64,12 @@ def evaluate() -> dict[str, Any]:
         actual_unknown = _normalise(result.get("unparsed_requirements", []))
         unparsed_expected.update(f"{case['id']}::{value}" for value in expected_unknown)
         unparsed_actual.update(f"{case['id']}::{value}" for value in actual_unknown)
+        unexpected = sorted(actual_unknown - expected_unknown)
+        missed = sorted(expected_unknown - actual_unknown)
+        if unexpected:
+            unparsed_false_positives.append({"id": case["id"], "terms": unexpected})
+        if missed:
+            unparsed_false_negatives.append({"id": case["id"], "terms": missed})
 
         expected_cgpa = case.get("expected_min_cgpa")
         expected_scale = case.get("expected_cgpa_scale")
@@ -111,6 +119,8 @@ def evaluate() -> dict[str, Any]:
         "cases": len(payload["cases"]),
         "skill_extraction": _prf(skill_expected, skill_actual),
         "unparsed_requirement_detection": _prf(unparsed_expected, unparsed_actual),
+        "unparsed_false_positives": unparsed_false_positives,
+        "unparsed_false_negatives": unparsed_false_negatives,
         "cgpa_exact_accuracy": round(cgpa_correct / cgpa_total, 4) if cgpa_total else None,
         "cgpa_cases": cgpa_total,
         "graduation_year_exact_accuracy": round(graduation_correct / graduation_total, 4) if graduation_total else None,

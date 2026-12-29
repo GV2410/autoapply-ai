@@ -253,3 +253,24 @@ def test_same_source_content_change_is_recorded_without_creating_second_job(job_
     assert row.description == changed["description"]
     assert row.content_changed_at == first_seen + timedelta(days=3)
     assert row.repost_count == 0
+
+
+
+def test_no_application_fee_does_not_hide_a_separate_training_deposit_demand():
+    job = _job(
+        description=(
+            "There is no application fee, but candidates must pay a refundable training deposit of ₹2,000 before joining."
+        )
+    )
+    report = build_trust_report(job, now=datetime(2026, 12, 29))
+    assert any(item["code"] == "payment_request" for item in report["review"]["signals"])
+
+
+def test_negated_otp_clause_does_not_hide_a_separate_aadhaar_request():
+    job = _job(
+        description=(
+            "Never share your OTP, but provide your Aadhaar number to the recruiter before the interview."
+        )
+    )
+    report = build_trust_report(job, now=datetime(2026, 12, 29))
+    assert any(item["code"] == "sensitive_data_request" for item in report["review"]["signals"])

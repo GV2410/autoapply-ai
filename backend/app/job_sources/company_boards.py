@@ -117,6 +117,10 @@ def _normalise_greenhouse(board: str, payload: Any) -> list[dict[str, str]]:
             "description": _plain_text(item.get("content")),
             "url": str(item.get("absolute_url") or "").strip(),
             "source": "Greenhouse",
+            "source_type": "public_ats",
+            "source_url": str(item.get("absolute_url") or "").strip(),
+            "external_id": str(item.get("id") or "").strip(),
+            "source_updated_at": str(item.get("updated_at") or "").strip(),
         })
     return output
 
@@ -135,6 +139,10 @@ def _normalise_lever(board: str, payload: Any) -> list[dict[str, str]]:
             "description": _plain_text(item.get("descriptionPlain") or item.get("description")),
             "url": str(item.get("hostedUrl") or item.get("applyUrl") or "").strip(),
             "source": "Lever",
+            "source_type": "public_ats",
+            "source_url": str(item.get("hostedUrl") or "").strip(),
+            "external_id": str(item.get("id") or "").strip(),
+            "posted_at": str(item.get("createdAt") or "").strip(),
         })
     return output
 
@@ -152,6 +160,10 @@ def _normalise_ashby(board: str, payload: Any) -> list[dict[str, str]]:
             "description": _plain_text(item.get("descriptionPlain") or item.get("descriptionHtml")),
             "url": str(item.get("jobUrl") or item.get("applyUrl") or "").strip(),
             "source": "Ashby",
+            "source_type": "public_ats",
+            "source_url": str(item.get("jobUrl") or "").strip(),
+            "external_id": str(item.get("id") or "").strip(),
+            "posted_at": str(item.get("publishedAt") or "").strip(),
         })
     return output
 

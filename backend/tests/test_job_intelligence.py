@@ -105,3 +105,12 @@ def test_unparsed_requirement_detector_ignores_unlabelled_descriptive_prose():
         "written communication and business reporting. The role involves learning on the job."
     )
     assert result["unparsed_requirements"] == []
+
+
+
+def test_unparsed_detector_stops_labelled_skill_lists_before_following_job_prose():
+    result = analyse_job_description(
+        "Technical skills: Python, SQL and Spring Boot. Freshers may apply. "
+        "Hybrid position in Ahmedabad."
+    )
+    assert result["unparsed_requirements"] == ["Spring Boot"]

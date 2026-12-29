@@ -127,7 +127,7 @@ def dashboard_summary(db: Session = Depends(get_db)):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.16.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.17.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -384,10 +384,13 @@ def create_job(payload: JobIn, db: Session = Depends(get_db)):
     if not created:
         existing = db.query(Job).filter(Job.url == payload.url).first() if payload.url else None
         if existing is None:
+            fingerprint = listing_fingerprint(payload.title, payload.company, payload.location)
+            existing = db.query(Job).filter(Job.listing_fingerprint == fingerprint).first()
+        if existing is None:
             existing = db.query(Job).filter(
-                Job.listing_fingerprint == listing_fingerprint(
-                    payload.title, payload.company, payload.location
-                )
+                Job.title.ilike(payload.title.strip()),
+                Job.company.ilike(payload.company.strip()),
+                Job.location.ilike(payload.location.strip() or "Not specified"),
             ).first()
         return {
             "id": existing.id if existing else None,
@@ -915,7 +918,10 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             "salary_period": job.salary_period,
             "last_seen_at": job.last_seen_at.isoformat() + "Z" if job.last_seen_at else "",
             "source_checked_at": job.source_checked_at.isoformat() + "Z" if job.source_checked_at else "",
-            "first_seen_at": job.first_seen_at.isoformat() + "Z" if job.first_seen_at else "",
+            "first_seen_at": (
+                (job.first_seen_at or job.created_at).isoformat() + "Z"
+                if (job.first_seen_at or job.created_at) else ""
+            ),
             "source_updated_at": job.source_updated_at or "",
             "repost_count": int(job.repost_count or 0),
             "last_reposted_at": job.last_reposted_at.isoformat() + "Z" if job.last_reposted_at else "",

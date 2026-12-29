@@ -86,10 +86,10 @@ def listing_fingerprint(title: str, company: str, location: str) -> str:
 
 def listing_content_hash(item: dict[str, Any]) -> str:
     payload = "\n".join((
-        str(item.get("title") or "").strip(),
-        str(item.get("company") or "").strip(),
-        str(item.get("location") or "").strip(),
-        re.sub(r"\s+", " ", str(item.get("description") or "")).strip(),
+        _normalise_words(str(item.get("title") or "")),
+        _normalise_words(str(item.get("company") or ""), company=True),
+        _normalise_words(str(item.get("location") or "")),
+        re.sub(r"\s+", " ", str(item.get("description") or "")).strip().casefold(),
     ))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

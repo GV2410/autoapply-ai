@@ -265,5 +265,26 @@ The latest quality pass addresses real job-description edge cases and reduces th
 - **Quick Prep:** the Discover job card offers one action to save/reuse a role, create missing local drafts and create/reuse a separate role-specific resume version where a readable CV exists. It preserves existing application statuses and drafts, makes no cloud call and never submits an application.
 
 The core workflow is local and free. Local batch review, the shared taxonomy, Quick Prep, Story Bank drafts, resume tailoring, DOCX/PDF exports and CSV tracking do not require OpenAI or Google credentials. Optional OpenAI remains a metered paid API and is disabled by default. Google Docs/Sheets remain optional account-backed connectors; local DOCX/PDF/CSV alternatives stay available. Ollama is optional free local writing, but requires the user to install the runtime and download a model.
+
+## v0.16 — Candidate Skill Evidence Profile and India JD benchmark
+
+The Profile page now contains a private, candidate-owned Skill Evidence Profile for tools or terms missing from the built-in catalogue.
+
+- Add a custom skill name and aliases (for example, Dataiku / Dataiku DSS).
+- Categorise it, set proficiency (Learning, Beginner, Intermediate, Advanced), and record where you used each skill plus an optional evidence note.
+- Edit or remove custom entries at any time. They remain separate from the global skill catalogue and do not change other candidates' results.
+- Custom aliases participate in job analysis, match scoring, local batch review, application preparation and exact CV evidence lookup.
+- A skill marked Learning appears separately as a developing skill; it is not counted as matched. Candidate-provided evidence notes are not independently verified.
+- Built-in terms and duplicate aliases are rejected to avoid collisions.
+
+A 20-case India-style synthetic JD benchmark is included in backend/tests/fixtures/india_jd_benchmark.json. It covers analytics, finance, business operations, data engineering, cloud/DevOps, ML/AI and software roles. It reports skill precision/recall/F1, unknown-term detection, CGPA/scale parsing, graduation-year extraction and degree-level recall.
+
+Run the benchmark from backend with:
+
+```powershell
+python scripts/evaluate_india_jd_benchmark.py
+```
+
+All JD text in this fixture is original synthetic material, not copied from live employers or job boards. Generic wording such as 'degree in Economics' remains unknown where the job description does not specify undergraduate versus postgraduate. Benchmark scores are regression signals for this authored set only; they do not establish accuracy on live Indian vacancies or represent market distribution. CI prints the metric report and enforces minimum gates.
 ## Status
-MVP 0.15 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.16 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.

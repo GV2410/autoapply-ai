@@ -96,10 +96,10 @@ def _unparsed_requirements(text: str, custom_skill_entries: list[dict] | None = 
         labelled = _REQUIREMENT_LABEL.search(clean_line)
         if labelled:
             candidate_text = labelled.group(1)
-        else:
-            explicit = _REQUIREMENT_PHRASE.search(clean_line)
-            if explicit:
-                candidate_text = explicit.group(1)
+        # Deliberately do not infer unfamiliar skills from free-form prose such
+        # as "experience with..." or "knowledge of...". Those phrases are too
+        # broad and produced false positives in the authored India benchmark.
+        # The UI still tells candidates to check the original job description.
         if not candidate_text:
             continue
         # Split common list separators without splitting names such as CI/CD.

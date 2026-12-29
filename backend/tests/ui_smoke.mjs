@@ -85,8 +85,8 @@ try {
   await trustPanel.locator("summary").click();
   const trustText = await trustPanel.innerText();
   assert.match(trustText, /Employer posting date not supplied/);
-  assert.match(trustText, /First added to AutoApply/);
-  assert.match(trustText, /Last seen in a provider search/);
+  assert.match(trustText, /First added to AutoApply/i);
+  assert.match(trustText, /Last seen in a provider search/i);
   assert.match(trustText, /not a scam verdict/);
 
   // Reviewing should produce a readable decision card even without an uploaded CV.

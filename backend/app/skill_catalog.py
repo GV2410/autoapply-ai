@@ -7,7 +7,7 @@ not a complete labour-market taxonomy.
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from typing import Iterable, Mapping, Any
 
 # canonical key, display label, recognised surface forms
 SKILL_ENTRIES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -122,13 +122,83 @@ SKILL_LABELS = [label for _, label, _ in SKILL_ENTRIES]
 SKILL_LABEL_BY_KEY = {canonical: label for canonical, label, _ in SKILL_ENTRIES}
 
 
-def display_skill_labels(skill_keys: Iterable[str]) -> list[str]:
-    """Map stable matching keys to candidate-friendly canonical display labels."""
+def _normalise_custom_name(value: str) -> str:
+    return re.sub(r"\s+", " ", (value or "").strip().casefold())
+
+
+def custom_skill_key(value: str) -> str:
+    """Stable key for a candidate-owned skill; never shared between candidates."""
+    normalised = _normalise_custom_name(value)
+    slug = re.sub(r"[^a-z0-9]+", "-", normalised).strip("-")
+    return "candidate:" + slug
+
+
+def _entry_name(entry: Mapping[str, Any]) -> str:
+    return str(entry.get("name") or "").strip()
+
+
+def _entry_aliases(entry: Mapping[str, Any]) -> list[str]:
+    values = entry.get("aliases") or []
+    if isinstance(values, str):
+        values = [values]
+    return [str(value).strip() for value in values if str(value).strip()]
+
+
+def detect_skill_map(
+    text: str,
+    custom_skill_entries: Iterable[Mapping[str, Any]] | None = None,
+) -> dict[str, str]:
+    """Map canonical keys to labels for built-in and candidate-owned skills.
+
+    Candidate-owned aliases are local to the candidate whose profile supplied
+    them. They extend extraction for that candidate without mutating the shared
+    dictionary or changing another user's results.
+    """
+    haystack = (text or "").casefold()
+    found: dict[str, str] = {}
+    for canonical, label, aliases in SKILL_ENTRIES:
+        if any(_phrase_pattern(alias).search(haystack) for alias in (label, *aliases)):
+            found[canonical] = label
+
+    for entry in custom_skill_entries or ():
+        name = _entry_name(entry)
+        if not name:
+            continue
+        aliases = [name, *_entry_aliases(entry)]
+        key = custom_skill_key(name)
+        if any(_phrase_pattern(alias).search(haystack) for alias in aliases):
+            found[key] = name
+    return found
+
+
+def display_skill_labels(
+    skill_keys: Iterable[str],
+    custom_skill_entries: Iterable[Mapping[str, Any]] | None = None,
+) -> list[str]:
+    """Map stable keys to candidate-friendly labels."""
+    labels = dict(SKILL_LABEL_BY_KEY)
+    for entry in custom_skill_entries or ():
+        name = _entry_name(entry)
+        if name:
+            labels[custom_skill_key(name)] = name
     return sorted(
-        {SKILL_LABEL_BY_KEY.get(key, str(key)) for key in skill_keys},
+        {labels.get(key, str(key)) for key in skill_keys},
         key=str.casefold,
     )
 
+
+def detect_skill_labels(
+    text: str,
+    custom_skill_entries: Iterable[Mapping[str, Any]] | None = None,
+) -> list[str]:
+    return sorted(set(detect_skill_map(text, custom_skill_entries).values()), key=str.casefold)
+
+
+def detect_skill_keys(
+    text: str,
+    custom_skill_entries: Iterable[Mapping[str, Any]] | None = None,
+) -> set[str]:
+    return set(detect_skill_map(text, custom_skill_entries).keys())
 
 SKILL_ALIASES = {
     canonical: (label, *aliases)

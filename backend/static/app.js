@@ -713,10 +713,12 @@ async function reviewJob(jobId) {
   const evidenceHtml = (extracted.evidence || []).slice(0, 5).map(item =>
     '<li><b>' + escapeHtml(item.field.replaceAll("_", " ")) + ':</b> ' + escapeHtml(item.text) + '</li>'
   ).join("");
-  const fitSkillsHtml = fit && (fit.matched_skills?.length || fit.missing_skills?.length)
+  const fitSkillsHtml = fit && (fit.matched_skills?.length || fit.missing_skills?.length || fit.developing_skills?.length)
     ? '<div class="review-skill-detail">' +
-      (fit.matched_skills?.length ? '<p><b>Matched:</b> ' + fit.matched_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
-      (fit.missing_skills?.length ? '<p><b>Not detected in your CV/profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.matched_skills?.length ? '<p><b>Matched in your profile:</b> ' + fit.matched_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.developing_skills?.length ? '<p><b>Still learning:</b> ' + fit.developing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.missing_skills?.length ? '<p><b>Not found in your profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.custom_skills?.length ? '<p><b>Matched using your custom aliases:</b> ' + fit.custom_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
       '</div>' : "";
   const unparsed = (fit?.unparsed_requirements?.length ? fit.unparsed_requirements : extracted.unparsed_requirements) || [];
   const coverageHtml = '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' +
@@ -1965,6 +1967,7 @@ function renderAutomationBatchResults(record) {
       ? Math.round(Number(item.score)) + "/100" : "N/A · insufficient data";
     const matched = Array.isArray(item.matched_skills) ? item.matched_skills.join(", ") : "";
     const missing = Array.isArray(item.missing_skills) ? item.missing_skills.join(", ") : "";
+    const developing = Array.isArray(item.developing_skills) ? item.developing_skills.join(", ") : "";
     return '<article class="batch-result-row">' +
       '<label class="batch-result-select" title="' + (canSave ? "Select this job to save it" : "This job has a known eligibility mismatch or cannot be saved") + '">' +
       '<input type="checkbox" data-batch-select="' + Number(item.job_id) + '" ' +
@@ -1977,7 +1980,8 @@ function renderAutomationBatchResults(record) {
       '<p class="batch-result-reason">' + escapeHtml(item.decision_reason || "") + '</p>' +
       '<div class="batch-result-skills">' +
       (matched ? '<span><b>Matched:</b> ' + escapeHtml(matched) + '</span>' : '') +
-      (missing ? '<span><b>Missing:</b> ' + escapeHtml(missing) + '</span>' : '') +
+      (developing ? '<span><b>Learning:</b> ' + escapeHtml(developing) + '</span>' : '') +
+      (missing ? '<span><b>Not in profile:</b> ' + escapeHtml(missing) + '</span>' : '') +
       '</div>' + ai + (item.error ? '<p class="batch-error">' + escapeHtml(item.error) + '</p>' : '') +
       tailored + '</div>' +
       '<div class="batch-result-side"><span class="batch-decision ' + escapeHtml(decision) + '">' + escapeHtml(decision) + '</span>' +

@@ -21,9 +21,10 @@ from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
+from .job_trust import build_trust_report, upsert_discovered_job
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.16.0")
+app = FastAPI(title="AutoApply AI", version="0.17.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -378,21 +379,22 @@ async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_
 
 @app.post("/api/jobs")
 def create_job(payload: JobIn, db: Session = Depends(get_db)):
-    existing = None
-    if payload.url:
-        existing = db.query(Job).filter(Job.url == payload.url).first()
-    if not existing:
-        existing = db.query(Job).filter(
-            Job.title == payload.title, Job.company == payload.company,
-            Job.location == payload.location
-        ).first()
-    if existing:
-        return {"id": existing.id, "duplicate": True, "message": "This job is already saved."}
-    job = Job(**payload.model_dump())
-    db.add(job)
+    created = upsert_discovered_job(payload.model_dump(), db)
     db.commit()
-    db.refresh(job)
+    if not created:
+        existing = db.query(Job).filter(
+            Job.listing_fingerprint == __import__(
+                "app.job_trust", fromlist=["listing_fingerprint"]
+            ).listing_fingerprint(payload.title, payload.company, payload.location)
+        ).first()
+        return {
+            "id": existing.id if existing else None,
+            "duplicate": True,
+            "message": "This opportunity already exists. Its source observation has been refreshed.",
+        }
+    job = db.query(Job).order_by(Job.id.desc()).first()
     return {"id": job.id, "duplicate": False, "title": job.title, "company": job.company}
+
 
 @app.post("/api/jobs/import-csv")
 async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
@@ -427,13 +429,18 @@ async def import_jobs_csv(file: UploadFile = File(...), db: Session = Depends(ge
         if duplicate:
             skipped += 1
             continue
-        db.add(Job(
-            title=title, company=company,
-            location=normalized.get("location") or "Not specified",
-            description=normalized.get("description", ""),
-            url=url, source=normalized.get("source") or "CSV import"
-        ))
-        added += 1
+        created = upsert_discovered_job({
+            "title": title,
+            "company": company,
+            "location": normalized.get("location") or "Not specified",
+            "description": normalized.get("description", ""),
+            "url": url,
+            "source": normalized.get("source") or "CSV import",
+        }, db)
+        if created:
+            added += 1
+        else:
+            skipped += 1
     db.commit()
     return {"added": added, "skipped": skipped, "message": "CSV import completed."}
 
@@ -466,22 +473,10 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
 
     added, skipped = 0, 0
     for item in found:
-        duplicate = None
-        if item.get("external_id"):
-            duplicate = db.query(Job).filter(Job.external_id == item["external_id"]).first()
-        if not duplicate and item.get("url"):
-            duplicate = db.query(Job).filter(Job.url == item["url"]).first()
-        if not duplicate:
-            duplicate = db.query(Job).filter(
-                Job.title == item["title"],
-                Job.company == item["company"],
-                Job.location == item["location"],
-            ).first()
-        if duplicate:
+        if upsert_discovered_job(item, db):
+            added += 1
+        else:
             skipped += 1
-            continue
-        db.add(Job(**item))
-        added += 1
 
     db.commit()
     return {
@@ -505,53 +500,20 @@ def discover_freehire_listings(payload: FreehireDiscoveryIn, db: Session = Depen
 
 
 def _store_provider_jobs(found: list[dict], db: Session) -> dict:
-    """Persist normalised provider data, deduplicate and refresh last-seen metadata."""
-    now = datetime.utcnow()
-    allowed = set(Job.__table__.columns.keys())
+    """Persist provider listings, refreshing observation metadata and repost history."""
     added = 0
     skipped = 0
     invalid = 0
-
-    for raw in found:
-        item = {key: value for key, value in raw.items() if key in allowed}
-        title = str(item.get("title") or "").strip()
-        company = str(item.get("company") or "").strip()
-        url = str(item.get("url") or "").strip()
-        if not title or not company or not url:
+    for item in found:
+        if not str(item.get("title") or "").strip() or not str(item.get("company") or "").strip() or not str(item.get("url") or "").strip():
             invalid += 1
             continue
-
-        external_id = str(item.get("external_id") or "").strip()
-        source = str(item.get("source") or "").strip()
-        existing = None
-        if external_id:
-            existing = db.query(Job).filter(
-                Job.external_id == external_id,
-                Job.source == source,
-            ).first()
-        if not existing:
-            existing = db.query(Job).filter(Job.url == url).first()
-        if not existing:
-            existing = db.query(Job).filter(
-                Job.title.ilike(title),
-                Job.company.ilike(company),
-                Job.location.ilike(str(item.get("location") or "Not specified")),
-            ).first()
-
-        if existing:
-            existing.last_seen_at = now
-            existing.source_checked_at = now
+        if upsert_discovered_job(item, db):
+            added += 1
+        else:
             skipped += 1
-            continue
-
-        item["last_seen_at"] = now
-        item["source_checked_at"] = now
-        db.add(Job(**item))
-        added += 1
-
     db.commit()
     return {"added": added, "duplicates": skipped, "invalid": invalid}
-
 
 @app.post("/api/jobs/discover/india")
 def discover_india_jobs(payload: IndiaAggregatedDiscoveryIn, db: Session = Depends(get_db)):
@@ -770,23 +732,10 @@ def discover_google_jobs(payload: GoogleJobsDiscoveryIn, db: Session = Depends(g
 
     added, skipped = 0, 0
     for item in found:
-        duplicate = None
-        if item.get("external_id"):
-            duplicate = db.query(Job).filter(Job.external_id == item["external_id"]).first()
-        if not duplicate and item.get("url"):
-            duplicate = db.query(Job).filter(Job.url == item["url"]).first()
-        if not duplicate:
-            duplicate = db.query(Job).filter(
-                Job.title == item["title"],
-                Job.company == item["company"],
-                Job.location == item["location"],
-            ).first()
-        if duplicate:
+        if upsert_discovered_job(item, db):
+            added += 1
+        else:
             skipped += 1
-            continue
-        db.add(Job(**item))
-        added += 1
-
     db.commit()
     return {
         "provider": "Google Jobs via SerpApi",
@@ -815,16 +764,10 @@ def discover_job_listings(payload: JobDiscoveryIn, db: Session = Depends(get_db)
 
     added, skipped = 0, 0
     for item in found:
-        duplicate = db.query(Job).filter(Job.url == item["url"]).first() if item["url"] else None
-        if not duplicate:
-            duplicate = db.query(Job).filter(
-                Job.title == item["title"], Job.company == item["company"], Job.location == item["location"]
-            ).first()
-        if duplicate:
+        if upsert_discovered_job(item, db):
+            added += 1
+        else:
             skipped += 1
-            continue
-        db.add(Job(**item))
-        added += 1
     db.commit()
     return {"found": len(found), "added": added, "skipped": skipped}
 
@@ -893,19 +836,10 @@ def discover_company_board_listings(payload: CompanyBoardDiscoveryIn, db: Sessio
 
     added, skipped = 0, 0
     for item in found:
-        duplicate = db.query(Job).filter(Job.url == item["url"]).first()
-        if not duplicate:
-            duplicate = db.query(Job).filter(
-                Job.title == item["title"],
-                Job.company == item["company"],
-                Job.location == item["location"],
-            ).first()
-        if duplicate:
+        if upsert_discovered_job(item, db):
+            added += 1
+        else:
             skipped += 1
-            continue
-        db.add(Job(**item))
-        added += 1
-
     db.commit()
     return {
         "found": len(found),
@@ -979,10 +913,26 @@ def list_jobs(q: str = "", location: str = "", db: Session = Depends(get_db)):
             "salary_period": job.salary_period,
             "last_seen_at": job.last_seen_at.isoformat() + "Z" if job.last_seen_at else "",
             "source_checked_at": job.source_checked_at.isoformat() + "Z" if job.source_checked_at else "",
+            "first_seen_at": job.first_seen_at.isoformat() + "Z" if job.first_seen_at else "",
+            "source_updated_at": job.source_updated_at or "",
+            "repost_count": int(job.repost_count or 0),
+            "last_reposted_at": job.last_reposted_at.isoformat() + "Z" if job.last_reposted_at else "",
+            "content_changed_at": job.content_changed_at.isoformat() + "Z" if job.content_changed_at else "",
+            "alternate_sources": job.alternate_sources or [],
+            "alternate_source_urls": job.alternate_source_urls or [],
+            "trust_report": build_trust_report(job, now=now),
             "created_at": job.created_at.isoformat() if job.created_at else "",
         }
         for job in items
     ]
+
+
+@app.get("/api/jobs/{job_id}/trust")
+def get_job_trust(job_id: int, db: Session = Depends(get_db)):
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(404, "Job not found.")
+    return build_trust_report(job)
 
 
 @app.get("/api/jobs/{job_id}/match")

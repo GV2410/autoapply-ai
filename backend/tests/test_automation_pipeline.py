@@ -555,3 +555,30 @@ def test_candidate_skill_api_requires_a_candidate_profile(client_and_session):
     response = client.post("/api/candidate/skills", json={"name": "Dataiku"})
     assert response.status_code == 400
     assert "Save your candidate profile" in response.json()["detail"]
+
+
+
+def test_job_list_and_trust_endpoint_expose_source_freshness_and_review_signals(client_and_session):
+    client, db = client_and_session
+    job = seed_job(
+        db,
+        source="Manual",
+        source_type="",
+        source_url="",
+        posted_at="",
+        description="",
+    )
+
+    listed = client.get("/api/jobs")
+    assert listed.status_code == 200
+    result = next(item for item in listed.json() if item["id"] == job.id)
+    assert "trust_report" in result
+    assert result["trust_report"]["freshness"]["posting_status"] == "Employer posting date not supplied"
+    assert result["trust_report"]["provenance"]["category"] == "manual"
+    assert any(signal["code"] == "thin_description" for signal in result["trust_report"]["review"]["signals"])
+    assert "first_seen_at" in result
+    assert "alternate_sources" in result
+
+    detail = client.get(f"/api/jobs/{job.id}/trust")
+    assert detail.status_code == 200
+    assert detail.json()["review"]["disclaimer"].startswith("Rule-based review signals")

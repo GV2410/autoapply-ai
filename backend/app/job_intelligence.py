@@ -87,7 +87,11 @@ def _unparsed_requirements(text: str, custom_skill_entries: list[dict] | None = 
         candidate_text = ""
         labelled = _REQUIREMENT_LABEL.search(clean_line)
         if labelled:
-            candidate_text = labelled.group(1)
+            candidate_text = re.split(
+                r"(?<=[.!?])\\s+(?=[A-Za-z0-9])",
+                labelled.group(1),
+                maxsplit=1,
+            )[0]
         # Deliberately do not infer unfamiliar skills from free-form prose such
         # as "experience with..." or "knowledge of...". Those phrases are too
         # broad and produced false positives in the authored India benchmark.

@@ -1,0 +1,539 @@
+{
+  "dataset_version": "0.1.0",
+  "language": "en-IN",
+  "origin": "synthetic_authored",
+  "notice": "All job descriptions in this benchmark are original synthetic examples authored for parser evaluation. They are not copied from employers or job boards and are not a representative market-frequency sample.",
+  "cases": [
+    {
+      "id": "in-ba-2027",
+      "family": "business_analysis",
+      "text": "Graduate Business Analyst — 2027 batch. Eligible: Bachelor's degree in Business Administration, Economics or Data Science. Minimum 7.0 CGPA out of 10. Skills: Excel, SQL, Power BI, Jira and stakeholder management. Work mode: hybrid. Freshers are welcome.",
+      "expected_skills": [
+        "Business Analysis",
+        "Excel",
+        "SQL",
+        "Power BI",
+        "Jira",
+        "Stakeholder Management"
+      ],
+      "expected_min_cgpa": 7,
+      "expected_cgpa_scale": 10,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Business Administration",
+        "Economics",
+        "Data Science"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-data-analyst-2026",
+      "family": "data_analytics",
+      "text": "Data Analyst Trainee, pass-out batch 2026 or 2027. BSc in Statistics or Mathematics preferred. Minimum 7.5 CGPA on a 10 scale. Skills: Python, SQL, Excel, Tableau and Pandas. On-site role in Pune; fresh graduates may apply.",
+      "expected_skills": [
+        "Python",
+        "SQL",
+        "Excel",
+        "Tableau",
+        "Pandas"
+      ],
+      "expected_min_cgpa": 7.5,
+      "expected_cgpa_scale": 10,
+      "expected_graduation_years": [
+        "2026",
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Statistics",
+        "Mathematics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-financial-analyst",
+      "family": "finance",
+      "text": "Junior Financial Analyst — 2027 graduates. Bachelor's degree in Finance, Commerce or Accounting. Applicants should have 6.5+ CGPA. Skills: Excel, financial modelling, financial forecasting, valuation and PowerPoint. Hybrid work arrangement.",
+      "expected_skills": [
+        "Financial Analysis",
+        "Excel",
+        "Financial Modelling",
+        "Financial Forecasting",
+        "Valuation",
+        "PowerPoint"
+      ],
+      "expected_min_cgpa": 6.5,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Finance",
+        "Commerce",
+        "Accounting"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-investment-research",
+      "family": "finance",
+      "text": "Investment Research Associate for fresh graduates. Degree in Economics or Finance. Minimum 3.2/4.0 GPA. Skills: Python, SQL, financial analysis, statistics, valuation and Tableau. Candidates should be comfortable reading company reports.",
+      "expected_skills": [
+        "Python",
+        "SQL",
+        "Financial Analysis",
+        "Statistics",
+        "Valuation",
+        "Tableau"
+      ],
+      "expected_min_cgpa": 3.2,
+      "expected_cgpa_scale": 4,
+      "expected_graduation_years": [],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Economics",
+        "Finance"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-analytics-engineer",
+      "family": "data_engineering",
+      "text": "Associate Analytics Engineer for the 2026 graduating batch. Undergraduate degree in Computer Science or Data Science. Technical skills: dbt, Snowflake, Apache Spark, Kafka, Airflow, Python and SQL. Freshers with relevant projects can apply.",
+      "expected_skills": [
+        "dbt",
+        "Snowflake",
+        "Apache Spark",
+        "Apache Kafka",
+        "Apache Airflow",
+        "Python",
+        "SQL"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Data Science"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-data-engineer",
+      "family": "data_engineering",
+      "text": "Graduate Data Engineer, 2027 batch. BTech or BSc in Computer Science, Information Technology or Mathematics. Skills: Python, SQL, Apache Spark, Kafka, Airflow, dbt, PostgreSQL and Docker. Work from Bengaluru office.",
+      "expected_skills": [
+        "Python",
+        "SQL",
+        "Apache Spark",
+        "Apache Kafka",
+        "Apache Airflow",
+        "dbt",
+        "PostgreSQL",
+        "Docker"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Information Technology",
+        "Mathematics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-cloud-support",
+      "family": "cloud_devops",
+      "text": "Cloud Support Associate for 2026 graduates. Bachelor's degree in Computer Science or Information Technology. Skills: AWS, Amazon S3, Linux, Python, Docker and Terraform. Knowledge of cloud operations is useful. Rotational shifts may apply.",
+      "expected_skills": [
+        "AWS",
+        "Amazon S3",
+        "Linux",
+        "Python",
+        "Docker",
+        "Terraform"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Information Technology"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-devops",
+      "family": "cloud_devops",
+      "text": "Junior DevOps Engineer — 2027 pass-out batch. Degree in Computer Science or Engineering. Technical skills: Microsoft Azure, Kubernetes, Terraform, Docker, Jenkins, CI/CD and Bash. Freshers with lab projects are encouraged.",
+      "expected_skills": [
+        "Microsoft Azure",
+        "Kubernetes",
+        "Terraform",
+        "Docker",
+        "Jenkins",
+        "CI/CD",
+        "Bash"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Engineering"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-ml-engineer",
+      "family": "machine_learning",
+      "text": "Machine Learning Engineer — Graduate Programme 2026. Undergraduate degree in Data Science, Statistics or Computer Science. Skills: Python, Pandas, NumPy, scikit-learn, TensorFlow and SQL. Freshers may apply with academic projects.",
+      "expected_skills": [
+        "Machine Learning",
+        "Python",
+        "Pandas",
+        "NumPy",
+        "Scikit-learn",
+        "TensorFlow",
+        "SQL"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Data Science",
+        "Statistics",
+        "Computer Science"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-nlp-associate",
+      "family": "machine_learning",
+      "text": "NLP and Generative AI Associate, 2027 batch. Bachelor's degree in Computer Science or Mathematics. Skills: Python, natural language processing, PyTorch, Hugging Face, LangChain and large language models. Prior model training is not mandatory.",
+      "expected_skills": [
+        "NLP",
+        "Generative AI",
+        "Python",
+        "PyTorch",
+        "Hugging Face",
+        "LangChain",
+        "Large Language Models"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Mathematics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-backend-java",
+      "family": "software_engineering",
+      "text": "Graduate Backend Software Engineer — 2026 pass-outs. BTech in Computer Science or Information Technology. Technical skills: Java, Spring Boot, REST APIs, Git and Docker. Candidates should be comfortable with object-oriented programming.",
+      "expected_skills": [
+        "Java",
+        "REST APIs",
+        "Git",
+        "Docker"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Information Technology"
+      ],
+      "expected_unparsed": [
+        "Spring Boot"
+      ]
+    },
+    {
+      "id": "in-frontend",
+      "family": "software_engineering",
+      "text": "Frontend Developer Trainee for 2027 graduates. Bachelor's degree in Computer Science or a related discipline. Skills: JavaScript, TypeScript, React, Node.js, Git and REST APIs. Hybrid position in Ahmedabad.",
+      "expected_skills": [
+        "JavaScript",
+        "TypeScript",
+        "React",
+        "Node.js",
+        "Git",
+        "REST APIs"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-qa-engineer",
+      "family": "software_engineering",
+      "text": "Associate QA Engineer — 2026 batch. Degree in Computer Science, Information Technology or Engineering. Technical skills: Python, Java, Selenium, Postman, Jira and SQL. Freshers with testing coursework can apply.",
+      "expected_skills": [
+        "Python",
+        "Java",
+        "Jira",
+        "SQL"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Information Technology",
+        "Engineering"
+      ],
+      "expected_unparsed": [
+        "Selenium",
+        "Postman"
+      ]
+    },
+    {
+      "id": "in-actuarial",
+      "family": "finance",
+      "text": "Graduate Actuarial Analyst, 2027 pass-out batch. Degree in Mathematics, Statistics or Actuarial Science. Minimum 7.0 CGPA on a 10 scale. Skills: R programming, SAS, Excel, probability, statistics and financial modelling.",
+      "expected_skills": [
+        "R",
+        "SAS",
+        "Excel",
+        "Probability",
+        "Statistics",
+        "Financial Modelling"
+      ],
+      "expected_min_cgpa": 7,
+      "expected_cgpa_scale": 10,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Mathematics",
+        "Statistics",
+        "Actuarial Science"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-operations-analyst",
+      "family": "business_operations",
+      "text": "Operations Analyst — freshers and 2026 graduates. Bachelor's degree in Business Administration or Commerce. Skills: Excel, SQL, Power BI, SAP, project management and stakeholder management. Work mode: on-site.",
+      "expected_skills": [
+        "Excel",
+        "SQL",
+        "Power BI",
+        "SAP",
+        "Project Management",
+        "Stakeholder Management"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Business Administration",
+        "Commerce"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-marketing-analyst",
+      "family": "data_analytics",
+      "text": "Marketing Data Analyst for graduate trainees, 2027 batch. Degree in Marketing, Business Administration or Statistics. Skills: SQL, Google Sheets, Power BI, market research, A/B testing and Tableau. Hybrid work mode.",
+      "expected_skills": [
+        "SQL",
+        "Google Sheets",
+        "Power BI",
+        "Market Research",
+        "A/B Testing",
+        "Tableau"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Business Administration",
+        "Statistics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-hr-reporting",
+      "family": "business_operations",
+      "text": "HR Reporting Analyst — 2026 graduates. Undergraduate degree in Human Resources, Business Administration or Statistics. Skills: Excel, Power BI, SQL, SAP and communication. Freshers are eligible.",
+      "expected_skills": [
+        "Excel",
+        "Power BI",
+        "SQL",
+        "SAP",
+        "Communication"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Business Administration",
+        "Statistics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-risk-analyst",
+      "family": "finance",
+      "text": "Graduate Risk Analyst — 2027 batch. Bachelor's degree in Finance, Economics or Statistics. Minimum 7.5+ CGPA. Skills: SAS, SQL, Python, financial analysis, statistics and accounting. Mumbai or Gurugram locations.",
+      "expected_skills": [
+        "SAS",
+        "SQL",
+        "Python",
+        "Financial Analysis",
+        "Statistics",
+        "Accounting"
+      ],
+      "expected_min_cgpa": 7.5,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Finance",
+        "Economics",
+        "Statistics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-product-analyst",
+      "family": "data_analytics",
+      "text": "Associate Product Analyst — 2026 graduate intake. Degree in Computer Science, Business Analytics or Mathematics. Skills: SQL, Python, Tableau, A/B testing, statistics and data visualisation. Freshers with relevant projects can apply.",
+      "expected_skills": [
+        "SQL",
+        "Python",
+        "Tableau",
+        "A/B Testing",
+        "Statistics",
+        "Data Visualisation"
+      ],
+      "expected_min_cgpa": null,
+      "expected_cgpa_scale": null,
+      "expected_graduation_years": [
+        "2026"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Computer Science",
+        "Business Analytics",
+        "Mathematics"
+      ],
+      "expected_unparsed": []
+    },
+    {
+      "id": "in-finance-ops",
+      "family": "finance",
+      "text": "Finance Operations Associate, 2027 batch. BCom, BBA or Bachelor's degree in Accounting or Finance. Minimum 6.5 CGPA out of 10. Skills: Excel, Google Sheets, accounting, budgeting and PowerPoint. Entry-level candidates are welcome.",
+      "expected_skills": [
+        "Excel",
+        "Google Sheets",
+        "Accounting",
+        "Budgeting",
+        "PowerPoint"
+      ],
+      "expected_min_cgpa": 6.5,
+      "expected_cgpa_scale": 10,
+      "expected_graduation_years": [
+        "2027"
+      ],
+      "expected_degree_levels": [
+        "Undergraduate"
+      ],
+      "expected_disciplines": [
+        "Accounting",
+        "Finance",
+        "Business Administration"
+      ],
+      "expected_unparsed": []
+    }
+  ]
+}

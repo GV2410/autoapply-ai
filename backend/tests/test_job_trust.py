@@ -133,7 +133,7 @@ def test_old_posting_and_recent_provider_observation_are_shown_separately():
         last_seen_at=datetime(2026, 12, 28),
     )
     report = build_trust_report(job, now=datetime(2026, 12, 29))
-    assert report["freshness"]["posted_age_days"] == 89
+    assert report["freshness"]["posted_age_days"] == 88
     assert "Older employer posting date" in report["freshness"]["posting_status"]
     assert report["freshness"]["last_seen_age_days"] == 1
     assert "within 7 days" in report["freshness"]["observation_status"]

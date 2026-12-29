@@ -458,10 +458,15 @@ def upsert_discovered_job(item: dict[str, Any], db: Any, now: datetime | None = 
             ):
                 existing = possible
 
+    provider_observation = _source_class(SimpleNamespace(
+        source=source,
+        source_type=str(data.get("source_type") or ""),
+    ))[0] != "manual"
+
     if existing is None:
         data["first_seen_at"] = now
-        data["last_seen_at"] = now
-        data["source_checked_at"] = now
+        data["last_seen_at"] = now if provider_observation else None
+        data["source_checked_at"] = now if provider_observation else None
         data.setdefault("alternate_sources", [])
         data.setdefault("alternate_source_urls", [])
         data.setdefault("repost_count", 0)
@@ -471,8 +476,9 @@ def upsert_discovered_job(item: dict[str, Any], db: Any, now: datetime | None = 
 
     if not existing.first_seen_at:
         existing.first_seen_at = existing.created_at or now
-    existing.last_seen_at = now
-    existing.source_checked_at = now
+    if provider_observation:
+        existing.last_seen_at = now
+        existing.source_checked_at = now
     if not existing.listing_fingerprint:
         existing.listing_fingerprint = fingerprint
 

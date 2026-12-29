@@ -196,7 +196,13 @@ def quick_prep_job(job_id: int, db: Session = Depends(get_db)):
             stories = db.query(CandidateStory).filter(
                 CandidateStory.candidate_id == candidate.id
             ).order_by(CandidateStory.created_at.desc()).all()
-            materials = build_application_materials(candidate, job, stories)
+            candidate_skill_entries = [
+                {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+                for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+            ]
+            materials = build_application_materials(
+                candidate, job, stories, candidate_skill_entries=candidate_skill_entries
+            )
             if not (preparation.cover_letter_draft or "").strip():
                 preparation.cover_letter_draft = materials["cover_letter_draft"]
             if not preparation.application_answers:
@@ -443,7 +449,13 @@ def commit_batch_review(payload: BatchCommitIn, db: Session = Depends(get_db)):
         if payload.create_preparation_drafts:
             preparation = _get_or_create_preparation(application, db)
             if not (preparation.cover_letter_draft or "").strip():
-                material = build_application_materials(candidate, job, stories)
+                candidate_skill_entries = [
+                    {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+                    for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+                ]
+                material = build_application_materials(
+                    candidate, job, stories, candidate_skill_entries=candidate_skill_entries
+                )
                 preparation.cover_letter_draft = material["cover_letter_draft"]
                 preparation.resume_suggestions = material.get("resume_suggestions", [])
                 preparation.application_answers = material.get("application_answers", [])

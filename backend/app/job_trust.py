@@ -377,7 +377,7 @@ def upsert_discovered_job(item: dict[str, Any], db: Any, now: datetime | None = 
     company = str(data.get("company") or "").strip()
     location = str(data.get("location") or "Not specified").strip()
     url = str(data.get("url") or "").strip()
-    if not title or not company or not url:
+    if not title or not company:
         return False
 
     source = str(data.get("source") or "Unknown source").strip()

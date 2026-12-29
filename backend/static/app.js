@@ -579,6 +579,63 @@ function postedLabel(value, source = "") {
   return raw.length > 42 ? raw.slice(0, 39) + "…" : raw;
 }
 
+function trustDateLabel(value) {
+  if (!value) return "Not supplied";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleDateString();
+}
+
+function renderJobTrust(job) {
+  const report = job.trust_report || {};
+  const provenance = report.provenance || {};
+  const freshness = report.freshness || {};
+  const review = report.review || {};
+  const level = ["high", "review", "check"].includes(review.level) ? review.level : "clear";
+  const signals = Array.isArray(review.signals) ? review.signals : [];
+  const signalHtml = signals.length
+    ? '<ul class="job-trust-signals">' + signals.map(signal =>
+        '<li class="trust-signal ' + escapeHtml(signal.severity || "info") + '">' +
+        '<strong>' + escapeHtml(signal.title || "Review signal") + '</strong>' +
+        '<span>' + escapeHtml(signal.detail || "") + '</span></li>'
+      ).join("") + '</ul>'
+    : '<p class="trust-no-signals">No obvious warning patterns were detected in the saved text. This does not prove the vacancy or employer is genuine.</p>';
+  const alternateSources = Array.isArray(provenance.alternate_sources) ? provenance.alternate_sources : [];
+  const alternateUrls = Array.isArray(provenance.alternate_source_urls) ? provenance.alternate_source_urls : [];
+  const altHtml = alternateSources.length
+    ? '<div class="trust-detail-row"><span>Also found via</span><strong>' + alternateSources.map(escapeHtml).join(" · ") + '</strong></div>' : "";
+  const altLinks = alternateUrls.length
+    ? '<div class="trust-alternate-links">' + alternateUrls.slice(0, 4).map((url, index) => {
+        const safe = safeHttpUrl(url);
+        return safe ? '<a href="' + escapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">Alternate source ' + (index + 1) + ' ↗</a>' : "";
+      }).join("") + '</div>' : "";
+  const repost = Number(freshness.repost_count || 0);
+  const contentChanged = freshness.content_changed_at
+    ? '<div class="trust-detail-row"><span>Listing text last changed</span><strong>' + escapeHtml(trustDateLabel(freshness.content_changed_at)) + '</strong></div>' : "";
+  return '<details class="job-trust-panel">' +
+    '<summary><span class="trust-status ' + level + '">' + escapeHtml(review.label || "Check listing details") + '</span><span class="trust-summary-hint">Trust & freshness · Details</span></summary>' +
+    '<div class="job-trust-body">' +
+      '<div class="job-trust-grid">' +
+        '<div class="trust-detail-row"><span>Source type</span><strong>' + escapeHtml(provenance.label || "Not established") + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Provider</span><strong>' + escapeHtml(provenance.source || job.source || "Unknown") + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Employer posting date</span><strong>' + escapeHtml(trustDateLabel(freshness.posted_at)) + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Posting-age assessment</span><strong>' + escapeHtml(freshness.posting_status || "Date not supplied") + '</strong></div>' +
+        '<div class="trust-detail-row"><span>First added to AutoApply</span><strong>' + escapeHtml(trustDateLabel(freshness.first_seen_at)) + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Last seen in a provider search</span><strong>' + escapeHtml(trustDateLabel(freshness.last_seen_at)) + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Observation</span><strong>' + escapeHtml(freshness.observation_status || "Not available") + '</strong></div>' +
+        '<div class="trust-detail-row"><span>Reposts with a newer source date</span><strong>' + repost + '</strong></div>' +
+        (freshness.source_updated_at ? '<div class="trust-detail-row"><span>Source-reported update</span><strong>' + escapeHtml(trustDateLabel(freshness.source_updated_at)) + ' · ' + escapeHtml(freshness.source_update_status || "") + '</strong></div>' : '') +
+        contentChanged +
+        (provenance.source_host ? '<div class="trust-detail-row"><span>Source domain</span><strong>' + escapeHtml(provenance.source_host) + '</strong></div>' : '') +
+        (provenance.application_host ? '<div class="trust-detail-row"><span>Application domain</span><strong>' + escapeHtml(provenance.application_host) + '</strong></div>' : '') +
+        altHtml +
+      '</div>' +
+      altLinks +
+      '<div class="trust-review-signals"><h4>Signals to review</h4>' + signalHtml + '</div>' +
+      '<p class="trust-disclaimer">' + escapeHtml(review.disclaimer || "These are rule-based review signals, not an employer verification.") + '</p>' +
+      '<a class="trust-advisory-link" href="https://jan-sampark.nic.in/campaigns/2023/16-Aug/NCS3/index.html" target="_blank" rel="noopener noreferrer">India National Career Service: job-fraud advisory ↗</a>' +
+    '</div></details>';
+}
+
 function renderJobs(jobs) {
   const root = $("jobs");
   if (!jobs.length) {
@@ -607,9 +664,7 @@ function renderJobs(jobs) {
       job.seniority,
       salaryLabel
     ].filter(Boolean);
-    const checkedText = job.source_checked_at
-      ? "Source checked " + new Date(job.source_checked_at).toLocaleString()
-      : job.last_seen_at ? "Seen " + new Date(job.last_seen_at).toLocaleString() : "";
+    const trustMarkup = renderJobTrust(job);
     const tracked = trackedJobIds.has(job.id);
     const sourceAttribution = job.source === "Adzuna"
       ? '<a class="adzuna-attribution" href="' + escapeHtml(sourceUrl || "https://www.adzuna.in/") + '" target="_blank" rel="noopener noreferrer" aria-label="Adzuna source">Adzuna</a>'
@@ -631,7 +686,7 @@ function renderJobs(jobs) {
       '<div class="job-meta">' + meta.map((item, index) => '<span class="meta-pill ' + (index === 0 ? "location" : "") + '">' + escapeHtml(item) + '</span>').join("") + '</div>' +
       (skills.length ? '<div class="job-tags">' + skills.map(skill => '<span class="skill-tag">' + escapeHtml(skill) + '</span>').join("") + '</div>' : "") +
       (preview ? '<p class="job-description">' + escapeHtml(preview) + '</p>' : '<p class="job-description">The source did not provide a readable description. Open the original listing for complete details.</p>') +
-      (checkedText ? '<p class="job-freshness">' + escapeHtml(checkedText) + '</p>' : '') +
+      trustMarkup +
       (description.length > 230 ? '<details class="job-extra"><summary>Read full description</summary><div class="job-extra-content">' + escapeHtml(description) + '</div></details>' : '') +
       '<div class="job-card-spacer"></div>' +
       '<div class="job-actions">' +

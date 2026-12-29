@@ -79,6 +79,16 @@ try {
   await page.waitForTimeout(300);
   assert.match(await page.locator("#jobs").innerText(), /Graduate Business Analyst/);
 
+  // Trust & freshness should distinguish an employer posting date from local observation dates.
+  const trustPanel = page.locator("#jobs .job-card").first().locator("details.job-trust-panel");
+  await trustPanel.waitFor();
+  await trustPanel.locator("summary").click();
+  const trustText = await trustPanel.innerText();
+  assert.match(trustText, /Employer posting date not supplied/);
+  assert.match(trustText, /First added to AutoApply/);
+  assert.match(trustText, /Last seen in a provider search/);
+  assert.match(trustText, /not a scam verdict/);
+
   // Reviewing should produce a readable decision card even without an uploaded CV.
   await page.locator("#jobs .job-card").first().getByRole("button", { name: /Review role/ }).click();
   await page.locator("#jobs .job-card .review-card").waitFor();

@@ -88,7 +88,7 @@ def _unparsed_requirements(text: str, custom_skill_entries: list[dict] | None = 
         labelled = _REQUIREMENT_LABEL.search(clean_line)
         if labelled:
             candidate_text = re.split(
-                r"(?<=[.!?])\\s+(?=[A-Za-z0-9])",
+                r"(?<=[.!?])\s+(?=[A-Za-z0-9])",
                 labelled.group(1),
                 maxsplit=1,
             )[0]

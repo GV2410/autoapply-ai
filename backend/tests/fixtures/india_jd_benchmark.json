@@ -99,9 +99,7 @@
       "expected_min_cgpa": 3.2,
       "expected_cgpa_scale": 4,
       "expected_graduation_years": [],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Economics",
         "Finance"
@@ -208,9 +206,7 @@
       "expected_graduation_years": [
         "2027"
       ],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Computer Science",
         "Engineering"
@@ -338,9 +334,7 @@
       "expected_graduation_years": [
         "2026"
       ],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Computer Science",
         "Information Technology",
@@ -368,9 +362,7 @@
       "expected_graduation_years": [
         "2027"
       ],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Mathematics",
         "Statistics",
@@ -421,9 +413,7 @@
       "expected_graduation_years": [
         "2027"
       ],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Business Administration",
         "Statistics"
@@ -499,9 +489,7 @@
       "expected_graduation_years": [
         "2026"
       ],
-      "expected_degree_levels": [
-        "Undergraduate"
-      ],
+      "expected_degree_levels": []
       "expected_disciplines": [
         "Computer Science",
         "Business Analytics",

@@ -338,3 +338,53 @@ def test_himalayas_pubdate_is_reported_as_source_update_not_employer_posted_date
     assert report["freshness"]["posting_status"] == "Employer posting date not supplied"
     assert report["freshness"]["source_updated_at"] == "2026-12-28T10:00:00Z"
     assert report["freshness"]["source_updated_age_days"] == 0
+
+
+
+def test_himalayas_update_timestamp_never_increments_repost_counter(job_session):
+    first_seen = datetime(2026, 12, 1)
+    first = {
+        "title": "Remote Analyst Intern",
+        "company": "Example Remote",
+        "location": "Remote · India eligible",
+        "description": "Support SQL reporting and business analysis from India.",
+        "url": "https://employer.example/apply/remote-1",
+        "source": "Himalayas",
+        "source_type": "remote_api",
+        "source_url": "https://himalayas.app",
+        "external_id": "him-1",
+        "posted_at": "2026-11-28T09:00:00Z",
+        "source_updated_at": "2026-11-28T09:00:00Z",
+    }
+    assert upsert_discovered_job(first, job_session, now=first_seen) is True
+    job_session.commit()
+    updated = {
+        **first,
+        "posted_at": "2026-12-12T09:00:00Z",
+        "source_updated_at": "2026-12-12T09:00:00Z",
+    }
+    assert upsert_discovered_job(updated, job_session, now=first_seen + timedelta(days=12)) is False
+    job_session.commit()
+    row = job_session.query(Job).one()
+    assert row.repost_count == 0
+    assert row.source_updated_at == "2026-12-12T09:00:00Z"
+
+
+def test_blank_url_manual_jobs_do_not_deduplicate_against_an_unrelated_blank_url(job_session):
+    first = {
+        "title": "Business Analyst",
+        "company": "Company One",
+        "location": "Ahmedabad",
+        "description": "Work with Excel and stakeholders.",
+        "url": "",
+        "source": "Manual",
+    }
+    second = {
+        **first,
+        "title": "Data Analyst",
+        "company": "Company Two",
+    }
+    assert upsert_discovered_job(first, job_session) is True
+    assert upsert_discovered_job(second, job_session) is True
+    job_session.commit()
+    assert job_session.query(Job).count() == 2

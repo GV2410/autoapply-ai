@@ -52,6 +52,15 @@ _JOB_ADDITIVE_COLUMNS = {
     "salary_period": "VARCHAR(20) NOT NULL DEFAULT ''",
     "last_seen_at": "DATETIME NULL",
     "source_checked_at": "DATETIME NULL",
+    "first_seen_at": "DATETIME NULL",
+    "source_updated_at": "VARCHAR(40) NOT NULL DEFAULT ''",
+    "listing_fingerprint": "VARCHAR(64) NOT NULL DEFAULT ''",
+    "content_hash": "VARCHAR(64) NOT NULL DEFAULT ''",
+    "content_changed_at": "DATETIME NULL",
+    "repost_count": "INTEGER NOT NULL DEFAULT 0",
+    "last_reposted_at": "DATETIME NULL",
+    "alternate_sources": "JSON NOT NULL DEFAULT '[]'",
+    "alternate_source_urls": "JSON NOT NULL DEFAULT '[]'",
 }
 
 def init_db():
@@ -78,6 +87,15 @@ def init_db():
                     connection.execute(text(
                         f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {definition}'
                     ))
+
+        # Existing rows predate the explicit first-seen field. Their original
+        # created_at value is the best available local observation timestamp.
+        if "jobs" in existing_tables:
+            columns = {column["name"] for column in inspect(engine).get_columns("jobs")}
+            if "first_seen_at" in columns and "created_at" in columns:
+                connection.execute(text(
+                    "UPDATE jobs SET first_seen_at = created_at WHERE first_seen_at IS NULL"
+                ))
 
 def get_db():
     db = SessionLocal()

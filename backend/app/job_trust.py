@@ -11,6 +11,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from .models import Job

@@ -297,3 +297,20 @@ Implemented on the v0.16 feature branch:
 Research direction: SkillNER provides a useful rule-based extraction reference (https://github.com/AnasAito/SkillNER); ESCO provides a structured but European-market occupation/skill taxonomy (https://esco.ec.europa.eu/en/about-esco/what-esco); NCO-2015 is a more locally relevant Indian occupation-classification reference (https://dge.gov.in/dge/nco-2015). Any future import should preserve source/version metadata and be human-reviewed before influencing candidate scores.
 
 Limits: skill proficiency/evidence is candidate-provided and is not independently verified. The benchmark is authored synthetic data, not a labelled sample of live Indian job postings. It measures regression behaviour, not real-world market accuracy.
+
+## v0.17 — Job Trust & Freshness Intelligence
+
+Implemented on the follow-on feature branch:
+- Explain source type and provenance, without claiming that a public ATS or aggregator feed verifies the employer.
+- Separate employer-provided posting date, provider update date, AutoApply first-seen date and last provider-observation date.
+- Track reposts only when the same source provides a newer posted date at least seven days later; ordinary duplicate sightings do not count as reposts.
+- Track same-source description changes and alternate source names/URLs.
+- Add review signals for payment/fee demands, sensitive identity/financial information requests, personal email domains, messaging-app contact, URL shorteners, missing URLs and thin descriptions.
+- Use one upsert path for manual jobs, CSV imports and supported provider discovery so observation metadata stays consistent.
+- Apply conservative duplicate matching: different known requisition IDs remain distinct; cross-source matches require identical normalised content.
+
+Research basis: the Government of India's National Career Service provides jobseeker guidance about fraudulent recruitment fees and requests for sensitive personal/financial details (https://www.ncs.gov.in/ and https://jan-sampark.nic.in/campaigns/2023/16-Aug/NCS3/index.html). The UI links to the original government advisory.
+
+Limits: signals are rule-based and not exhaustive. No numeric scam probability, employer verification, live URL health probe or vacancy-closure claim is made. Provider freshness depends on the source API's own fields and completeness. A missing posting date remains missing; first-seen is shown separately. Matching across sources is deliberately conservative and may miss duplicates where providers reformat descriptions.
+
+Remaining work for a reliable daily personal tool: optional user-triggered source URL reachability checks with redirect/domain explanation; a permissioned/human-labelled Indian job dataset; scheduled/manual refresh history; more source coverage within provider terms; final candidate live testing of the Chrome extension on supported ATS forms; local backup/export and operational recovery guidance.

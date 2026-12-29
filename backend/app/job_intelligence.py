@@ -54,6 +54,8 @@ def _context(text: str, match: re.Match[str], radius: int = 85) -> str:
 
 def _looks_like_unmapped_technical_term(value: str, custom_skill_entries: list[dict] | None = None) -> bool:
     phrase = re.sub(r"\s+", " ", value.strip(" \t\r\n•*-:()[]{}"))
+    # Remove sentence punctuation left on the final item in a labelled list.
+    phrase = re.sub(r"[.,;:]+$", "", phrase).strip()
     if not phrase or len(phrase) > 70:
         return False
     lowered = phrase.casefold()

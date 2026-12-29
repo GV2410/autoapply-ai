@@ -97,6 +97,12 @@ def init_db():
                     "UPDATE jobs SET first_seen_at = created_at WHERE first_seen_at IS NULL"
                 ))
 
+            if "listing_fingerprint" in columns:
+                connection.execute(text(
+                    "CREATE INDEX IF NOT EXISTS ix_jobs_listing_fingerprint "
+                    "ON jobs (listing_fingerprint)"
+                ))
+
 def get_db():
     db = SessionLocal()
     try:

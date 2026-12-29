@@ -164,8 +164,26 @@ def build_resume_evidence(
     suggestions: list[dict[str, str]] = []
     not_found: list[str] = []
 
+    custom_by_name = {
+        str(item.get("name") or "").strip().casefold(): item
+        for item in (candidate_skill_entries or [])
+        if item.get("name")
+    }
     for skill in required_skills[:30]:
-        match = next((sentence for sentence in sentences if _contains_term(sentence, skill)), None)
+        custom_entry = custom_by_name.get(skill.casefold())
+        match_terms = [skill]
+        if custom_entry:
+            aliases = custom_entry.get("aliases") or []
+            if isinstance(aliases, str):
+                aliases = [aliases]
+            match_terms.extend(str(alias) for alias in aliases if str(alias).strip())
+        match = next(
+            (
+                sentence for sentence in sentences
+                if any(_contains_term(sentence, term) for term in match_terms)
+            ),
+            None,
+        )
         if match:
             suggestions.append({
                 "id": "skill-" + re.sub(r"[^a-z0-9]+", "-", skill.casefold()).strip("-"),

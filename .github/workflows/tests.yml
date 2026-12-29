@@ -23,6 +23,8 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+      - name: Report India-style JD benchmark metrics
+        run: python scripts/evaluate_india_jd_benchmark.py
       - name: Validate Chrome extension scripts and manifest
         working-directory: .
         run: |

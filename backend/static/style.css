@@ -1109,3 +1109,32 @@ h1,h2,h3,h4,h5,
   .integration-table-wrap{margin-inline:-2px;width:calc(100% + 4px)}
   .integration-status-table th,.integration-status-table td{padding:9px 10px}
 }
+
+
+/* v0.16 candidate-owned skill evidence profile */
+.skill-profile-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:18px 0}
+.skill-profile-form label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:750;color:#52627a}
+.skill-profile-form label.full-span{grid-column:1/-1}
+.skill-profile-form input,.skill-profile-form select,.skill-profile-form textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#26364c;font:inherit;font-weight:500}
+.skill-profile-form input:focus,.skill-profile-form select:focus,.skill-profile-form textarea:focus{outline:2px solid #9b9af7;outline-offset:1px}
+.candidate-skills-list{display:grid;gap:10px;margin-top:14px}
+.candidate-skill-item{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px;border:1px solid #e4e9f1;border-radius:10px;background:#fff}
+.candidate-skill-main{min-width:0;flex:1}
+.candidate-skill-main h3{font-size:14px;color:#26364c;margin:0 0 7px}
+.candidate-skill-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.candidate-skill-meta>span{font-size:10px;color:#64738a;background:#f2f4f8;border-radius:30px;padding:4px 7px}
+.candidate-skill-meta .skill-level{font-weight:800}
+.candidate-skill-meta .skill-level.learning{color:#9a6920;background:#fff4de}
+.candidate-skill-meta .skill-level.beginner{color:#5a6b87;background:#eff3fa}
+.candidate-skill-meta .skill-level.intermediate{color:#315da2;background:#edf3ff}
+.candidate-skill-meta .skill-level.advanced{color:#26745f;background:#e9f7f1}
+.candidate-skill-aliases,.candidate-skill-evidence,.candidate-skill-disclaimer{font-size:11px;line-height:1.5;color:#66758a;margin:8px 0 0}
+.candidate-skill-disclaimer{font-size:10px;color:#8792a3}
+.candidate-skill-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.candidate-skill-actions button{font-size:11px}
+@media(max-width:650px){
+  .skill-profile-form{grid-template-columns:1fr}
+  .skill-profile-form label.full-span{grid-column:auto}
+  .candidate-skill-item{flex-direction:column;gap:8px}
+  .candidate-skill-actions{width:100%;justify-content:flex-end}
+}

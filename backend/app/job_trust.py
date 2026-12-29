@@ -148,6 +148,8 @@ def _source_class(job: Any) -> tuple[str, str]:
     source_type = str(getattr(job, "source_type", "") or "").casefold()
     if any(name in lowered for name in _ATS_SOURCES) or source_type == "public_ats":
         return "public_ats", "Public ATS posting feed"
+    if source_type == "remote_api" or "himalayas" in lowered:
+        return "remote_api", "Remote-jobs API feed"
     if source_type == "aggregator" or any(name in lowered for name in _AGGREGATOR_MARKERS):
         return "aggregator", "Job catalogue / aggregator"
     if any(name in lowered for name in ("manual", "csv", "user submitted", "test source")):
@@ -489,16 +491,22 @@ def upsert_discovered_job(item: dict[str, Any], db: Any, now: datetime | None = 
     if same_source:
         incoming_posted_at = str(data.get("posted_at") or "").strip()
         old_posted_at = str(existing.posted_at or "").strip()
-        if incoming_posted_at and _date_is_newer_repost(old_posted_at, incoming_posted_at):
-            existing.repost_count = int(existing.repost_count or 0) + 1
-            existing.last_reposted_at = now
-            existing.posted_at = incoming_posted_at
-        elif incoming_posted_at and not old_posted_at:
-            existing.posted_at = incoming_posted_at
+        if source.casefold() == "himalayas":
+            # Himalayas pubDate is an update timestamp; never count it as a repost.
+            incoming_updated_at = str(data.get("source_updated_at") or incoming_posted_at).strip()
+            if incoming_updated_at:
+                existing.source_updated_at = incoming_updated_at
+        else:
+            if incoming_posted_at and _date_is_newer_repost(old_posted_at, incoming_posted_at):
+                existing.repost_count = int(existing.repost_count or 0) + 1
+                existing.last_reposted_at = now
+                existing.posted_at = incoming_posted_at
+            elif incoming_posted_at and not old_posted_at:
+                existing.posted_at = incoming_posted_at
 
-        incoming_updated_at = str(data.get("source_updated_at") or "").strip()
-        if incoming_updated_at:
-            existing.source_updated_at = incoming_updated_at
+            incoming_updated_at = str(data.get("source_updated_at") or "").strip()
+            if incoming_updated_at:
+                existing.source_updated_at = incoming_updated_at
 
         incoming_hash = str(data.get("content_hash") or "")
         old_hash = str(existing.content_hash or "")

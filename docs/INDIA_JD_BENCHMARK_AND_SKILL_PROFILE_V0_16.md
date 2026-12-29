@@ -58,3 +58,15 @@ A stronger future evaluation would use a separately sourced, permissioned and hu
 ## Cost and privacy
 
 Custom skill profile CRUD, candidate-specific matching, synthetic benchmark evaluation and local batch review run locally and require no OpenAI, Google or other paid API. Skill records are stored in the local application database. Notes are user-entered and should not include confidential third-party or employer data.
+
+## Initial CI baseline — 29 December 2026
+
+On the 20-case authored fixture, the v0.16 CI run reported:
+
+- Recognised skills: 118 true positives, 5 false positives, 1 false negative; precision 95.93%, recall 99.16%, F1 97.52%.
+- Unparsed terms within labelled skills/tool lists: 3 true positives, 0 false positives, 0 false negatives; precision 100%, recall 100%, F1 100%. This metric has only three gold unknown terms in the current fixture.
+- CGPA threshold and scale: 7/7 exact (100%).
+- Graduation-year batches: 19/19 exact (100%).
+- Explicit degree levels: 14/14 found (100%).
+
+These figures are a baseline for this synthetic fixture, not estimates of expected production accuracy. In particular, 100% on three unknown terms is a very small denominator and should not be presented as generalised model performance. CI currently enforces minimum precision/recall gates, but the fixture should be expanded and independently labelled before relying on it as a broad quality benchmark.

@@ -49,7 +49,7 @@ def test_static_assets_are_versioned_together_and_use_no_remote_font_dependency(
     assert css_versions and js_versions
     assert len(set(css_versions)) == 1
     assert len(set(js_versions)) == 1
-    assert css_versions[0] == js_versions[0] == "0.15.0"
+    assert css_versions[0] == js_versions[0] == "0.16.0"
     assert "fonts.googleapis.com" not in HTML + CSS
     assert "[hidden]{display:none!important}" in CSS
     assert "@media(max-width:880px)" in CSS and ".toast{bottom:92px" in CSS
@@ -74,6 +74,11 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="batchExternalAiConsent"',
         'id="batchGoogleResumeDoc"',
         'id="integrationStatusRows"',
+        'id="candidateSkillName"',
+        'id="candidateSkillAliases"',
+        'id="candidateSkillProficiency"',
+        'id="candidateSkillEvidenceNote"',
+        'id="candidateSkillsList"',
     ]
     for marker in required_html:
         if marker.endswith('application-notes-'):
@@ -99,6 +104,12 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
     assert "Quick Prep ⚡" in JS
     assert "Unparsed requirements? Check the original job description" in JS
     assert "toggleApify" not in HTML
+    assert "async function loadCandidateSkills(" in JS
+    assert "function editCandidateSkill(" in JS
+    assert "async function saveCandidateSkill(" in JS
+    assert "async function deleteCandidateSkill(" in JS
+    assert "Still learning:" in JS
+    assert "custom_skills" in JS
 
 
 def test_small_screen_navigation_and_reduced_motion_have_explicit_rules():

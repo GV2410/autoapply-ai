@@ -70,6 +70,10 @@ try {
   await page.locator("#candidateSkillsList .candidate-skill-item").getByRole("button", { name: /Remove Dataiku/ }).click();
   await page.locator("#candidateSkillsList").getByText(/No custom skills yet/).waitFor();
 
+  // Return to Discover after testing Profile interactions.
+  await page.locator(".nav-link[data-view='discover']").click();
+  await page.locator("#view-discover.active").waitFor();
+
   // A saved workspace listing should render with the expected primary action.
   await page.locator("#jobs .job-card").first().waitFor();
   await page.waitForTimeout(300);

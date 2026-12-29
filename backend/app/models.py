@@ -26,6 +26,27 @@ class Candidate(Base):
     resume_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
+
+class CandidateSkill(Base):
+    """Candidate-owned skill record with explicit proficiency and optional evidence."""
+    __tablename__ = "candidate_skills"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "name", name="uq_candidate_skill_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    category: Mapped[str] = mapped_column(String(40), default="other")
+    proficiency: Mapped[str] = mapped_column(String(24), default="beginner")
+    evidence_type: Mapped[str] = mapped_column(String(24), default="self_reported")
+    evidence_note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

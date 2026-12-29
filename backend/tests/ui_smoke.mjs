@@ -51,6 +51,25 @@ try {
     await page.locator("#view-" + view + ".active").waitFor();
   }
 
+  // Candidate-owned skill aliases, proficiency and evidence notes should be editable.
+  await page.locator(".nav-link[data-view='profile']").click();
+  await page.locator("#candidateSkillName").fill("Dataiku");
+  await page.locator("#candidateSkillAliases").fill("Dataiku DSS");
+  await page.locator("#candidateSkillCategory").selectOption("analytics");
+  await page.locator("#candidateSkillProficiency").selectOption("intermediate");
+  await page.locator("#candidateSkillEvidenceType").selectOption("project");
+  await page.locator("#candidateSkillEvidenceNote").fill("Used in a university analytics project.");
+  await page.locator("#candidateSkillSaveButton").click();
+  await page.locator("#candidateSkillsList .candidate-skill-item").waitFor();
+  assert.match(await page.locator("#candidateSkillsList").innerText(), /Dataiku/);
+  await page.locator("#candidateSkillsList .candidate-skill-item").getByRole("button", { name: "Edit" }).click();
+  await page.locator("#candidateSkillProficiency").selectOption("learning");
+  await page.locator("#candidateSkillSaveButton").click();
+  await page.locator("#candidateSkillsList .skill-level.learning").waitFor();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#candidateSkillsList .candidate-skill-item").getByRole("button", { name: /Remove Dataiku/ }).click();
+  await page.locator("#candidateSkillsList").getByText(/No custom skills yet/).waitFor();
+
   // A saved workspace listing should render with the expected primary action.
   await page.locator("#jobs .job-card").first().waitFor();
   await page.waitForTimeout(300);

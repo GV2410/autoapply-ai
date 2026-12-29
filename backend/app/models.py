@@ -76,6 +76,15 @@ class Job(Base):
     salary_period: Mapped[str] = mapped_column(String(20), default="")
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     source_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    source_updated_at: Mapped[str] = mapped_column(String(40), default="")
+    listing_fingerprint: Mapped[str] = mapped_column(String(64), default="", index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), default="")
+    content_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    repost_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_reposted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    alternate_sources: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    alternate_source_urls: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 class CandidateStory(Base):

@@ -92,6 +92,7 @@ def normalize_himalayas_job(item: dict[str, Any]) -> dict[str, Any]:
         "external_id": str(item.get("guid") or "").strip(),
         # Himalayas pubDate is an update timestamp, not an original posting date.
         "posted_at": _timestamp(item.get("pubDate")),
+        "source_updated_at": _timestamp(item.get("pubDate")),
         "application_deadline": _timestamp(item.get("expiryDate")),
         "work_mode": "remote",
         "employment_type": employment_type,

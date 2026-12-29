@@ -217,26 +217,6 @@ def _phrase_pattern(phrase: str) -> re.Pattern[str]:
     )
 
 
-def detect_skill_labels(text: str) -> list[str]:
-    """Return each recognised skill once, using its canonical display label."""
-    haystack = (text or "").casefold()
-    found: list[str] = []
-    for canonical, label, aliases in SKILL_ENTRIES:
-        if any(_phrase_pattern(alias).search(haystack) for alias in (label, *aliases)):
-            found.append(label)
-    return found
-
-
-def detect_skill_keys(text: str) -> set[str]:
-    """Return stable, lower-case canonical keys for matching and scoring."""
-    found: set[str] = set()
-    haystack = (text or "").casefold()
-    for canonical, label, aliases in SKILL_ENTRIES:
-        if any(_phrase_pattern(alias).search(haystack) for alias in (label, *aliases)):
-            found.add(canonical)
-    return found
-
-
 def is_known_skill_phrase(value: str) -> bool:
     normalised = re.sub(r"\s+", " ", (value or "").strip().casefold())
     return any(

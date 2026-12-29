@@ -1357,7 +1357,13 @@ def generate_application_preparation(
     stories = db.query(CandidateStory).filter(
         CandidateStory.candidate_id == candidate.id
     ).order_by(CandidateStory.created_at.desc()).all()
-    materials = build_application_materials(candidate, application.job, stories)
+    candidate_skill_entries = [
+        {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+        for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+    ]
+    materials = build_application_materials(
+        candidate, application.job, stories, candidate_skill_entries=candidate_skill_entries
+    )
     existing_decisions = {
         item.get("id"): item.get("decision", "pending")
         for item in (preparation.resume_suggestions or [])
@@ -1435,7 +1441,13 @@ def humanize_saved_application(
             "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
         }
     else:
-        base_materials = build_application_materials(candidate, application.job, stories)
+        candidate_skill_entries = [
+            {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+            for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+        ]
+        base_materials = build_application_materials(
+            candidate, application.job, stories, candidate_skill_entries=candidate_skill_entries
+        )
 
     candidate_payload = {
         "full_name": candidate.full_name or "",

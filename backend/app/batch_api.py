@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import (
-    Application, ApplicationPreparation, Candidate, CandidateStory,
+    Application, ApplicationPreparation, Candidate, CandidateSkill, CandidateStory,
     Job, ResumeVersion,
 )
 from .schemas import (
@@ -361,9 +361,20 @@ def run_batch_review(payload: BatchReviewIn, db: Session = Depends(get_db)):
     if not selected:
         raise HTTPException(400, "No active jobs matched this selection. Discover or import current jobs first.")
 
+    candidate_skill_entries = [
+        {
+            "name": item.name,
+            "aliases": item.aliases or [],
+            "proficiency": item.proficiency,
+            "evidence_type": item.evidence_type,
+            "evidence_note": item.evidence_note or "",
+        }
+        for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+    ]
     record = execute_review(
         jobs=selected,
         candidate=candidate,
+        candidate_skill_entries=candidate_skill_entries,
         batch_size=payload.batch_size,
         use_ai_relevance=payload.use_ai_relevance,
         use_ai_tailoring=payload.use_ai_tailoring,

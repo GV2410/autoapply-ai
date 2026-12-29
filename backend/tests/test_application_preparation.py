@@ -142,3 +142,31 @@ def test_story_bank_action_fragments_are_turned_into_first_person_sentences():
     assert "I built a consolidated Excel tracker" in all_copy
     assert "This reduced the time spent preparing the report" in all_copy
     assert "I learned how to validate source data" in all_copy
+
+
+
+def test_custom_skill_alias_can_anchor_resume_evidence_without_inventing_text():
+    candidate = _candidate(
+        skills="SQL",
+        resume_text="Used Dataiku DSS to prepare a reporting dataset for a university project.",
+    )
+    job = _job(
+        skills=[],
+        description=(
+            "Graduate reporting role. Technical skills include Dataiku DSS and SQL "
+            "for repeatable weekly business reporting."
+        ),
+    )
+    custom_entries = [{
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "proficiency": "intermediate",
+    }]
+    suggestions, not_found = build_resume_evidence(
+        candidate,
+        job,
+        candidate_skill_entries=custom_entries,
+    )
+    dataiku = next(item for item in suggestions if item["requirement"] == "Dataiku")
+    assert dataiku["evidence_quote"] == "Used Dataiku DSS to prepare a reporting dataset for a university project."
+    assert "Dataiku" not in not_found

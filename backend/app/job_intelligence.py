@@ -35,14 +35,6 @@ _REQUIREMENT_LABEL = re.compile(
     r"must[- ]have|nice[- ]to[- ]have|required\s+skills?)\b\s*[:\-–]\s*(.*)",
     flags=re.IGNORECASE,
 )
-_REQUIREMENT_PHRASE = re.compile(
-    r"\b(?:experience\s+with|proficien(?:t|cy)\s+in|hands[- ]on\s+with|"
-    r"knowledge\s+of|familiarity\s+with|must\s+have|nice\s+to\s+have)\s+"
-    r"([^.;\n]{2,160})",
-    flags=re.IGNORECASE,
-)
-
-
 def _unique(items: list[str]) -> list[str]:
     result: list[str] = []
     seen: set[str] = set()

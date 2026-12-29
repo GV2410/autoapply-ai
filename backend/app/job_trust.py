@@ -195,6 +195,12 @@ def build_trust_report(job: Any, now: datetime | None = None) -> dict[str, Any]:
     last_seen = getattr(job, "last_seen_at", None)
     posted_at = str(getattr(job, "posted_at", "") or "")
     source_updated_at = str(getattr(job, "source_updated_at", "") or "")
+    # The Himalayas API documents pubDate as an update timestamp. Legacy
+    # records put it in posted_at, so preserve the old value as "updated"
+    # and leave the actual employer posting date unknown.
+    if source.casefold() == "himalayas":
+        source_updated_at = source_updated_at or posted_at
+        posted_at = ""
     posted_age = _age_days(posted_at, now)
     updated_age = _age_days(source_updated_at, now)
     first_seen_age = _age_days(first_seen, now)
@@ -403,16 +409,52 @@ def upsert_discovered_job(item: dict[str, Any], db: Any, now: datetime | None = 
             Job.external_id == external_id,
             Job.source == source,
         ).first()
-    if existing is None:
+    if existing is None and url:
         existing = db.query(Job).filter(Job.url == url).first()
+
+    incoming_hash = str(data.get("content_hash") or "")
     if existing is None:
-        existing = db.query(Job).filter(Job.listing_fingerprint == fingerprint).first()
+        possible = db.query(Job).filter(Job.listing_fingerprint == fingerprint).first()
+        if possible is not None:
+            same_source = str(possible.source or "").strip() == source
+            old_external_id = str(possible.external_id or "").strip()
+            new_external_id = str(data.get("external_id") or "").strip()
+            different_known_ids = bool(old_external_id and new_external_id and old_external_id != new_external_id)
+            old_hash = str(possible.content_hash or "") or listing_content_hash({
+                "title": possible.title,
+                "company": possible.company,
+                "location": possible.location,
+                "description": possible.description,
+            })
+            # Do not collapse two different requisition IDs from the same ATS.
+            # Cross-source matches are merged only when the normalised content
+            # is identical; otherwise keep both candidate-visible opportunities.
+            if same_source and not different_known_ids:
+                existing = possible
+            elif not same_source and incoming_hash and incoming_hash == old_hash:
+                existing = possible
+
     if existing is None:
-        existing = db.query(Job).filter(
+        possible = db.query(Job).filter(
             Job.title.ilike(title),
             Job.company.ilike(company),
             Job.location.ilike(location),
         ).first()
+        if possible is not None:
+            same_source = str(possible.source or "").strip() == source
+            old_external_id = str(possible.external_id or "").strip()
+            new_external_id = str(data.get("external_id") or "").strip()
+            different_known_ids = bool(old_external_id and new_external_id and old_external_id != new_external_id)
+            old_hash = str(possible.content_hash or "") or listing_content_hash({
+                "title": possible.title,
+                "company": possible.company,
+                "location": possible.location,
+                "description": possible.description,
+            })
+            if (same_source and not different_known_ids) or (
+                not same_source and incoming_hash and incoming_hash == old_hash
+            ):
+                existing = possible
 
     if existing is None:
         data["first_seen_at"] = now

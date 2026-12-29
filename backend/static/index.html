@@ -304,6 +304,33 @@
             <div class="profile-tip"><span>✦</span><div><strong>Accuracy over assumptions</strong><p>Only use achievements, grades and experience you can substantiate.</p></div></div>
           </aside>
         </div>
+        <section class="story-bank-card skill-profile-card" aria-labelledby="candidateSkillTitle">
+          <div class="card-heading">
+            <div><span class="section-kicker">YOUR CUSTOM SKILL TAXONOMY</span><h2 id="candidateSkillTitle">Skill Evidence Profile</h2></div>
+            <span class="secure-tag">◈ Private to your profile</span>
+          </div>
+          <p class="muted-copy">Add tools or skills AutoApply does not recognise yet. You can define aliases, proficiency and where you used each skill. Skills marked “Learning” appear as developing—not as a match. Notes are candidate-provided, not independently verified.</p>
+          <div class="skill-profile-form">
+            <label>Skill name<input id="candidateSkillName" maxlength="100" placeholder="e.g. Dataiku"></label>
+            <label>Aliases (comma separated)<input id="candidateSkillAliases" placeholder="e.g. Dataiku DSS"></label>
+            <label>Category<select id="candidateSkillCategory">
+              <option value="other">Other</option><option value="analytics">Analytics / BI</option><option value="data_engineering">Data engineering</option><option value="cloud_devops">Cloud / DevOps</option><option value="programming">Programming</option><option value="machine_learning">Machine learning / AI</option><option value="finance">Finance</option><option value="business">Business</option>
+            </select></label>
+            <label>Proficiency<select id="candidateSkillProficiency">
+              <option value="learning">Learning / in progress</option><option value="beginner">Beginner</option><option value="intermediate" selected>Intermediate</option><option value="advanced">Advanced</option>
+            </select></label>
+            <label>Where did you use it?<select id="candidateSkillEvidenceType">
+              <option value="self_reported">Self-reported</option><option value="coursework">Coursework</option><option value="project">Project</option><option value="internship">Internship</option><option value="freelance">Freelance</option><option value="self_study">Self-study</option><option value="work">Work experience</option>
+            </select></label>
+            <label class="full-span">Evidence note (optional)<textarea id="candidateSkillEvidenceNote" rows="2" maxlength="700" placeholder="Briefly describe a project, task or coursework where you used it. Do not add claims you cannot explain."></textarea></label>
+          </div>
+          <div class="form-actions">
+            <span id="candidateSkillFeedback" class="inline-feedback" role="status"></span>
+            <button class="primary-button" id="candidateSkillSaveButton" onclick="saveCandidateSkill()">Add custom skill ↗</button>
+            <button class="quiet-button" id="candidateSkillCancelButton" onclick="resetCandidateSkillForm()" hidden>Cancel edit</button>
+          </div>
+          <div id="candidateSkillsList" class="candidate-skills-list"><div class="prep-placeholder">Your custom skills will appear here.</div></div>
+        </section>
         <section class="story-bank-card">
           <div class="card-heading">
             <div><span class="section-kicker">YOUR REAL EXPERIENCES</span><h2>Story Bank</h2></div>

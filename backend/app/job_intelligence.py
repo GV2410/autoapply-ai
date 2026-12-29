@@ -104,6 +104,7 @@ def _unparsed_requirements(text: str, custom_skill_entries: list[dict] | None = 
         parts = re.split(r"\s*[,;|•]\s*|\s+\band\b\s+|\s+\bor\b\s+", candidate_text, flags=re.I)
         for part in parts:
             phrase = re.sub(r"\s+", " ", part.strip(" \t\r\n•*-:()[]{}"))
+            phrase = re.sub(r"[.,;:]+$", "", phrase).strip()
             if _looks_like_unmapped_technical_term(phrase, custom_skill_entries):
                 candidates.append(phrase)
     return _unique(candidates)[:20]

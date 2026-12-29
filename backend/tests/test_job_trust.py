@@ -274,3 +274,67 @@ def test_negated_otp_clause_does_not_hide_a_separate_aadhaar_request():
     )
     report = build_trust_report(job, now=datetime(2026, 12, 29))
     assert any(item["code"] == "sensitive_data_request" for item in report["review"]["signals"])
+
+
+
+def test_cross_source_fingerprint_does_not_merge_different_job_descriptions(job_session):
+    first_seen = datetime(2026, 12, 1)
+    first = {
+        "title": "Graduate Data Analyst",
+        "company": "Example Analytics",
+        "location": "Ahmedabad",
+        "description": "SQL and Excel reporting for the finance analytics team.",
+        "url": "https://jobs.ashbyhq.com/example/role-1",
+        "source": "Ashby",
+        "source_type": "public_ats",
+        "external_id": "role-1",
+    }
+    other = {
+        **first,
+        "description": "Python machine learning analyst role for a different business unit.",
+        "url": "https://adzuna.example/job/2",
+        "source": "Adzuna",
+        "source_type": "aggregator",
+        "external_id": "adz-2",
+    }
+    assert upsert_discovered_job(first, job_session, now=first_seen) is True
+    assert upsert_discovered_job(other, job_session, now=first_seen + timedelta(days=1)) is True
+    job_session.commit()
+    assert job_session.query(Job).count() == 2
+
+
+def test_different_known_requisition_ids_from_same_ats_are_not_merged(job_session):
+    first_seen = datetime(2026, 12, 1)
+    first = {
+        "title": "Graduate Data Analyst",
+        "company": "Example Analytics",
+        "location": "Ahmedabad",
+        "description": "SQL and Excel reporting role with weekly dashboards.",
+        "url": "https://jobs.ashbyhq.com/example/role-1",
+        "source": "Ashby",
+        "source_type": "public_ats",
+        "external_id": "role-1",
+    }
+    second = {
+        **first,
+        "url": "https://jobs.ashbyhq.com/example/role-2",
+        "external_id": "role-2",
+    }
+    assert upsert_discovered_job(first, job_session, now=first_seen) is True
+    assert upsert_discovered_job(second, job_session, now=first_seen + timedelta(days=1)) is True
+    job_session.commit()
+    assert job_session.query(Job).count() == 2
+
+
+def test_himalayas_pubdate_is_reported_as_source_update_not_employer_posted_date():
+    job = _job(
+        source="Himalayas",
+        source_type="remote_api",
+        posted_at="2026-12-28T10:00:00Z",
+        source_updated_at="",
+    )
+    report = build_trust_report(job, now=datetime(2026, 12, 29))
+    assert report["freshness"]["posted_at"] == ""
+    assert report["freshness"]["posting_status"] == "Employer posting date not supplied"
+    assert report["freshness"]["source_updated_at"] == "2026-12-28T10:00:00Z"
+    assert report["freshness"]["source_updated_age_days"] == 0

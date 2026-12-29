@@ -88,3 +88,51 @@ def test_short_job_description_returns_na_instead_of_a_numeric_percentage():
     )
     assert result["score"] is None
     assert result["status"] == "insufficient_data"
+
+
+
+def test_candidate_custom_skill_alias_matches_and_is_identified_as_custom():
+    entries = [{
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "proficiency": "intermediate",
+        "evidence_type": "project",
+        "evidence_note": "Used in a university analytics project.",
+    }]
+    result = score_job(
+        "BSc Data Science profile.",
+        "Graduate reporting analyst role requiring Dataiku DSS and SQL to prepare reliable weekly business reports.",
+        candidate_skills="SQL",
+        candidate_skill_entries=entries,
+    )
+    assert "Dataiku" in result["matched_skills"]
+    assert "SQL" in result["matched_skills"]
+    assert result["custom_skills"] == ["Dataiku"]
+    assert result["developing_skills"] == []
+
+
+def test_learning_custom_skill_is_developing_not_a_matched_skill():
+    entries = [{
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "proficiency": "learning",
+        "evidence_type": "self_study",
+        "evidence_note": "Following an introductory course.",
+    }]
+    result = score_job(
+        "BSc Data Science profile.",
+        "Graduate reporting analyst role requiring Dataiku DSS to prepare reliable weekly business reports.",
+        candidate_skill_entries=entries,
+    )
+    assert result["matched_skills"] == []
+    assert result["developing_skills"] == ["Dataiku"]
+    assert result["missing_skills"] == []
+    assert result["breakdown"]["skills"]["score"] == 0
+
+
+def test_candidate_custom_skill_does_not_change_shared_builtin_taxonomy():
+    from app.skill_catalog import detect_skill_keys
+
+    entries = [{"name": "Dataiku", "aliases": ["Dataiku DSS"], "proficiency": "advanced"}]
+    assert "candidate:dataiku" in detect_skill_keys("We use Dataiku DSS", entries)
+    assert "candidate:dataiku" not in detect_skill_keys("We use Dataiku DSS")

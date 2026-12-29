@@ -21,7 +21,7 @@ from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
-from .job_trust import build_trust_report, upsert_discovered_job
+from .job_trust import build_trust_report, listing_fingerprint, upsert_discovered_job
 
 init_db()
 app = FastAPI(title="AutoApply AI", version="0.17.0")
@@ -382,11 +382,13 @@ def create_job(payload: JobIn, db: Session = Depends(get_db)):
     created = upsert_discovered_job(payload.model_dump(), db)
     db.commit()
     if not created:
-        existing = db.query(Job).filter(
-            Job.listing_fingerprint == __import__(
-                "app.job_trust", fromlist=["listing_fingerprint"]
-            ).listing_fingerprint(payload.title, payload.company, payload.location)
-        ).first()
+        existing = db.query(Job).filter(Job.url == payload.url).first() if payload.url else None
+        if existing is None:
+            existing = db.query(Job).filter(
+                Job.listing_fingerprint == listing_fingerprint(
+                    payload.title, payload.company, payload.location
+                )
+            ).first()
         return {
             "id": existing.id if existing else None,
             "duplicate": True,

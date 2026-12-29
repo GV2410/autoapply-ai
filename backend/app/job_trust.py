@@ -163,12 +163,21 @@ def _split_sentences(text: str) -> list[str]:
     ]
 
 
+def _clauses(sentence: str) -> list[str]:
+    # Negation must be scoped to its clause. A "no application fee" clause
+    # must not suppress a separate "pay a training deposit" instruction.
+    return [
+        part.strip()
+        for part in re.split(r"\\b(?:but|however|although|yet)\\b|[;]", sentence, flags=re.I)
+        if part.strip()
+    ]
+
+
 def _payment_request_sentence(sentence: str) -> bool:
-    if not _PAYMENT_REQUEST.search(sentence):
-        return False
-    if _FEE_NEGATION.search(sentence):
-        return False
-    return True
+    return any(
+        _PAYMENT_REQUEST.search(clause) and not _FEE_NEGATION.search(clause)
+        for clause in _clauses(sentence)
+    )
 
 
 def build_trust_report(job: Any, now: datetime | None = None) -> dict[str, Any]:
@@ -238,8 +247,10 @@ def build_trust_report(job: Any, now: datetime | None = None) -> dict[str, Any]:
         )
 
     sensitive_sentences = [
-        sentence for sentence in sentences
-        if _SENSITIVE_REQUEST.search(sentence) and not _SENSITIVE_NEGATION.search(sentence)
+        clause
+        for sentence in sentences
+        for clause in _clauses(sentence)
+        if _SENSITIVE_REQUEST.search(clause) and not _SENSITIVE_NEGATION.search(clause)
     ]
     if sensitive_sentences:
         severity = "high" if re.search(r"\b(?:otp|upi pin|cvv|debit card|credit card)\b", " ".join(sensitive_sentences), re.I) else "medium"

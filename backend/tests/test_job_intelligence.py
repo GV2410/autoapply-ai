@@ -96,3 +96,12 @@ def test_analyser_uses_candidate_custom_skill_aliases_without_global_mutation():
     assert result["custom_skills"] == ["Dataiku"]
     assert "Dataiku" not in result["unparsed_requirements"]
     assert "candidate:dataiku" not in detect_skill_keys("Technical skills: Dataiku DSS, SQL.")
+
+
+
+def test_unparsed_requirement_detector_ignores_unlabelled_descriptive_prose():
+    result = analyse_job_description(
+        "Graduate analyst role. Candidates should have experience with cross-functional teams, "
+        "written communication and business reporting. The role involves learning on the job."
+    )
+    assert result["unparsed_requirements"] == []

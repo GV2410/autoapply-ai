@@ -23,4 +23,6 @@ def test_india_jd_benchmark_meets_minimum_regression_quality_gates():
     assert result["cgpa_exact_accuracy"] >= 0.90, result
     assert result["graduation_year_exact_accuracy"] >= 0.85, result
     assert result["degree_level_recall"] >= 0.90, result
+    assert result["unparsed_requirement_detection"]["precision"] >= 0.80, result
+    assert result["unparsed_requirement_detection"]["recall"] >= 0.80, result
     assert "do not establish accuracy on live" in result["caveat"]

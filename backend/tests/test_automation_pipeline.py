@@ -546,3 +546,12 @@ def test_batch_review_uses_candidate_custom_skill_aliases(client_and_session):
     result = response.json()["results"][0]
     assert "Dataiku" in result["matched_skills"]
     assert result["developing_skills"] == []
+
+
+
+def test_candidate_skill_api_requires_a_candidate_profile(client_and_session):
+    client, _ = client_and_session
+    assert client.get("/api/candidate/skills").json() == []
+    response = client.post("/api/candidate/skills", json={"name": "Dataiku"})
+    assert response.status_code == 400
+    assert "Save your candidate profile" in response.json()["detail"]

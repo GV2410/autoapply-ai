@@ -8,6 +8,8 @@ def test_fastapi_app_imports_and_registers_discovery_routes(monkeypatch):
     paths = {route.path for route in app.routes if hasattr(route, "path")}
     assert "/api/jobs/discover" in paths
     assert "/api/jobs/discover/india" in paths
+    assert "/api/candidate/skills" in paths
+    assert "/api/candidate/skills/{skill_id}" in paths
     assert "/api/candidate/stories" in paths
     assert "/api/candidate/stories/{story_id}" in paths
     assert "/api/ai/local-status" in paths

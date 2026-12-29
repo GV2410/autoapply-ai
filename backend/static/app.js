@@ -32,6 +32,8 @@ let preparationApplicationId = null;
 let currentResumeVersionData = null;
 let lastAutomationBatchRun = null;
 let automationIntegrationStatus = null;
+let candidateSkillRecords = [];
+let editingCandidateSkillId = null;
 
 function toast(message, type = "success") {
   const element = $("toast");
@@ -78,6 +80,7 @@ function showView(name) {
   }
   if (name === "profile") {
     loadProfile();
+    loadCandidateSkills();
     loadCandidateStories();
   }
   if (name === "discover") loadJobs();
@@ -129,6 +132,7 @@ async function saveProfile() {
     });
     setFeedback("profileSaveMsg", "Profile saved. Your matching profile is up to date.", "success");
     updateProfileReadiness();
+    await loadCandidateSkills();
     toast("Profile saved successfully.");
   } catch (error) {
     setFeedback("profileSaveMsg", error.message, "error");
@@ -183,6 +187,146 @@ function updateProfileReadiness(profile) {
   const completed = checks.filter(Boolean).length;
   const percent = Math.round(completed / checks.length * 100);
   $("profileCompletion").textContent = percent + "%";
+}
+
+async function loadCandidateSkills() {
+  const root = $("candidateSkillsList");
+  if (!root) return;
+  try {
+    candidateSkillRecords = await api("/api/candidate/skills");
+    renderCandidateSkills(candidateSkillRecords);
+  } catch (error) {
+    root.innerHTML = '<div class="prep-placeholder">' + escapeHtml(error.message) + '</div>';
+  }
+}
+
+function renderCandidateSkills(skills) {
+  const root = $("candidateSkillsList");
+  if (!root) return;
+  if (!skills.length) {
+    root.innerHTML = '<div class="prep-placeholder"><strong>No custom skills yet.</strong><p>Add a skill such as Dataiku, VBA or a specialised finance tool when it is missing from the built-in catalogue.</p></div>';
+    return;
+  }
+  const categoryLabels = {
+    analytics: "Analytics / BI",
+    data_engineering: "Data engineering",
+    cloud_devops: "Cloud / DevOps",
+    programming: "Programming",
+    machine_learning: "Machine learning / AI",
+    finance: "Finance",
+    business: "Business",
+    other: "Other"
+  };
+  const levelLabels = {
+    learning: "Learning",
+    beginner: "Beginner",
+    intermediate: "Intermediate",
+    advanced: "Advanced"
+  };
+  const sourceLabels = {
+    self_reported: "Self-reported",
+    coursework: "Coursework",
+    project: "Project",
+    internship: "Internship",
+    freelance: "Freelance",
+    self_study: "Self-study",
+    work: "Work experience"
+  };
+  root.innerHTML = skills.map(item => {
+    const aliases = (item.aliases || []).length
+      ? '<p class="candidate-skill-aliases"><b>Aliases:</b> ' + item.aliases.map(escapeHtml).join(" · ") + '</p>' : "";
+    const note = item.evidence_note
+      ? '<p class="candidate-skill-evidence"><b>Evidence note:</b> ' + escapeHtml(item.evidence_note) + '</p>' : "";
+    return '<article class="candidate-skill-item">' +
+      '<div class="candidate-skill-main"><h3>' + escapeHtml(item.name) + '</h3><div class="candidate-skill-meta">' +
+      '<span>' + escapeHtml(categoryLabels[item.category] || "Other") + '</span>' +
+      '<span class="skill-level ' + escapeHtml(item.proficiency) + '">' + escapeHtml(levelLabels[item.proficiency] || item.proficiency) + '</span>' +
+      '<span>' + escapeHtml(sourceLabels[item.evidence_type] || "Self-reported") + '</span></div>' +
+      aliases + note +
+      '<p class="candidate-skill-disclaimer">Candidate-provided profile detail; not independently verified.</p></div>' +
+      '<div class="candidate-skill-actions"><button class="quiet-button" onclick="editCandidateSkill(' + Number(item.id) + ')">Edit</button>' +
+      '<button class="story-delete" onclick="deleteCandidateSkill(' + Number(item.id) + ')" aria-label="Remove ' + escapeHtml(item.name) + '">Remove</button></div>' +
+      '</article>';
+  }).join("");
+}
+
+function resetCandidateSkillForm() {
+  editingCandidateSkillId = null;
+  ["candidateSkillName", "candidateSkillAliases", "candidateSkillEvidenceNote"].forEach(id => {
+    if ($(id)) $(id).value = "";
+  });
+  if ($("candidateSkillCategory")) $("candidateSkillCategory").value = "other";
+  if ($("candidateSkillProficiency")) $("candidateSkillProficiency").value = "beginner";
+  if ($("candidateSkillEvidenceType")) $("candidateSkillEvidenceType").value = "self_reported";
+  if ($("candidateSkillSaveButton")) $("candidateSkillSaveButton").textContent = "Add custom skill ↗";
+  if ($("candidateSkillCancelButton")) $("candidateSkillCancelButton").hidden = true;
+  setFeedback("candidateSkillFeedback", "");
+}
+
+function editCandidateSkill(skillId) {
+  const item = candidateSkillRecords.find(skill => Number(skill.id) === Number(skillId));
+  if (!item) return;
+  editingCandidateSkillId = Number(skillId);
+  $("candidateSkillName").value = item.name || "";
+  $("candidateSkillAliases").value = (item.aliases || []).join(", ");
+  $("candidateSkillCategory").value = item.category || "other";
+  $("candidateSkillProficiency").value = item.proficiency || "beginner";
+  $("candidateSkillEvidenceType").value = item.evidence_type || "self_reported";
+  $("candidateSkillEvidenceNote").value = item.evidence_note || "";
+  $("candidateSkillSaveButton").textContent = "Save skill changes";
+  $("candidateSkillCancelButton").hidden = false;
+  setFeedback("candidateSkillFeedback", "Editing " + item.name + ". Save to update this skill.");
+  $("candidateSkillName").focus();
+}
+
+async function saveCandidateSkill() {
+  const name = val("candidateSkillName");
+  if (name.length < 2) {
+    setFeedback("candidateSkillFeedback", "Enter a skill name with at least two characters.", "error");
+    $("candidateSkillName").focus();
+    return;
+  }
+  const payload = {
+    name,
+    aliases: commaList("candidateSkillAliases"),
+    category: val("candidateSkillCategory") || "other",
+    proficiency: val("candidateSkillProficiency") || "beginner",
+    evidence_type: val("candidateSkillEvidenceType") || "self_reported",
+    evidence_note: val("candidateSkillEvidenceNote")
+  };
+  const button = $("candidateSkillSaveButton");
+  if (button) button.disabled = true;
+  try {
+    const path = editingCandidateSkillId
+      ? "/api/candidate/skills/" + editingCandidateSkillId
+      : "/api/candidate/skills";
+    await api(path, {
+      method: editingCandidateSkillId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    resetCandidateSkillForm();
+    await loadCandidateSkills();
+    toast("Skill profile updated. Matching will use your new skill aliases.");
+  } catch (error) {
+    setFeedback("candidateSkillFeedback", error.message, "error");
+    toast(error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function deleteCandidateSkill(skillId) {
+  const item = candidateSkillRecords.find(skill => Number(skill.id) === Number(skillId));
+  if (!item || !window.confirm("Remove " + item.name + " and its aliases from your custom skill profile?")) return;
+  try {
+    await api("/api/candidate/skills/" + Number(skillId), { method: "DELETE" });
+    if (editingCandidateSkillId === Number(skillId)) resetCandidateSkillForm();
+    await loadCandidateSkills();
+    toast("Custom skill removed from your profile.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
 }
 
 async function loadCandidateStories() {
@@ -569,10 +713,12 @@ async function reviewJob(jobId) {
   const evidenceHtml = (extracted.evidence || []).slice(0, 5).map(item =>
     '<li><b>' + escapeHtml(item.field.replaceAll("_", " ")) + ':</b> ' + escapeHtml(item.text) + '</li>'
   ).join("");
-  const fitSkillsHtml = fit && (fit.matched_skills?.length || fit.missing_skills?.length)
+  const fitSkillsHtml = fit && (fit.matched_skills?.length || fit.missing_skills?.length || fit.developing_skills?.length)
     ? '<div class="review-skill-detail">' +
-      (fit.matched_skills?.length ? '<p><b>Matched:</b> ' + fit.matched_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
-      (fit.missing_skills?.length ? '<p><b>Not detected in your CV/profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.matched_skills?.length ? '<p><b>Matched in your profile:</b> ' + fit.matched_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.developing_skills?.length ? '<p><b>Still learning:</b> ' + fit.developing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.missing_skills?.length ? '<p><b>Not found in your profile:</b> ' + fit.missing_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
+      (fit.custom_skills?.length ? '<p><b>Matched using your custom aliases:</b> ' + fit.custom_skills.map(escapeHtml).join(" · ") + '</p>' : '') +
       '</div>' : "";
   const unparsed = (fit?.unparsed_requirements?.length ? fit.unparsed_requirements : extracted.unparsed_requirements) || [];
   const coverageHtml = '<div class="review-coverage-warning"><strong>Unparsed requirements? Check the original job description.</strong><p>' +
@@ -1658,7 +1804,7 @@ async function refreshStats() {
 
 async function loadEverything() {
   await loadProfile();
-  await Promise.all([loadJobs(), refreshStats(), loadSourceStatus()]);
+  await Promise.all([loadCandidateSkills(), loadCandidateStories(), loadJobs(), refreshStats(), loadSourceStatus()]);
 }
 
 $("prepLocalConsent")?.addEventListener("change", updateHumanizeButtonState);
@@ -1821,6 +1967,7 @@ function renderAutomationBatchResults(record) {
       ? Math.round(Number(item.score)) + "/100" : "N/A · insufficient data";
     const matched = Array.isArray(item.matched_skills) ? item.matched_skills.join(", ") : "";
     const missing = Array.isArray(item.missing_skills) ? item.missing_skills.join(", ") : "";
+    const developing = Array.isArray(item.developing_skills) ? item.developing_skills.join(", ") : "";
     return '<article class="batch-result-row">' +
       '<label class="batch-result-select" title="' + (canSave ? "Select this job to save it" : "This job has a known eligibility mismatch or cannot be saved") + '">' +
       '<input type="checkbox" data-batch-select="' + Number(item.job_id) + '" ' +
@@ -1833,7 +1980,8 @@ function renderAutomationBatchResults(record) {
       '<p class="batch-result-reason">' + escapeHtml(item.decision_reason || "") + '</p>' +
       '<div class="batch-result-skills">' +
       (matched ? '<span><b>Matched:</b> ' + escapeHtml(matched) + '</span>' : '') +
-      (missing ? '<span><b>Missing:</b> ' + escapeHtml(missing) + '</span>' : '') +
+      (developing ? '<span><b>Learning:</b> ' + escapeHtml(developing) + '</span>' : '') +
+      (missing ? '<span><b>Not in profile:</b> ' + escapeHtml(missing) + '</span>' : '') +
       '</div>' + ai + (item.error ? '<p class="batch-error">' + escapeHtml(item.error) + '</p>' : '') +
       tailored + '</div>' +
       '<div class="batch-result-side"><span class="batch-decision ' + escapeHtml(decision) + '">' + escapeHtml(decision) + '</span>' +

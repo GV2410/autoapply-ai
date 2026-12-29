@@ -441,3 +441,117 @@ def test_integration_status_exposes_free_local_alternatives(client_and_session, 
     assert result["openai"]["cost"] == "paid_metered_api"
     assert result["google_workspace"]["enabled"] is False
     assert result["linkedin_scraping"]["enabled"] is False
+
+
+
+def test_candidate_custom_skill_profile_crud_and_match_integration(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db, resume_text="")
+    job = seed_job(
+        db,
+        description=(
+            "Graduate reporting analyst role. Technical skills include Dataiku DSS for data preparation "
+            "and SQL for repeatable weekly reporting across finance operations."
+        ),
+    )
+
+    created = client.post("/api/candidate/skills", json={
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "category": "analytics",
+        "proficiency": "intermediate",
+        "evidence_type": "project",
+        "evidence_note": "Used in a university reporting project.",
+    })
+    assert created.status_code == 200, created.text
+    skill = created.json()
+    assert skill["name"] == "Dataiku"
+    assert skill["aliases"] == ["Dataiku DSS"]
+    assert skill["evidence_type"] == "project"
+
+    listed = client.get("/api/candidate/skills").json()
+    assert len(listed) == 1
+    assert listed[0]["id"] == skill["id"]
+
+    analysed = client.post(f"/api/jobs/{job.id}/analyse", json={"apply_suggestions": False})
+    assert analysed.status_code == 200, analysed.text
+    assert "Dataiku" in analysed.json()["extracted"]["skills"]
+    assert "Dataiku" in analysed.json()["extracted"]["custom_skills"]
+    assert "Dataiku DSS" not in analysed.json()["extracted"]["unparsed_requirements"]
+
+    match = client.get(f"/api/jobs/{job.id}/match")
+    assert match.status_code == 200, match.text
+    assert "Dataiku" in match.json()["matched_skills"]
+    assert match.json()["custom_skills"] == ["Dataiku"]
+
+    updated = client.put(f"/api/candidate/skills/{skill['id']}", json={
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "category": "analytics",
+        "proficiency": "learning",
+        "evidence_type": "self_study",
+        "evidence_note": "Following an introductory course.",
+    })
+    assert updated.status_code == 200, updated.text
+    developing_match = client.get(f"/api/jobs/{job.id}/match").json()
+    assert "Dataiku" not in developing_match["matched_skills"]
+    assert developing_match["developing_skills"] == ["Dataiku"]
+    assert developing_match["missing_skills"] == []
+
+    deleted = client.delete(f"/api/candidate/skills/{skill['id']}")
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert client.get("/api/candidate/skills").json() == []
+
+
+def test_candidate_skill_api_rejects_builtin_and_duplicate_aliases(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db)
+    builtin = client.post("/api/candidate/skills", json={"name": "Python"})
+    assert builtin.status_code == 409
+    assert "built-in skill catalogue" in builtin.json()["detail"]
+
+    created = client.post("/api/candidate/skills", json={
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+    })
+    assert created.status_code == 200
+    duplicate = client.post("/api/candidate/skills", json={
+        "name": "Dataiku DSS",
+        "aliases": ["Dataiku"],
+    })
+    assert duplicate.status_code == 409
+
+
+def test_batch_review_uses_candidate_custom_skill_aliases(client_and_session):
+    client, db = client_and_session
+    seed_candidate(db)
+    job = seed_job(
+        db,
+        description=(
+            "Graduate reporting analyst role. Technical skills include Dataiku DSS and SQL. "
+            "Prepare and validate weekly reporting datasets for finance teams."
+        ),
+    )
+    skill = client.post("/api/candidate/skills", json={
+        "name": "Dataiku",
+        "aliases": ["Dataiku DSS"],
+        "proficiency": "advanced",
+        "evidence_type": "project",
+    })
+    assert skill.status_code == 200, skill.text
+
+    response = client.post("/api/pipeline/batch-review", json={"job_ids": [job.id]})
+    assert response.status_code == 200, response.text
+    result = response.json()["results"][0]
+    assert "Dataiku" in result["matched_skills"]
+    assert result["developing_skills"] == []
+
+
+
+def test_candidate_skill_api_requires_a_candidate_profile(client_and_session):
+    client, _ = client_and_session
+    assert client.get("/api/candidate/skills").json() == []
+    response = client.post("/api/candidate/skills", json={"name": "Dataiku"})
+    assert response.status_code == 400
+    assert "Save your candidate profile" in response.json()["detail"]

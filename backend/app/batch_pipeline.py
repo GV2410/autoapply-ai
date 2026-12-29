@@ -79,6 +79,7 @@ def run_batch_review(
     use_ai_tailoring: bool = False,
     relevance_fn=None,
     tailor_fn=None,
+    candidate_skill_entries: list[dict] | None = None,
 ) -> dict[str, Any]:
     from .openai_assistant import check_job_relevance, tailor_resume_with_openai
 
@@ -130,6 +131,8 @@ def run_batch_review(
                 "dimensions_scored": 0,
                 "matched_skills": [],
                 "missing_skills": [],
+                "developing_skills": [],
+                "custom_skills": [],
                 "eligibility": {},
                 "ai_relevance": None,
                 "ai_tailoring": None,
@@ -145,6 +148,7 @@ def run_batch_review(
                     candidate_location=str(_candidate_value(candidate, "location", "") or ""),
                     job_title=item["title"],
                     job_location=item["location"],
+                    candidate_skill_entries=candidate_skill_entries,
                 )
                 eligibility = evaluate_eligibility(candidate, job)
                 decision, reason = _decision(match, eligibility)
@@ -153,6 +157,8 @@ def run_batch_review(
                     "dimensions_scored": match.get("dimensions_scored", 0),
                     "matched_skills": match.get("matched_skills", []),
                     "missing_skills": match.get("missing_skills", []),
+                    "developing_skills": match.get("developing_skills", []),
+                    "custom_skills": match.get("custom_skills", []),
                     "eligibility": eligibility,
                     "decision": decision,
                     "decision_reason": reason,

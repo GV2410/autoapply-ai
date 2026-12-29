@@ -284,3 +284,16 @@ Implemented on the follow-on quality branch:
 - Honest free-vs-optional-paid integration status table.
 
 Research reference: SkillNER (https://github.com/AnasAito/SkillNER) demonstrates rule-based extraction and skill normalization, while ESCO (https://esco.ec.europa.eu/en/about-esco/what-esco) provides a structured occupation/skill taxonomy. AutoApply stays local-first and lightweight rather than shipping a large NLP model. The design rationale and limitations are in BATCH_AUTOMATION_PIPELINE_V0_14.md.
+
+## v0.16 — Candidate Skill Evidence Profile and India-style benchmark
+
+Implemented on the v0.16 feature branch:
+- Candidate-owned custom skill names and aliases with category, proficiency, evidence type and optional evidence notes.
+- Private CRUD API and Profile UI; alias collisions and built-in terms are rejected.
+- Candidate-defined aliases flow into JD extraction, match scoring, local batch review and preparation evidence lookup.
+- Skills marked Learning are shown as developing and are excluded from matched skill scoring.
+- Added a 20-case synthetic India-style JD parser benchmark and CI quality gates.
+
+Research direction: SkillNER provides a useful rule-based extraction reference (https://github.com/AnasAito/SkillNER); ESCO provides a structured but European-market occupation/skill taxonomy (https://esco.ec.europa.eu/en/about-esco/what-esco); NCO-2015 is a more locally relevant Indian occupation-classification reference (https://dge.gov.in/dge/nco-2015). Any future import should preserve source/version metadata and be human-reviewed before influencing candidate scores.
+
+Limits: skill proficiency/evidence is candidate-provided and is not independently verified. The benchmark is authored synthetic data, not a labelled sample of live Indian job postings. It measures regression behaviour, not real-world market accuracy.

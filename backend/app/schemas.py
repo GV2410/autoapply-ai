@@ -34,6 +34,41 @@ class CandidateIn(BaseModel):
             raise ValueError("CGPA cannot be greater than its declared scale.")
         return self
 
+class CandidateSkillIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    aliases: list[str] = Field(default_factory=list, max_length=12)
+    category: Literal[
+        "analytics", "data_engineering", "cloud_devops", "programming",
+        "machine_learning", "finance", "business", "other",
+    ] = "other"
+    proficiency: Literal["learning", "beginner", "intermediate", "advanced"] = "beginner"
+    evidence_type: Literal[
+        "self_reported", "coursework", "project", "internship",
+        "freelance", "self_study", "work",
+    ] = "self_reported"
+    evidence_note: str = Field(default="", max_length=700)
+
+    @field_validator("name", "evidence_note", mode="before")
+    @classmethod
+    def strip_skill_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("aliases")
+    @classmethod
+    def clean_skill_aliases(cls, values):
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for value in values:
+            alias = value.strip()
+            if len(alias) > 80:
+                raise ValueError("Skill aliases must be 80 characters or fewer.")
+            key = re.sub(r"\s+", " ", alias.casefold())
+            if alias and key not in seen:
+                cleaned.append(alias)
+                seen.add(key)
+        return cleaned
+
+
 class CandidateStoryIn(BaseModel):
     category: Literal["internship", "project", "leadership", "coursework", "freelance", "other"] = "project"
     title: str = Field(min_length=3, max_length=160)

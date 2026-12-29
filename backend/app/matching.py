@@ -5,7 +5,7 @@ import re
 from typing import Optional
 
 from .job_intelligence import analyse_job_description
-from .skill_catalog import detect_skill_keys, display_skill_labels
+from .skill_catalog import custom_skill_key, detect_skill_map, detect_skill_keys, display_skill_labels
 
 
 STOP = {
@@ -109,6 +109,8 @@ def _insufficient_result(job_text: str) -> dict:
         "missing_terms": [],
         "matched_skills": [],
         "missing_skills": [],
+        "developing_skills": [],
+        "custom_skills": [],
         "unparsed_requirements": [],
         "coverage_notice": (
             "No reliable percentage can be calculated from an empty or very short description. "
@@ -130,6 +132,7 @@ def score_job(
     candidate_location: str = "",
     job_title: str = "",
     job_location: str = "",
+    candidate_skill_entries: list[dict] | None = None,
 ) -> dict:
     """Calculate a transparent compatibility score, or N/A where evidence is thin.
 
@@ -145,15 +148,57 @@ def score_job(
 
     resume = f"{resume_text or ''} {candidate_skills or ''}"
     jd = f"{job_title or ''} {description}"
-    candidate_skill_set = _detected_skills(resume)
-    required_skill_set = _detected_skills(description)
+    skill_entries = candidate_skill_entries or []
+    confirmed_entries = [
+        entry for entry in skill_entries
+        if str(entry.get("proficiency") or "beginner") != "learning"
+    ]
+    developing_entries = [
+        entry for entry in skill_entries
+        if str(entry.get("proficiency") or "beginner") == "learning"
+    ]
+    confirmed_profile_terms = " ".join(
+        " ".join([str(entry.get("name") or ""), *[str(alias) for alias in (entry.get("aliases") or [])]])
+        for entry in confirmed_entries
+    )
+    candidate_skill_map = detect_skill_map(
+        f"{resume} {confirmed_profile_terms}",
+        confirmed_entries,
+    )
+    required_skill_map = detect_skill_map(description, skill_entries)
+    required_skill_set = set(required_skill_map)
+    candidate_skill_set = set(candidate_skill_map)
+    developing_skill_keys = {
+        custom_skill_key(str(entry.get("name") or ""))
+        for entry in developing_entries
+        if entry.get("name")
+    } & required_skill_set
     matched_skill_keys = candidate_skill_set & required_skill_set
-    missing_skill_keys = required_skill_set - candidate_skill_set
-    matched_skills = display_skill_labels(matched_skill_keys)
-    missing_skills = display_skill_labels(missing_skill_keys)
+    developing_skill_keys -= matched_skill_keys
+    missing_skill_keys = required_skill_set - matched_skill_keys - developing_skill_keys
+    matched_skills = sorted(
+        {required_skill_map[key] for key in matched_skill_keys},
+        key=str.casefold,
+    )
+    developing_skills = sorted(
+        {required_skill_map[key] for key in developing_skill_keys},
+        key=str.casefold,
+    )
+    missing_skills = sorted(
+        {required_skill_map[key] for key in missing_skill_keys},
+        key=str.casefold,
+    )
+    custom_skills = sorted(
+        {
+            required_skill_map[key]
+            for key in required_skill_set
+            if key.startswith("candidate:")
+        },
+        key=str.casefold,
+    )
 
     skill_score = (
-        round(100 * len(matched_skills) / len(required_skill_set))
+        round(100 * len(matched_skill_keys) / len(required_skill_set))
         if required_skill_set else None
     )
 
@@ -175,7 +220,7 @@ def score_job(
         overall = round(sum(item["score"] * item["weight"] for item in available) / total_weight)
         status = "scored"
 
-    analysis = analyse_job_description(description)
+    analysis = analyse_job_description(description, custom_skill_entries=skill_entries)
     return {
         "score": overall,
         "status": status,
@@ -183,6 +228,8 @@ def score_job(
         "missing_terms": missing_terms[:25],
         "matched_skills": matched_skills,
         "missing_skills": missing_skills,
+        "developing_skills": developing_skills,
+        "custom_skills": custom_skills,
         "unparsed_requirements": analysis.get("unparsed_requirements", []),
         "coverage_notice": analysis.get("coverage_notice") or (
             "This score uses a curated skill dictionary. Compare the original job description for requirements the parser may not recognise."

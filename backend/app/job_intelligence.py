@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .skill_catalog import SKILL_LABELS, ALL_SKILL_ALIASES, detect_skill_labels, is_known_skill_phrase
+from .skill_catalog import SKILL_LABELS, ALL_SKILL_ALIASES, detect_skill_map, is_known_skill_phrase
 from .text_utils import clean_job_text
 
 
@@ -35,14 +35,6 @@ _REQUIREMENT_LABEL = re.compile(
     r"must[- ]have|nice[- ]to[- ]have|required\s+skills?)\b\s*[:\-–]\s*(.*)",
     flags=re.IGNORECASE,
 )
-_REQUIREMENT_PHRASE = re.compile(
-    r"\b(?:experience\s+with|proficien(?:t|cy)\s+in|hands[- ]on\s+with|"
-    r"knowledge\s+of|familiarity\s+with|must\s+have|nice\s+to\s+have)\s+"
-    r"([^.;\n]{2,160})",
-    flags=re.IGNORECASE,
-)
-
-
 def _unique(items: list[str]) -> list[str]:
     result: list[str] = []
     seen: set[str] = set()
@@ -60,13 +52,19 @@ def _context(text: str, match: re.Match[str], radius: int = 85) -> str:
     return re.sub(r"\s+", " ", text[start:end]).strip()
 
 
-def _looks_like_unmapped_technical_term(value: str) -> bool:
+def _looks_like_unmapped_technical_term(value: str, custom_skill_entries: list[dict] | None = None) -> bool:
     phrase = re.sub(r"\s+", " ", value.strip(" \t\r\n•*-:()[]{}"))
+    # Remove sentence punctuation left on the final item in a labelled list.
+    phrase = re.sub(r"[.,;:]+$", "", phrase).strip()
     if not phrase or len(phrase) > 70:
         return False
     lowered = phrase.casefold()
     if lowered in _IGNORED_REQUIREMENTS or is_known_skill_phrase(phrase):
         return False
+    for entry in custom_skill_entries or []:
+        known = [str(entry.get("name") or "")] + [str(item) for item in (entry.get("aliases") or [])]
+        if any(lowered == item.strip().casefold() for item in known if item.strip()):
+            return False
     words = re.findall(r"[A-Za-z][A-Za-z0-9+#./-]*", phrase)
     if not words or len(words) > 6:
         return False
@@ -82,7 +80,7 @@ def _looks_like_unmapped_technical_term(value: str) -> bool:
     )
 
 
-def _unparsed_requirements(text: str) -> list[str]:
+def _unparsed_requirements(text: str, custom_skill_entries: list[dict] | None = None) -> list[str]:
     candidates: list[str] = []
     for line in text.splitlines():
         clean_line = re.sub(r"\s+", " ", line).strip()
@@ -91,18 +89,23 @@ def _unparsed_requirements(text: str) -> list[str]:
         candidate_text = ""
         labelled = _REQUIREMENT_LABEL.search(clean_line)
         if labelled:
-            candidate_text = labelled.group(1)
-        else:
-            explicit = _REQUIREMENT_PHRASE.search(clean_line)
-            if explicit:
-                candidate_text = explicit.group(1)
+            candidate_text = re.split(
+                r"(?<=[.!?])\s+(?=[A-Za-z0-9])",
+                labelled.group(1),
+                maxsplit=1,
+            )[0]
+        # Deliberately do not infer unfamiliar skills from free-form prose such
+        # as "experience with..." or "knowledge of...". Those phrases are too
+        # broad and produced false positives in the authored India benchmark.
+        # The UI still tells candidates to check the original job description.
         if not candidate_text:
             continue
         # Split common list separators without splitting names such as CI/CD.
         parts = re.split(r"\s*[,;|•]\s*|\s+\band\b\s+|\s+\bor\b\s+", candidate_text, flags=re.I)
         for part in parts:
             phrase = re.sub(r"\s+", " ", part.strip(" \t\r\n•*-:()[]{}"))
-            if _looks_like_unmapped_technical_term(phrase):
+            phrase = re.sub(r"[.,;:]+$", "", phrase).strip()
+            if _looks_like_unmapped_technical_term(phrase, custom_skill_entries):
                 candidates.append(phrase)
     return _unique(candidates)[:20]
 
@@ -130,7 +133,11 @@ def _extract_cgpa(text: str) -> tuple[float | None, float | None, re.Match[str] 
     return None, None, None
 
 
-def analyse_job_description(description: str) -> dict[str, Any]:
+def analyse_job_description(
+    description: str,
+    *,
+    custom_skill_entries: list[dict] | None = None,
+) -> dict[str, Any]:
     text = clean_job_text(description)
     lower = text.casefold()
     evidence: list[dict[str, str]] = []
@@ -166,8 +173,18 @@ def analyse_job_description(description: str) -> dict[str, Any]:
     if cgpa_match:
         evidence.append({"field": "cgpa", "text": _context(text, cgpa_match, 55)})
 
-    skills = detect_skill_labels(text)
-    unparsed = _unparsed_requirements(text)
+    skill_map = detect_skill_map(text, custom_skill_entries)
+    skills = sorted(set(skill_map.values()), key=str.casefold)
+    custom_skill_names = {
+        str(entry.get("name") or "").strip()
+        for entry in (custom_skill_entries or [])
+        if entry.get("name")
+    }
+    custom_skills = sorted(
+        [label for key, label in skill_map.items() if key.startswith("candidate:")],
+        key=str.casefold,
+    )
+    unparsed = _unparsed_requirements(text, custom_skill_entries)
     for item in unparsed[:6]:
         evidence.append({"field": "unparsed_requirement", "text": item})
 
@@ -218,6 +235,7 @@ def analyse_job_description(description: str) -> dict[str, Any]:
         "min_cgpa": min_cgpa,
         "cgpa_scale": cgpa_scale,
         "skills": _unique(skills),
+        "custom_skills": custom_skills,
         "unparsed_requirements": unparsed,
         "coverage_notice": (
             "This is a curated local skill dictionary, not an exhaustive parser. "

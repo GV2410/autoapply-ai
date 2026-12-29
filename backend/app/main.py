@@ -15,15 +15,15 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from .database import Base, engine, get_db, init_db
-from .models import Candidate, CandidateStory, Job, Application, ApplicationPreparation, ResumeVersion, DemoSubmission
-from .schemas import CandidateIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, ResumeVersionUpdate, DemoSubmissionIn
+from .models import Candidate, CandidateSkill, CandidateStory, Job, Application, ApplicationPreparation, ResumeVersion, DemoSubmission
+from .schemas import CandidateIn, CandidateSkillIn, CandidateStoryIn, JobIn, ApplicationIn, ApplicationUpdate, JobAnalysisIn, PreparationUpdate, PreparationGenerateIn, HumanizePreparationIn, IndiaAggregatedDiscoveryIn, ResumeVersionUpdate, DemoSubmissionIn
 from .matching import score_job
 from .eligibility import evaluate_eligibility
 from .job_intelligence import analyse_job_description
 from .text_utils import clean_job_text
 
 init_db()
-app = FastAPI(title="AutoApply AI", version="0.15.0")
+app = FastAPI(title="AutoApply AI", version="0.16.0")
 
 class FreehireDiscoveryIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
@@ -126,7 +126,7 @@ def dashboard_summary(db: Session = Depends(get_db)):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AutoApply AI", "version": "0.15.0"}
+    return {"status": "ok", "service": "AutoApply AI", "version": "0.16.0"}
 
 @app.get("/api/candidate")
 def get_candidate(db: Session = Depends(get_db)):
@@ -143,6 +143,132 @@ def save_candidate(payload: CandidateIn, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+def _candidate_skill_payload(item: CandidateSkill) -> dict:
+    return {
+        "id": item.id,
+        "name": item.name,
+        "aliases": item.aliases or [],
+        "category": item.category,
+        "proficiency": item.proficiency,
+        "evidence_type": item.evidence_type,
+        "evidence_note": item.evidence_note or "",
+        "created_at": item.created_at.isoformat() if item.created_at else "",
+        "updated_at": item.updated_at.isoformat() if item.updated_at else "",
+    }
+
+
+def _validate_candidate_skill_terms(
+    *,
+    candidate_id: int,
+    payload: CandidateSkillIn,
+    db: Session,
+    exclude_id: int | None = None,
+) -> None:
+    from .skill_catalog import is_known_skill_phrase
+
+    submitted = [payload.name, *payload.aliases]
+    clean_terms = []
+    for value in submitted:
+        term = " ".join(str(value).split())
+        if not term:
+            continue
+        if len(term) > 80:
+            raise HTTPException(422, "Skill names and aliases must be 80 characters or fewer.")
+        if is_known_skill_phrase(term):
+            raise HTTPException(
+                409,
+                f"'{term}' is already covered by AutoApply's built-in skill catalogue. Use the existing Skills field instead.",
+            )
+        clean_terms.append(term.casefold())
+
+    if len(clean_terms) != len(set(clean_terms)):
+        raise HTTPException(422, "A skill name and its aliases must be unique.")
+
+    existing_query = db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate_id)
+    if exclude_id is not None:
+        existing_query = existing_query.filter(CandidateSkill.id != exclude_id)
+    for existing in existing_query.all():
+        existing_terms = {
+            str(existing.name or "").strip().casefold(),
+            *[str(alias).strip().casefold() for alias in (existing.aliases or [])],
+        }
+        overlap = existing_terms.intersection(clean_terms)
+        if overlap:
+            duplicate = sorted(overlap)[0]
+            raise HTTPException(409, f"'{duplicate}' is already used by another skill in your profile.")
+
+
+@app.get("/api/candidate/skills")
+def list_candidate_skills(db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        return []
+    items = db.query(CandidateSkill).filter(
+        CandidateSkill.candidate_id == candidate.id
+    ).order_by(CandidateSkill.name.asc()).all()
+    return [_candidate_skill_payload(item) for item in items]
+
+
+@app.post("/api/candidate/skills")
+def create_candidate_skill(payload: CandidateSkillIn, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile before adding custom skills.")
+    _validate_candidate_skill_terms(candidate_id=candidate.id, payload=payload, db=db)
+    item = CandidateSkill(
+        candidate_id=candidate.id,
+        **payload.model_dump(),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return _candidate_skill_payload(item)
+
+
+@app.put("/api/candidate/skills/{skill_id}")
+def update_candidate_skill(
+    skill_id: int,
+    payload: CandidateSkillIn,
+    db: Session = Depends(get_db),
+):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Candidate profile not found.")
+    item = db.query(CandidateSkill).filter(
+        CandidateSkill.id == skill_id,
+        CandidateSkill.candidate_id == candidate.id,
+    ).first()
+    if not item:
+        raise HTTPException(404, "Custom skill not found.")
+    _validate_candidate_skill_terms(
+        candidate_id=candidate.id,
+        payload=payload,
+        db=db,
+        exclude_id=item.id,
+    )
+    for key, value in payload.model_dump().items():
+        setattr(item, key, value)
+    db.commit()
+    db.refresh(item)
+    return _candidate_skill_payload(item)
+
+
+@app.delete("/api/candidate/skills/{skill_id}")
+def delete_candidate_skill(skill_id: int, db: Session = Depends(get_db)):
+    candidate = db.query(Candidate).first()
+    if not candidate:
+        raise HTTPException(404, "Candidate profile not found.")
+    item = db.query(CandidateSkill).filter(
+        CandidateSkill.id == skill_id,
+        CandidateSkill.candidate_id == candidate.id,
+    ).first()
+    if not item:
+        raise HTTPException(404, "Custom skill not found.")
+    db.delete(item)
+    db.commit()
+    return {"deleted": True, "id": skill_id}
+
 
 @app.get("/api/candidate/stories")
 def list_candidate_stories(db: Session = Depends(get_db)):
@@ -865,10 +991,22 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
     job = db.query(Job).filter(Job.id == job_id).first()
     if not job:
         raise HTTPException(404, "Job not found")
-    if not candidate or not candidate.resume_text:
-        raise HTTPException(400, "Upload a resume first")
+    if not candidate:
+        raise HTTPException(400, "Save your candidate profile first.")
+    candidate_skill_entries = [
+        {
+            "name": item.name,
+            "aliases": item.aliases or [],
+            "proficiency": item.proficiency,
+            "evidence_type": item.evidence_type,
+            "evidence_note": item.evidence_note or "",
+        }
+        for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+    ]
+    if not (candidate.resume_text or "").strip() and not (candidate.skills or "").strip() and not candidate_skill_entries:
+        raise HTTPException(400, "Upload a resume or add skills to your candidate profile before matching.")
     result = score_job(
-        candidate.resume_text,
+        candidate.resume_text or "",
         clean_job_text(job.description),
         candidate_skills=candidate.skills,
         candidate_roles=candidate.target_roles,
@@ -876,6 +1014,7 @@ def match_job(job_id: int, db: Session = Depends(get_db)):
         candidate_location=candidate.location,
         job_title=job.title,
         job_location=job.location,
+        candidate_skill_entries=candidate_skill_entries,
     )
     return result
 
@@ -890,7 +1029,17 @@ def analyse_saved_job(
     if not job:
         raise HTTPException(404, "Job not found.")
 
-    extracted = analyse_job_description(job.description or "")
+    candidate = db.query(Candidate).first()
+    candidate_skill_entries = []
+    if candidate:
+        candidate_skill_entries = [
+            {"name": item.name, "aliases": item.aliases or []}
+            for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+        ]
+    extracted = analyse_job_description(
+        job.description or "",
+        custom_skill_entries=candidate_skill_entries,
+    )
     applied_fields: list[str] = []
 
     if payload.apply_suggestions:
@@ -1208,7 +1357,13 @@ def generate_application_preparation(
     stories = db.query(CandidateStory).filter(
         CandidateStory.candidate_id == candidate.id
     ).order_by(CandidateStory.created_at.desc()).all()
-    materials = build_application_materials(candidate, application.job, stories)
+    candidate_skill_entries = [
+        {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+        for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+    ]
+    materials = build_application_materials(
+        candidate, application.job, stories, candidate_skill_entries=candidate_skill_entries
+    )
     existing_decisions = {
         item.get("id"): item.get("decision", "pending")
         for item in (preparation.resume_suggestions or [])
@@ -1286,7 +1441,13 @@ def humanize_saved_application(
             "skills_without_resume_evidence": preparation.skills_without_resume_evidence or [],
         }
     else:
-        base_materials = build_application_materials(candidate, application.job, stories)
+        candidate_skill_entries = [
+            {"name": item.name, "aliases": item.aliases or [], "proficiency": item.proficiency}
+            for item in db.query(CandidateSkill).filter(CandidateSkill.candidate_id == candidate.id).all()
+        ]
+        base_materials = build_application_materials(
+            candidate, application.job, stories, candidate_skill_entries=candidate_skill_entries
+        )
 
     candidate_payload = {
         "full_name": candidate.full_name or "",

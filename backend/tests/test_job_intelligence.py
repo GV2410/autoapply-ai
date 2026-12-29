@@ -81,3 +81,36 @@ def test_analyser_parses_indian_plus_cgpa_shorthand_without_assuming_scale():
     result = analyse_job_description("Applicants must have 7.5+ CGPA.")
     assert result["min_cgpa"] == 7.5
     assert result["cgpa_scale"] is None
+
+
+
+def test_analyser_uses_candidate_custom_skill_aliases_without_global_mutation():
+    from app.skill_catalog import detect_skill_keys
+
+    entries = [{"name": "Dataiku", "aliases": ["Dataiku DSS"]}]
+    result = analyse_job_description(
+        "Technical skills: Dataiku DSS, SQL and reporting.",
+        custom_skill_entries=entries,
+    )
+    assert "Dataiku" in result["skills"]
+    assert result["custom_skills"] == ["Dataiku"]
+    assert "Dataiku" not in result["unparsed_requirements"]
+    assert "candidate:dataiku" not in detect_skill_keys("Technical skills: Dataiku DSS, SQL.")
+
+
+
+def test_unparsed_requirement_detector_ignores_unlabelled_descriptive_prose():
+    result = analyse_job_description(
+        "Graduate analyst role. Candidates should have experience with cross-functional teams, "
+        "written communication and business reporting. The role involves learning on the job."
+    )
+    assert result["unparsed_requirements"] == []
+
+
+
+def test_unparsed_detector_stops_labelled_skill_lists_before_following_job_prose():
+    result = analyse_job_description(
+        "Technical skills: Python, SQL and Spring Boot. Freshers may apply. "
+        "Hybrid position in Ahmedabad."
+    )
+    assert result["unparsed_requirements"] == ["Spring Boot"]

@@ -148,17 +148,42 @@ def _rank_stories(stories: list[Any], role_skills: list[str]) -> list[dict[str, 
     return [item for _, item in ranked]
 
 
-def build_resume_evidence(candidate: Any, job: Any) -> tuple[list[dict[str, str]], list[str]]:
+def build_resume_evidence(
+    candidate: Any,
+    job: Any,
+    candidate_skill_entries: list[dict] | None = None,
+) -> tuple[list[dict[str, str]], list[str]]:
     """Find exact resume excerpts that support job skills; never invent bullets."""
     resume = clean_job_text(candidate.resume_text or "", max_chars=30000)
     sentences = _sentences(resume)
-    analysis = analyse_job_description(job.description or "")
+    analysis = analyse_job_description(
+        job.description or "",
+        custom_skill_entries=candidate_skill_entries,
+    )
     required_skills = _unique(list(job.skills or []) + list(analysis.get("skills") or []))
     suggestions: list[dict[str, str]] = []
     not_found: list[str] = []
 
+    custom_by_name = {
+        str(item.get("name") or "").strip().casefold(): item
+        for item in (candidate_skill_entries or [])
+        if item.get("name")
+    }
     for skill in required_skills[:30]:
-        match = next((sentence for sentence in sentences if _contains_term(sentence, skill)), None)
+        custom_entry = custom_by_name.get(skill.casefold())
+        match_terms = [skill]
+        if custom_entry:
+            aliases = custom_entry.get("aliases") or []
+            if isinstance(aliases, str):
+                aliases = [aliases]
+            match_terms.extend(str(alias) for alias in aliases if str(alias).strip())
+        match = next(
+            (
+                sentence for sentence in sentences
+                if any(_contains_term(sentence, term) for term in match_terms)
+            ),
+            None,
+        )
         if match:
             suggestions.append({
                 "id": "skill-" + re.sub(r"[^a-z0-9]+", "-", skill.casefold()).strip("-"),
@@ -173,20 +198,40 @@ def build_resume_evidence(candidate: Any, job: Any) -> tuple[list[dict[str, str]
     return suggestions, not_found
 
 
-def build_application_materials(candidate: Any, job: Any, stories: list[Any] | None = None) -> dict[str, Any]:
+def build_application_materials(
+    candidate: Any,
+    job: Any,
+    stories: list[Any] | None = None,
+    candidate_skill_entries: list[dict] | None = None,
+) -> dict[str, Any]:
     """Create candidate-specific, editable material from profile, resume and story-bank facts."""
     name = (candidate.full_name or "").strip() or "[Your name]"
     education = (candidate.education or "").strip()
     graduation = (candidate.graduation_year or "").strip()
-    skills = [part.strip() for part in re.split(r"[,;\n]", candidate.skills or "") if part.strip()]
-    evidence_suggestions, not_found = build_resume_evidence(candidate, job)
+    skill_entries = candidate_skill_entries or []
+    confirmed_entries = [
+        item for item in skill_entries
+        if str(item.get("proficiency") or "beginner") != "learning"
+    ]
+    skills = _unique(
+        [part.strip() for part in re.split(r"[,;\n]", candidate.skills or "") if part.strip()]
+        + [str(item.get("name") or "").strip() for item in confirmed_entries if item.get("name")]
+    )
+    evidence_suggestions, not_found = build_resume_evidence(candidate, job, skill_entries)
 
     education_phrase = education or "[Add your degree / education]"
     if graduation:
         education_phrase += f", expected graduation {graduation}"
 
-    skill_phrase = ", ".join(skills[:8]) if skills else "the skills detailed in my resume"
-    required_skills = _unique(list(job.skills or []) + list(analyse_job_description(job.description or "").get("skills") or []))
+    has_resume = bool((candidate.resume_text or "").strip())
+    skill_phrase = ", ".join(skills[:8]) if skills else (
+        "the skills detailed in my resume" if has_resume else "the skills I am developing"
+    )
+    analysis = analyse_job_description(
+        job.description or "",
+        custom_skill_entries=skill_entries,
+    )
+    required_skills = _unique(list(job.skills or []) + list(analysis.get("skills") or []))
     role_overlap = [
         skill for skill in required_skills
         if any(_contains_term(skill, candidate_skill) or _contains_term(candidate_skill, skill) for candidate_skill in skills)

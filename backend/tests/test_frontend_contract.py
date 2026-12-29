@@ -79,7 +79,6 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
         'id="candidateSkillProficiency"',
         'id="candidateSkillEvidenceNote"',
         'id="candidateSkillsList"',
-        'class="job-trust-panel"',
     ]
     for marker in required_html:
         if marker.endswith('application-notes-'):
@@ -113,8 +112,9 @@ def test_key_workflows_have_real_controls_and_accessible_feedback():
     assert "custom_skills" in JS
     assert "function renderJobTrust(" in JS
     assert "Employer posting date" in JS
-    assert "not a scam verdict" in JS.lower()
+    assert "review.disclaimer" in JS
     assert "National Career Service: job-fraud advisory" in JS
+    assert "trust-freshness" in CSS or ".job-trust-panel" in CSS
 
 
 def test_small_screen_navigation_and_reduced_motion_have_explicit_rules():

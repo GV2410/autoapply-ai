@@ -168,7 +168,7 @@ def _clauses(sentence: str) -> list[str]:
     # must not suppress a separate "pay a training deposit" instruction.
     return [
         part.strip()
-        for part in re.split(r"\\b(?:but|however|although|yet)\\b|[;]", sentence, flags=re.I)
+        for part in re.split(r"\b(?:but|however|although|yet)\b|[;]", sentence, flags=re.I)
         if part.strip()
     ]
 

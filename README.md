@@ -286,5 +286,24 @@ python scripts/evaluate_india_jd_benchmark.py
 ```
 
 All JD text in this fixture is original synthetic material, not copied from live employers or job boards. Generic wording such as 'degree in Economics' remains unknown where the job description does not specify undergraduate versus postgraduate. Benchmark scores are regression signals for this authored set only; they do not establish accuracy on live Indian vacancies or represent market distribution. CI prints the metric report and enforces minimum gates.
+
+## v0.17 — Job Trust & Freshness Intelligence
+
+Every job card now has a collapsed **Trust & freshness** panel. It shows the attributed source type (public ATS feed, aggregator, remote-jobs API, manual or unknown), source/application host, employer-provided posting date when available, source-reported update date, the date the record was first saved, the last provider observation, provider repost history and alternate sources where detected.
+
+Rule-based review signals look for job-related payment/deposit requests, requests for identity or financial information, personal email domains, WhatsApp/Telegram contact instructions, shortened URLs, short descriptions and missing application URLs. These are prompts for manual review, not a fraud verdict or a verified-employer badge. The system does not probe external URLs or submit data to any site.
+
+Freshness rules:
+- Provider posting date is never replaced with the date AutoApply first saw the record.
+- Himalayas `pubDate` is treated as an update timestamp, not an original employer posting date.
+- A repeated provider search updates last-seen time but is not called a repost.
+- A repost is recorded only when the same source supplies a newer posting date at least seven days later.
+- A role missing from a later search is not automatically declared closed; a provider search is not a complete inventory.
+- Cross-source matches are merged only when canonical identity and description content match; different known ATS requisition IDs are kept separate.
+
+The review is inspired by the Government of India's National Career Service advisories on recruitment fraud. Read the original [NCS job-fraud advisory](https://jan-sampark.nic.in/campaigns/2023/16-Aug/NCS3/index.html) and [National Career Service](https://www.ncs.gov.in/) guidance. AutoApply's rules are intentionally narrow and cannot identify every scam or confirm a vacancy is genuine.
+
+Core trust/freshness checks run locally with no paid API. The system does not automatically contact recruiters, verify company identity, check application links live, or submit job applications.
 ## Status
-MVP 0.16 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+MVP 0.17 development. The Sources & tools screen now includes a local-first batch review workflow with optional, consent-gated OpenAI and Google Workspace integrations. The primary dashboard now has a guided India-first discovery and application pipeline, evidence-backed job-description review, Application Preparation Studio, India multi-source discovery, Story Bank, optional local writing, per-application resume tailoring and DOCX/PDF export, and advanced source tools. The Chrome extension still provides user-reviewed autofill for recognised fields. Only enable sources and workflows whose terms and access methods permit them.
+ The latest workflow adds transparent job trust/freshness review, source provenance, repost/content-change tracking and cautious provider deduplication.

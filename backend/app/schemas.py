@@ -60,6 +60,8 @@ class CandidateSkillIn(BaseModel):
         seen: set[str] = set()
         for value in values:
             alias = value.strip()
+            if len(alias) > 80:
+                raise ValueError("Skill aliases must be 80 characters or fewer.")
             key = re.sub(r"\s+", " ", alias.casefold())
             if alias and key not in seen:
                 cleaned.append(alias)

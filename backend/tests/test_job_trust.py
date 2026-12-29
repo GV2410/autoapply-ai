@@ -388,3 +388,51 @@ def test_blank_url_manual_jobs_do_not_deduplicate_against_an_unrelated_blank_url
     assert upsert_discovered_job(second, job_session) is True
     job_session.commit()
     assert job_session.query(Job).count() == 2
+
+
+
+def test_manual_entry_sets_first_seen_but_not_provider_observation_timestamps(job_session):
+    now = datetime(2026, 12, 29, 10, 0)
+    item = {
+        "title": "Graduate Business Analyst",
+        "company": "Example Analytics",
+        "location": "Ahmedabad",
+        "description": "Graduate business analyst role supporting reporting and stakeholder communication.",
+        "url": "",
+        "source": "Manual",
+    }
+    assert upsert_discovered_job(item, job_session, now=now) is True
+    job_session.commit()
+    row = job_session.query(Job).one()
+    assert row.first_seen_at == now
+    assert row.last_seen_at is None
+    assert row.source_checked_at is None
+
+
+def test_later_provider_observation_advances_last_seen_for_previously_manual_job(job_session):
+    now = datetime(2026, 12, 29, 10, 0)
+    manual = {
+        "title": "Graduate Business Analyst",
+        "company": "Example Analytics",
+        "location": "Ahmedabad",
+        "description": "Graduate business analyst role supporting reporting and stakeholder communication.",
+        "url": "https://careers.example.com/graduate-ba",
+        "source": "Manual",
+    }
+    assert upsert_discovered_job(manual, job_session, now=now) is True
+    job_session.commit()
+
+    provider = {
+        **manual,
+        "source": "Greenhouse",
+        "source_type": "public_ats",
+        "source_url": "https://boards.greenhouse.io/example/jobs/123",
+        "external_id": "123",
+    }
+    assert upsert_discovered_job(provider, job_session, now=now + timedelta(days=1)) is False
+    job_session.commit()
+    row = job_session.query(Job).one()
+    assert row.first_seen_at == now
+    assert row.last_seen_at == now + timedelta(days=1)
+    assert row.source_checked_at == now + timedelta(days=1)
+    assert row.alternate_sources == ["Greenhouse"]
